@@ -1,10 +1,90 @@
 # Wave Studio — guia de continuidade para o ChatGPT
 
-> **Leia primeiro ao assumir um novo chat do projeto WaveStudio.** Este arquivo é a passagem de contexto do próprio ChatGPT, não uma tarefa do Codex. Repositório privado oficial: [Wave-Universal-Studio/main](https://github.com/Wave-Universal-Studio/main), branch `main`.
+> **Leia primeiro ao assumir o projeto WaveStudio em qualquer chat ou agente de IA.** Este arquivo consolida a continuidade técnica e não substitui AGENTS.md. Repositório público oficial: [Wave-Universal-Studio/main](https://github.com/Wave-Universal-Studio/main), branch `main`.
 
 Criado em 18/11/2026 na transição do WaveStudio P1. O histórico integral de chats pode não estar acessível. Não presumir leitura completa. As decisões e evidências versionadas são a memória operacional do projeto. Esta fotografia inicial é histórica; sempre consultar o HEAD atual antes de trabalhar.
 
-## Estado de retomada mais recente — 26/11/2026 (F5-I2C3 integrada)
+## 0. Retomada obrigatória e estado vigente — 30/11/2026
+
+**Este bloco tem precedência sobre orientações históricas deste guia.** O repositório oficial é público, `Wave-Universal-Studio/main`, branch `main`. Este documento é o ponto central de passagem para ChatGPT, Codex e outros agentes de IA: contém a missão, as decisões, os limites, o índice de especificações e o histórico preservado. Não depende de acesso a um chat específico. A existência deste arquivo não implica que um agente consiga executar tarefas, acessar o PC ou selecionar um nível de esforço.
+
+### Checkpoint confirmado no GitHub
+
+| Marco | Commit / evidência | Resultado |
+| --- | --- | --- |
+| F5-I2C2 | [PR #14](https://github.com/Wave-Universal-Studio/main/pull/14) / 3b2c0a5 | 959 testes comuns por configuração |
+| F5-I2C3 | [PR #18](https://github.com/Wave-Universal-Studio/main/pull/18) / 4f7e4be | 979 por configuração; admissão temporal e invalidação por geração |
+| F5-I2C4 | [PR #19](https://github.com/Wave-Universal-Studio/main/pull/19) / a04ca42 | 993 por configuração; relógios dos clientes WASAPI conectados aos owners |
+| Ciclo WASAPI | [PR #20](https://github.com/Wave-Universal-Studio/main/pull/20) / a5acc1640adba53e016153e8ed20369764ebe2ce | 1.026 Debug e 1.026 Release; zero falhas; oito Explicit excluídos; builds sem avisos/erros |
+| Último checkpoint anterior a esta revisão | [2eab98204a467a1201cc22c475d2787dc2326e9c](https://github.com/Wave-Universal-Studio/main/commit/2eab98204a467a1201cc22c475d2787dc2326e9c) | 26/11/2026; CI consolidada e restauração da rota externa |
+
+CI de referência: [Windows x64 #20](https://github.com/Wave-Universal-Studio/main/actions/runs/45905029239), execução bem-sucedida sobre o SHA final da PR (não confundir com o commit documental posterior). [CI #19](https://github.com/Wave-Universal-Studio/main/actions/runs/45900342596). A revisão de 30/11 consultou os documentos e metadados remotos; não executou novos testes locais, não auditou integralmente o código e não fez prova física. O status de uma CI anterior não comprova automaticamente o estado de uma nova branch.
+
+### Descrição do produto e critérios de entrega
+
+Wave Studio (Wave Universal Studio; WaveStudio.exe, v0.1.0 Alpha) é uma central universal de áudio desktop Windows x64 para **mixagem geral**, música, filmes, chamadas, streaming e jogos, independente de fabricante. O objetivo é oferecer uma mesa digital de uso acessível, com controle real do áudio, tratamento de reprodução e microfone, roteamento por fonte e destino, personalização, diagnóstico e perfis. Não é somente mixer gamer nem interface demonstrativa. Referências de experiência incluem Equalizer APO/Peace, Voicemeeter, mesas físicas e hubs de periféricos; não copiar marcas/código/UI, nem depender de um único hardware. Windows 11 x64 é prioritário; Windows 10 x64 é experimental. Stack C#/.NET 10 LTS, WinForms, NAudio/Core Audio/WASAPI, JSON versionado, xUnit, Git e CI Windows x64. PCM float32 interno, adapters PCM16/float32, resampling FIR, buffers limitados, medição e clocks independentes. Separar UI, controle Core Audio, DSP, mixagem, persistência e integração externa. C++/WDK somente se necessário e revisado.
+
+**Escopo completo a conservar (consultar especificações normativas para cada parâmetro):**
+
+- Hub: dispositivos e catálogo de equipamentos, cartões, imagem licenciada/personalizada, identificação real, conexão, atalhos/perfis; bateria/telemetria apenas quando suportada.
+- Áudio: volume/mute/balanço, padrão multimídia/comunicação por mecanismo suportado, amostragem e formatos reais, teste de canais, EQ básico 10 bandas, avançado 31 bandas e personalizado paramétrico (frequência/ganho/Q/tipos de filtro), modos independentes de entrada/saída, preamp, presets, A/B, bypass, curvas e espectro. Dinâmica, graves, brilho, clareza, loudness, compressor/limiter, reverb/ambientes, pitch/karaokê, mono/estéreo, surround 5.1/7.1 físico conforme suporte e virtual HRTF, shifter de canais. Não prometer hardware inexistente.
+- Microfone: teste interno com barra de captação, original/processado e descarte de áudio temporário, monitoramento explícito, ganho digital/boost e saturação independentes, EQ, gate/expander, compressor, limiter, de-esser, AGC, AEC com referência real, redução de ruído (ventilador/teclado/ambiente), voz grave natural leve, pitch/formantes, efeitos e soundboard (pads, atalhos, edição e destinos). Sem captura oculta, feedback ou envio automático a chamadas.
+- Mixer: faders e mute por aplicativo, master, medição de entrada/saída, pan, solo seguro, grupos MIC/GAME/CHAT/MUSIC/MEDIA/SYSTEM/AUX; balanço jogo/chat sem boost; Personal/Stream/Chat/Recording Mix independentes, matriz de envios, mix-minus, ducking, monitoramento, gravação multifaixa e controles avançados. Sessões Windows não equivalem a captura separada por processo/aba nem barramento independente.
+- Reparos: diagnóstico de endpoints, formato, serviços, drivers, buffers, latência e recursos; correções específicas, autorizadas e reversíveis. Config: temas claro/escuro/alto contraste, paleta, wallpaper local, animações opcionais, idiomas, acessibilidade, atalhos, perfis versionados, backup/restore, bandeja, início opt-in, privacidade. Apoiar voluntário, sem anúncio/paywall/conta obrigatória.
+- Integrações: navegador → endpoint virtual/APO → DSP → headset; microfone físico → DSP → captura virtual/APO → OBS/Discord. Avaliar VST3, AutoEQ, subconjunto seguro Equalizer APO/Peace, Voicemeeter, extensão opcional de volume por aba (sem injeção/DRM), licenças e compatibilidade. Não prometer recurso antes de validação. FIFINE AM8 e headset USB são referências, não exigências. Preservar a identidade oficial ciano/azul/roxo e ícones do executável, janela, taskbar e Alt+Tab. Design profissional após núcleo funcional; interfaces úteis e simples antes disso.
+
+Referências completas: [REQUIREMENTS](docs/REQUIREMENTS.md), [PRODUCT_MASTER_PLAN](docs/PRODUCT_MASTER_PLAN.md), [PRODUCT_HUB_PLAN](docs/PRODUCT_HUB_PLAN.md), [FUTURE_AUDIO_FEATURES](docs/FUTURE_AUDIO_FEATURES.md), [ARCHITECTURE](docs/ARCHITECTURE.md), [IMPLEMENTATION_PLAN](docs/IMPLEMENTATION_PLAN.md), [AUDIO_ENGINE_PLAN](docs/AUDIO_ENGINE_PLAN.md), [WASAPI_BACKEND_PLAN](docs/WASAPI_BACKEND_PLAN.md), [TEST_PLAN](docs/TEST_PLAN.md), [PHYSICAL_VALIDATION](docs/PHYSICAL_VALIDATION.md), [ALPHA_ACCEPTANCE](docs/ALPHA_ACCEPTANCE.md). Não reduzir o escopo original ou substituir esses documentos por este resumo.
+
+### Implementado, evidência física e fronteiras abertas
+
+- F0: fundação/arquitetura/viabilidade. F1: endpoints, volume/mute/balanço real quando suportado, seleção, sessões, medidores, configurações/backup e identidade. EQ de 10 bandas e perfis são **prévia no teste de gravação curta**, não processamento global. F2: DSP PCM/resampling, clocks, buffers, monitoramento experimental. F3: prontidão externa somente leitura, instruções e provas explícitas isoladas. F4: mesa real de sessões Windows com faders, mute, pico, master da saída, grupos, balanço Game/Chat e restauração condicional; solo adiado; pt-BR/en-US/es-ES e Seguir Windows, persistência. F5: Personal/Stream PCM interno, matriz, filas SPSC, codecs, owners MTA, scheduler, clocks nativos e lifecycle. Não confundir controles do Windows com os futuros masters independentes.
+- PR #19: serviços IAudioClock/pacotes do mesmo cliente, coleta de clocks antes do corte QPC, vínculo de vida do cliente pai. PR #20: prepara toda geração em MTA, valida identidade/formato, preenche render com silêncio, inicia destinos antes de fontes, invalida entrega antes de Stop; mantém guard em liberação incerta e exige nova geração explícita para recuperar. Sessões sem persistência. Os testes do coordenador usam substitutos de COM; o desktop permanece no caminho anterior.
+- Hardware, evidências documentadas: reconexão assistida do headset e pico recuperados, seis padrões Windows preservados; mixer com duas sessões WASAPI reais em silêncio; 120 s de leitura de medidores (1.200 atualizações) **não** equivalem a transporte contínuo. Provas F2 SILENT curtas e escuta manual previamente registrada permanecem válidas.
+- Transporte SILENT longo: primeira coleta 13,019 s; última 109,722 s de 120 s, 10.968 pacotes aceitos, 5.264.640 frames produzidos, 5.262.336 entregues, zero drops/underruns da fila. FIFINE sinalizou DATA_DISCONTINUITY em pacote de 96 frames; Stop/Release confirmados. Origem não determinada. Não desativar validação para passar o teste.
+- Drift: 895 cortes coerentes, 86 janelas estimáveis; maior janela 4,144 s (mínimo 4 s atingido), intervalo -9.473 a +9.566 ppm inclui zero, inconclusivo, correção desligada. Não afirmar compensação física validada.
+- Latência acústica: duas execuções, 2 de 3 marcadores válidos em cada; até frame do microfone 54,602 / 60,412 / 56,461 / 60,590 ms; até leitura do app 67,997 / 73,703 / 68,041 / 73,821 ms. Falta obter três marcadores válidos na mesma execução. Não gravou PCM. Não confundir com latência interna do motor.
+- F3: cabo simples VB-CABLE e OBS portátil preparados anteriormente; dois fluxos confirmados por relato manual, sem homologação instrumentada. Fonte OBS originalmente desativada agora restaurável; preflight bloqueou Start porque Chrome não estava exclusivamente no cabo. Seis padrões, volumes, mutes e balanços disponíveis restaurados. A+B simultâneo e Discord não homologados; não adquirir/instalar ou repetir provas automaticamente. A instância secundária com Código 10 é histórico documentado; não afirmar que a instância saudável está inutilizável.
+- Aceitação restante: F0/F1 pacote atualizado, Windows 11, DPI 100/150/200%, teclado/layout, perfis, hotplug/suspensão/retomada e encerramento ativo; F2 estabilidade 120 s e recuperação de transporte, drift conclusivo, latência 3/3; F3 prova externa instrumental e restauração; F4 apps reais, conflitos/reversão e idiomas; F5 cadência de pacotes/clocks e integração do lifecycle com hardware/desktop, segunda saída e isolamento. Consultar matriz de [pendências físicas](docs/PHYSICAL_VALIDATION.md#pendências-por-fase). F6 EQ global/avançado e dinâmica; F7 tratamento vocal; F8 soundboard; F9 voz/pitch; F10 surround; F11 gravação/perfis/automação; F12 otimização/distribuição. Não declarar release estável, driver próprio, instalador público ou DSP global prontos.
+
+### Próxima ação técnica — não repetir F5-I2C3
+
+`NEXT_TASK.md` ainda contém o checkpoint anterior de F5-I2C3; a PR #19 já entregou a conexão de clocks e #20 já entregou o coordenador. Antes de programar, reconciliar NEXT_TASK, REVIEW, PROJECT_STATUS, CHANGELOG, código e CI com HEAD. **Proposta de fronteira, não tarefa implementada:** revisar o coordenador real contra critérios de cadência, isolamento, identidade, cancelamento, falha de pacote/ReleaseBuffer, prazo, Stop/Release, readmissão, reconexão, privacidade e controle explícito; preparar próximo incremento pequeno e verificável de prontidão do caminho nativo/desktop, sem abrir hardware automaticamente. Simulações adversariais e teste de integração Windows precedem qualquer aceitação física. Investigar descontinuidade e evidências existentes sem repetir ensaios aprovados; agrupar provas indispensáveis e só executá-las com autorização específica/preflight. Não bloquear progresso independente seguro por falta de uma prova física; registrar dependências e não anunciar funcionalidade incompleta como pronta.
+
+PRs abertas verificadas em 30/11: [#13](https://github.com/Wave-Universal-Studio/main/pull/13) upgrade NAudio.Wasapi 3.1.0 → 3.3.0 (manter pendente até revisão de contrato nativo, compatibilidade e CI, conforme decisão anterior do proprietário), [#15](https://github.com/Wave-Universal-Studio/main/pull/15) instalador Inno Setup e workflow, [#16](https://github.com/Wave-Universal-Studio/main/pull/16) coletor somente leitura, [#17](https://github.com/Wave-Universal-Studio/main/pull/17) gate de segurança. Não presumir aprovação de nenhuma pela mera existência. Verificar estado e SHA atuais, diffs, permissões, privacidade, CI Windows final Debug/Release e compatibilidade antes de merge. PR #4 foi integrada em 24/11 segundo acompanhamento; conferir se necessário, não repetir trabalho.
+
+### Autonomia, esforço e coordenação entre IAs (decisão atual do proprietário)
+
+- **Extra alto permanentemente** em planejamento, implementação, revisão, debugging e validação. Selecionar Extra High quando existir controle efetivo; se não existir, trabalhar com análise técnica aprofundada sem afirmar que configurou o modelo. Isto substitui a antiga orientação de Alto padrão. Não reduzir rigor por pressa.
+- O proprietário quer o mínimo de intervenções e progresso verificável sem pausas evitáveis. Há autorização para alterações técnicas rotineiras de escopo seguro, commits/push, PRs e merges normais após revisão e CI Windows x64 verde no SHA final; usar branch/PR para código, preservar alterações de terceiros, não abrir PR duplicada. A autorização é restrita ao projeto; não concede permissão para compras, credenciais, ações físicas, instalação de driver, reboot, mudanças de padrões/níveis Windows, gravação, acesso a dados privados ou operações destrutivas.
+- ChatGPT, Codex ou outro agente pode avançar no papel para o qual tiver ferramentas e autorização. O fluxo histórico de ChatGPT revisar e Codex implementar continua válido quando ambos participam, mas não exigir que o proprietário copie prompts/relatórios a cada passo se houver acesso GitHub e automação suficientes. Coordenar por commits, issues, PRs e documentos; nunca editar concorrentemente o mesmo escopo sem conferir a base. Se não houver executor Codex/Windows, só realizar o trabalho que a ferramenta efetivamente permite; não fingir execução, acesso ao PC, testes, comunicação entre IAs ou trabalho ininterrupto. Uma automação horária de acompanhamento está ativa na data desta revisão; não é um processo de compilação contínua nem garante novos commits a cada hora. Consultar o estado efetivo da automação quando disponível, sem publicar identificadores de conta/conversa.
+- Cada execução: sincronizar HEAD e inspecionar alterações locais/remotas; ler AGENTS, requisitos, status, revisão, próxima tarefa, changelog, guia e documentos da fase; identificar último checkpoint e pendências; revisar diff e evidências; executar incremento pequeno autorizado; validar e publicar via PR/CI; atualizar status, changelog, revisão, próxima tarefa e este guia conforme responsabilidade; avançar para a próxima etapa independente quando possível. Não repetir prova aprovada sem mudança relevante. Quando CI falhar, diagnosticar e corrigir na branch; nunca desabilitar teste ou forçar merge. Quando faltar ferramenta/consentimento, registrar bloqueio preciso e trabalhar no que não depende dele.
+- Testes usuais: restore locked com auditoria NuGet, builds Debug/Release Windows x64 sem warning/error, regressões comuns com Explicit excluídos conforme plano, testes novos adversariais e diff limpo. Usar [TEST_PLAN](docs/TEST_PLAN.md) para comandos exatos. Linux pode compilar alvo Windows e testar módulos portáteis, não substitui Windows/WinForms/COM. Não falsificar medidor, áudio, telemetria, resultado ou aprovação. Registrar SHA, link CI, contagem por configuração, falhas/exclusões, limites, aceitação física e pendências. Nunca fundir com CI vermelha/não confirmada ou contornar aprovação de workflow.
+- Segurança: processamento local; sem áudio/PCM/voz, IDs privados de dispositivos, caminhos de perfil, tokens, credenciais, logs sensíveis, dados pessoais ou transcrições privadas no GitHub público. Sem reset/clean/force push, sem sobrescrever alterações, sem instalação/reboot/elevação sem autorização. Preservar níveis, defaults e estado externo, mix-minus, guarda de owner MTA, geração e liberação cooperativa. Sem I/O pesado/alocação recorrente no callback, feedback, clipping, rotas automáticas ou captura/gravação oculta. Ganhos neutros, efeitos desligados até ação do usuário. Comentários próprios em pt-BR; preservar identificadores, APIs e contratos. Novas UI com recursos traduzidos completos, pt-BR/en-US/es-ES, seguir Windows, ampliar idiomas com qualidade.
+- README público: manter integralmente layout, logo, três linhas de descrição, tabelas, roadmap, instruções e documentação; atualizar estado de maneira concisa. Este CHAT_CONTINUITY.md deve registrar todos os checkpoints, decisões do projeto, instruções e pendências necessárias para transferência entre IAs, preservando histórico. Não publicar assuntos pessoais alheios ao projeto. AGENTS e requisitos prevalecem em segurança e arquitetura; inconsistências históricas devem ser identificadas, não silenciosamente apagadas.
+
+### Prompt único para retomar em qualquer chat ou agente de IA
+
+```text
+Assuma a continuidade do Wave Studio (Wave-Universal-Studio/main, branch main).
+Leia CHAT_CONTINUITY.md integralmente, começando pela seção 0 vigente.
+Aplique AGENTS.md, REQUIREMENTS.md, PRODUCT_MASTER_PLAN.md e documentos
+referenciados. Confira HEAD, últimos commits, PRs, CI, PROJECT_STATUS,
+CHANGELOG, REVIEW, NEXT_TASK e PHYSICAL_VALIDATION; reconcilie referências
+antigas antes de implementar. Recupere somente contexto anterior disponível.
+Use Extra High quando configurável; caso contrário, análise aprofundada.
+Avance autonomamente em incrementos seguros e verificáveis dentro da
+autorização do proprietário. Preserve README, histórico, identidade e escopo.
+Não repita provas aprovadas nem invente resultados. Não execute hardware,
+drivers, reboot, compras, gravação ou mudanças críticas sem autorização.
+Para código, branch/PR, revisão, CI Windows x64 no SHA final e merge seguro.
+Atualize os documentos de continuidade e registre evidências e bloqueios.
+Se não puder executar Codex, Windows ou uma ação, diga isso claramente e
+prossiga com tarefas independentes que sua ferramenta permita.
+```
+
+---
+
+## Estado histórico de retomada — 26/11/2026 (F5-I2C3 integrada)
 
 A [PR #18](https://github.com/Wave-Universal-Studio/main/pull/18) integrou a admissão de clocks independentes e a invalidação por geração em `4f7e4be`. [CI Windows x64](https://github.com/Wave-Universal-Studio/main/actions/runs/45896014713) com 979 casos comuns aprovados em Debug e 979 em Release, zero falhas e sete Explicit excluídos por configuração. O scheduler recebe clocks injetados. A ligação dos clocks nativos e a aceitação das rotas físicas continuam abertas. O mixer foi conferido com duas sessões WASAPI reais em silêncio, restauração e encerramento. [Validação física](docs/PHYSICAL_VALIDATION.md#retomada-em-26112026).
 
@@ -26,7 +106,7 @@ Wave Studio (Wave Universal Studio, executável WaveStudio.exe) é uma central u
 ## 2. Checklist obrigatório de retomada
 
 - [ ] Recuperar o contexto disponível de conversas anteriores do projeto, especialmente o chat imediatamente anterior. Não confundir resumo com transcrição integral. Dizer quais fontes realmente foram consultadas.
-- [ ] Acessar o repositório privado pelo conector autorizado do GitHub. Verificar HEAD completo da main, árvore versionada, último commit e histórico desde a última revisão. Se sem acesso, reportar e solicitar somente o material indispensável; não inventar status.
+- [ ] Acessar o repositório público pelo conector autorizado do GitHub. Verificar HEAD completo da main, árvore versionada, último commit e histórico desde a última revisão. Se sem acesso, reportar e solicitar somente o material indispensável; não inventar status.
 - [ ] Ler integralmente AGENTS.md, NEXT_TASK.md, REVIEW.md, PROJECT_STATUS.md, README.md, CHANGELOG.md, requisitos, plano mestre, arquitetura, plano de implementação, testes e aceitação; ler também documentos técnicos da fase e consultar os demais documentos do índice para uma revisão geral. Recuperar partes relevantes truncadas/paginadas. Não confundir afirmações históricas com o estado atual.
 - [ ] Identificar última implementação funcional, commits documentais, última revisão, execução pendente/em curso, aprovações, bloqueios, riscos e autorizações consumidas. Conferir código/testes pertinentes ao diff; ampliar revisão conforme risco. Não dizer que auditou linha a linha todo o código se não o fez.
 - [ ] Comparar relato Codex com SHA, diff, critérios e evidências. Separar claramente resultado relatado, verificação estática própria, teste automatizado, teste físico e aceitação ainda pendente. Não inventar testes.
@@ -88,7 +168,7 @@ Adaptar o modelo ao checkpoint real, incluindo autorizações específicas se o 
 
 ## 5. Preferências e decisões permanentes
 
-- Esforço **Alto** como padrão; **Extra alto** para COM, concorrência, diagnóstico difícil, arquitetura ou risco relevante, com explicação e decisão do proprietário. Não prometer consumo exato de cota. Economizar com tarefas pequenas, prompts curtos e evitando repetições desnecessárias; nunca sacrificar testes, segurança ou qualidade. Se cota acabar, registrar checkpoint e retomar depois, sem publicar trabalho não validado como pronto.
+- Esforço **Extra alto** permanente, conforme decisão posterior do proprietário (ver seção 0); quando o agente não permite configurar esforço, aplicar revisão aprofundada sem afirmar configuração inexistente. Não prometer consumo exato de cota. Economizar com tarefas pequenas, prompts curtos e evitando repetições desnecessárias; nunca sacrificar testes, segurança ou qualidade. Se cota acabar, registrar checkpoint e retomar depois, sem publicar trabalho não validado como pronto.
 - Prioridade: consolidar produto funcional bruto, com interface simples e acessível; redesign profissional por último. Ajustes de usabilidade necessários são permitidos. Não multiplicar efeitos antes de validar integração externa F3.
 - Todo comentário explicativo próprio (C#, testes, PowerShell, configs e XML) em pt-BR. Preservar identificadores, APIs, strings funcionais, diagnósticos, diretivas, comandos, referências XML, licenças e terceiros/gerados. Tradução antiga em checkpoint separado, sem alterar lógica.
 - UI pt-BR por padrão. Config → Idioma obrigatório na primeira etapa de UI pós-F3, não depois do redesign. Recursos por cultura, seleção manual/seguir Windows, persistência, fallback pt-BR, traduções locais revisadas e completas; ampliar ao máximo viável, sem opções fictícias. Prioridades propostas pt-BR, en, es, pt-PT, fr, de, it; depois zh-Hans/zh-Hant, ja, ko, ru, ar, hi, tr, pl, uk e outras. Testar Unicode, expansão, DPI, teclado, RTL e fallback. Não alterar motor/contratos por idioma.
@@ -168,7 +248,7 @@ Nunca reset/clean/force push, sobrescrever trabalho local, stash automático, ex
 
 ## 11. Manutenção deste próprio guia (obrigatória)
 
-Este arquivo é **exclusivamente para transferência entre chats do ChatGPT**; não é leitura de rotina nem tarefa do Codex. O ChatGPT deve mantê-lo atualizado **a cada novo prompt de andamento/checkpoint**, inclusive revisões, bloqueios e mudanças de decisão, no mesmo commit documental de REVIEW/NEXT_TASK sempre que possível. Registrar uma nova entrada na seção de passagens e preservar as anteriores. Não deixar informações importantes apenas em conversas. Registrar decisões permanentes também em AGENTS, REQUIREMENTS ou plano mestre conforme pertinente. O Codex não modifica este guia. Antes de encerrar um chat por limite ou trocar de chat, acrescentar uma entrada datada na seção de passagem abaixo com:
+Este arquivo é **referência de transferência entre chats e agentes de IA**; a seção 0 define a orientação vigente de leitura e atualização, sem substituir AGENTS.md. O ChatGPT deve mantê-lo atualizado **a cada novo prompt de andamento/checkpoint**, inclusive revisões, bloqueios e mudanças de decisão, no mesmo commit documental de REVIEW/NEXT_TASK sempre que possível. Registrar uma nova entrada na seção de passagens e preservar as anteriores. Não deixar informações importantes apenas em conversas. Registrar decisões permanentes também em AGENTS, REQUIREMENTS ou plano mestre conforme pertinente. O agente responsável pela continuidade pode atualizar este guia no escopo autorizado; preservar o histórico e coordenar alterações. Antes de encerrar um chat por limite ou trocar de chat, acrescentar uma entrada datada na seção de passagem abaixo com:
 
 - HEAD atual e último commit funcional; tarefa/estado e última revisão;
 - testes e validações aprovados, pendências, riscos/bloqueios e limites de evidência;
@@ -215,10 +295,13 @@ Se o limite ocorrer sem aviso, o próximo chat deve reconstruir a passagem usand
 
 | 24/11/2026 | F5-I2C2 PR #14 merge 3b2c0a5, scheduler MTA capture→PCM Personal/Stream→render explicitamente vinculado, CI Windows 959/959 Debug/Release e 7 Explicit excluídos, README completo intacto. | F5-I2C3 admissão temporal/recovery de relógios injetados, sem hardware automático e com CI. |
 
-## 12. Prompt para abrir o próximo chat ChatGPT
+| 26/11/2026 | PR #18 4f7e4be (979), PR #19 a04ca42 (993), PR #20 a5acc16 (1.026 por configuração, 8 Explicit excluídos); main 2eab982, lifecycle e clocks integrados; hardware parcial e rota restaurada. | Reconciliar NEXT_TASK, avaliar cadência/isolamento/recuperação e integração nativa segura, sem repetir provas. |
+| 30/11/2026 | Retomada remota: HEAD anterior 2eab982, CI #20 confirmada bem-sucedida, quatro PRs abertas #13/#15/#16/#17. Guia ampliado para todas as IAs, README preservado e estado atualizado; Extra alto permanente, automação horária e autonomia segura registrados. Sem novo teste físico ou alteração de código. | Seção 0 vigente; revisar HEAD atual e preparar próximo incremento, sem executar F5-I2C3/#19/#20 novamente. |
+
+## 12. Prompt histórico para abrir o próximo chat ChatGPT (preferir o prompt vigente da seção 0)
 
 ```text
-Este é o novo chat do projeto WaveStudio. Acesse o repositório privado
+Este é o novo chat do projeto WaveStudio. Acesse o repositório público
 Wave-Universal-Studio/main pelo GitHub e leia CHAT_CONTINUITY.md
 integralmente. Siga o checklist de retomada, confira o HEAD atual,
 leia os documentos e revise o último resultado do Codex.

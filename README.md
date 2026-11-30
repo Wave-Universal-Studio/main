@@ -40,14 +40,15 @@ Em **Dispositivos**, selecione a saída. Na **Mesa de som**, ajuste cada aplicat
 
 ## Estado do projeto
 
-**24/11/2026 — F5-I1 até F5-I2C2 integradas; ligação física contínua ainda em desenvolvimento.**
+**30/11/2026 — F5-I2C4 e ciclo de vida WASAPI integrados; aceitação física contínua ainda parcial.**
 
-- **Base da `main`:** mesa de som, balanço Jogo/Comunicação e três idiomas implementados. A última regressão consolidada da F4-I2 registrou **914 testes aprovados em Debug e 914 em Release**, com sete testes físicos `Explicit` excluídos.
-- **[F5-I1 — integrada](https://github.com/Wave-Universal-Studio/main/commit/787df9181f62bc5b340300ee53d1b0ecabf83eca):** núcleo PCM de **Personal Mix** e **Stream Mix**, com matriz de envios, ganho/mute por barramento e isolamento; processamento testado com transporte injetado. **Não** equivale a áudio contínuo independente para OBS/Discord.
-- **Validação:** [GitHub Actions Windows x64 F5-I2C2](https://github.com/Wave-Universal-Studio/main/actions/runs/45340451874): **959 testes aprovados em Debug e 959 em Release**, zero falhas, sete Explicit excluídos por configuração e builds limpos. O scheduler permanece opt-in e ainda não inicia streams contínuos reais em hardware.
-- **Pendências:** estabilidade e recuperação prolongadas em hardware, latência/drift, aceitação instrumental de rotas externas e conexão dos barramentos com entradas/saídas contínuas.
+- **Base funcional:** [PR #19](https://github.com/Wave-Universal-Studio/main/pull/19), commit `a04ca42`, conecta clocks nativos ao scheduler; [PR #20](https://github.com/Wave-Universal-Studio/main/pull/20), commit `a5acc16`, integra preparação, Start, Stop, recuperação por geração e diagnósticos WASAPI. Último checkpoint documental: [`2eab982`](https://github.com/Wave-Universal-Studio/main/commit/2eab98204a467a1201cc22c475d2787dc2326e9c), de 26/11.
+- **Validação:** [CI Windows x64 da PR #20](https://github.com/Wave-Universal-Studio/main/actions/runs/45905029239): **1.026 testes comuns aprovados em Debug e 1.026 em Release**, zero falhas, oito Explicit excluídos por configuração, builds sem avisos ou erros. Não significa aprovação das oito provas físicas.
+- **Barramentos Personal/Stream:** matriz PCM, ponte, adapters, owners MTA, scheduler, clocks e coordenador de ciclo de vida implementados; a integração do coordenador foi testada com substitutos de COM. Ainda não é um recurso de áudio contínuo independente pronto no desktop.
+- **Hardware (Windows 10):** transporte nominal SILENT por 109,722 s, sem drops/underruns na fila, encerrado por descontinuidade de captura antes dos 120 s; Stop/Release confirmados. Drift inconclusivo; quatro detecções acústicas parciais entre 54,602 e 60,590 ms até o frame capturado. Mixer de duas sessões reais silenciosas e reconexão assistida do headset verificadas.
+- **Pendências:** completar estabilidade/recuperação nativa, drift e latência instrumentados, prova externa de navegador e OBS, vincular barramentos reais ao desktop e validar Windows 11. A prova externa foi bloqueada antes de Start porque o navegador não estava exclusivamente no cabo; os padrões e níveis originais foram restaurados.
 
-O proprietário relatou funcionamento manual dos dois fluxos externos estudados; isso não substitui medições instrumentadas. Para o histórico e as evidências, consulte [Status](PROJECT_STATUS.md), [Plano de testes](docs/TEST_PLAN.md) e [Próxima tarefa](NEXT_TASK.md).
+O proprietário relatou funcionamento manual dos dois fluxos externos estudados; isso não substitui medições instrumentadas. Consulte [Status](PROJECT_STATUS.md), [Validação física](docs/PHYSICAL_VALIDATION.md), [Plano de testes](docs/TEST_PLAN.md) e [Guia de continuidade](CHAT_CONTINUITY.md). O [NEXT_TASK.md](NEXT_TASK.md) ainda descreve o checkpoint anterior F5-I2C3: reconciliar com as PRs #19/#20 antes de executar nova tarefa.
 
 ## Roadmap
 
@@ -55,7 +56,7 @@ O proprietário relatou funcionamento manual dos dois fluxos externos estudados;
 | --- | --- |
 | **1** | Controles reais de dispositivos e sessões do Windows — base implementada. |
 | **2–3** | DSP, WASAPI, sincronização e integração externa — fundação/diagnóstico experimental. |
-| **4–5** | Mesa, Jogo/Comunicação, barramentos e matriz — mesa implementada; núcleo de barramentos em revisão. |
+| **4–5** | Mesa, Jogo/Comunicação, barramentos e matriz — mesa implementada; núcleo e ciclo de vida WASAPI integrados, aceitação física pendente. |
 | **6–7** | EQ global/avançado, dinâmica, supressão de ruído e tratamento de microfone. |
 | **8–10** | Soundboard, efeitos/transformação de voz e surround virtual. |
 | **11–12** | Gravação multifaixa, perfis, automação, otimização e distribuição. |
