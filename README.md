@@ -48,7 +48,7 @@ Em **Dispositivos**, selecione a saída. Na **Mesa de som**, ajuste cada aplicat
 - **Hardware (Windows 10):** transporte nominal SILENT por 109,722 s, sem drops/underruns na fila, encerrado por descontinuidade de captura antes dos 120 s; Stop/Release confirmados. Drift inconclusivo; quatro detecções acústicas parciais entre 54,602 e 60,590 ms até o frame capturado. Mixer de duas sessões reais silenciosas e reconexão assistida do headset verificadas.
 - **Pendências:** completar estabilidade/recuperação nativa, drift e latência instrumentados, prova externa de navegador e OBS, vincular barramentos reais ao desktop e validar Windows 11. A prova externa foi bloqueada antes de Start porque o navegador não estava exclusivamente no cabo; os padrões e níveis originais foram restaurados.
 
-O proprietário relatou funcionamento manual dos dois fluxos externos estudados; isso não substitui medições instrumentadas. Consulte [Status](PROJECT_STATUS.md), [Validação física](docs/PHYSICAL_VALIDATION.md), [Plano de testes](docs/TEST_PLAN.md) e [Guia de continuidade](CHAT_CONTINUITY.md). O [NEXT_TASK.md](NEXT_TASK.md) ainda descreve o checkpoint anterior F5-I2C3: reconciliar com as PRs #19/#20 antes de executar nova tarefa.
+O proprietário relatou funcionamento manual dos dois fluxos externos estudados; isso não substitui medições instrumentadas. Consulte [Status](PROJECT_STATUS.md), [Validação física](docs/PHYSICAL_VALIDATION.md), [Plano de testes](docs/TEST_PLAN.md) e [Guia de continuidade](CHAT_CONTINUITY.md). A [próxima tarefa](NEXT_TASK.md) foi sincronizada com as PRs #19/#20: prontidão segura do caminho nativo e fronteira com desktop, sem áudio físico automático.
 
 ## Roadmap
 
@@ -87,7 +87,7 @@ Para validar, consulte o [plano de testes](docs/TEST_PLAN.md): a suíte Windows 
 | --- | --- |
 | [Requisitos](docs/REQUIREMENTS.md) · [Plano mestre](docs/PRODUCT_MASTER_PLAN.md) · [Hub](docs/PRODUCT_HUB_PLAN.md) | [Arquitetura](docs/ARCHITECTURE.md) · [Motor de áudio](docs/AUDIO_ENGINE_PLAN.md) · [WASAPI](docs/WASAPI_BACKEND_PLAN.md) |
 | [Progresso](PROJECT_STATUS.md) · [Histórico](CHANGELOG.md) · [Roadmap imediato](NEXT_TASK.md) | [Testes](docs/TEST_PLAN.md) · [Revisões](REVIEW.md) · [Instruções para agentes](AGENTS.md) |
-| [Identidade visual](assets/branding/README.md) · [Licenças](docs/THIRD_PARTY_NOTICES.md) | [Guia de continuidade](CHAT_CONTINUITY.md) · [Prova externa](docs/EXTERNAL_ROUTE_PROOF.md) |
+| [Identidade visual](assets/branding/README.md) · [Licenças](docs/THIRD_PARTY_NOTICES.md) | [Guia de continuidade](CHAT_CONTINUITY.md) · [Prova externa](docs/EXTERNAL_ROUTE_PROOF.md) · [Claude](CLAUDE.md) · [Colaboração entre IAs](docs/AI_COLLABORATION.md) |
 
 > O repositório é uma **Alpha técnica**: o README destaca recursos verificáveis, enquanto `docs/` preserva decisões, limitações e evidências completas.
 

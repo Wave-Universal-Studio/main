@@ -2,6 +2,10 @@
 
 Obrigado pelo interesse em contribuir com o **Wave Studio**! Este guia resume o fluxo prático e as regras essenciais do repositório (detalhadas em [`AGENTS.md`](AGENTS.md) e [`docs/TEST_PLAN.md`](docs/TEST_PLAN.md)).
 
+## Agentes de IA
+
+Se o proprietário delegou o projeto a ChatGPT, Claude ou Codex, leia [CLAUDE.md](CLAUDE.md), [CHAT_CONTINUITY.md](CHAT_CONTINUITY.md) e [protocolo de colaboração](docs/AI_COLLABORATION.md) antes de iniciar. Confirme tarefa, base SHA, PRs e reivindicações de escopo; evite duplicidade. A autorização rotineira do proprietário não se estende a contribuintes públicos sem delegação. Não contorne CI ou permissões.
+
 ## Pré-requisitos
 
 - **Windows 11 x64** (alvo prioritário) ou **Windows 10 x64** (experimental)

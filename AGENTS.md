@@ -3,7 +3,7 @@
 ## Missão e contexto
 Wave Studio é uma aplicação desktop de gerenciamento, processamento e mixagem de áudio para Windows, com compatibilidade independente de fabricante. Repositório: Wave-Universal-Studio/main. Leia `docs/REQUIREMENTS.md` antes de planejar ou implementar. O proprietário tem conhecimentos básicos de Java e JavaScript e está aprendendo C#; comunique-se em português do Brasil e explique comandos e decisões de forma acessível.
 
-Para retomadas em novos chats do ChatGPT, consultar [CHAT_CONTINUITY.md](CHAT_CONTINUITY.md). O guia documenta o fluxo e a passagem de contexto, sem substituir estas regras ou conceder autorização de execução.
+Para qualquer retomada por ChatGPT, Codex, Claude ou outro agente, consultar [CHAT_CONTINUITY.md](CHAT_CONTINUITY.md) (seção 0 e histórico) e [protocolo de colaboração](docs/AI_COLLABORATION.md). [CLAUDE.md](CLAUDE.md) é a entrada do Claude Code, sem duplicar as regras normativas. Estes arquivos públicos não concedem autorização ou acesso por si mesmos.
 
 ## Stack e decisões iniciais
 - C# / .NET 10 LTS, Windows Forms, x64, NAudio e Windows Core Audio/WASAPI. JSON versionado para configurações; Git e xUnit para versionamento e testes. Use C++/WDK apenas quando a arquitetura de APO/driver exigir. Priorize Windows 11; valide a viabilidade de Windows 10 separadamente, sem prometer suporte a versões fora do suporte do sistema/.NET.
@@ -18,10 +18,18 @@ Para retomadas em novos chats do ChatGPT, consultar [CHAT_CONTINUITY.md](CHAT_CO
 ## Fluxo obrigatório
 1. Leia este arquivo, `docs/REQUIREMENTS.md`, `docs/ARCHITECTURE.md` e `PROJECT_STATUS.md` (crie os dois últimos se ainda não existirem). Inspecione `git status` e preserve alterações do usuário.
 2. Trabalhe em uma etapa pequena do roadmap. Informe objetivo, plano e limitações; implemente a etapa quando autorizado. Não tente implementar todo o produto em um turno.
-3. Altere somente o necessário; nunca apague trabalho existente nem faça reset/force push. Não faça commit/push sem solicitação explícita. Não use segredos no código, logs ou Git.
+3. Altere somente o necessário; nunca apague trabalho existente nem faça reset/force push. Commit/push e merges rotineiros são autorizados no escopo técnico seguro quando o proprietário delega o projeto ao agente; código via branch/PR e revisão/CI verde no SHA final. Fora dessa delegação, solicitar autorização; nunca inferir acesso de um arquivo público. Não use segredos no código, logs ou Git.
 4. Solicite autorização antes de instalar programas/drivers, elevar privilégios, alterar configurações críticas do Windows, realizar operações destrutivas ou baixar/executar binários não verificados. Não desative Secure Boot, assinatura de drivers ou integridade de memória.
 5. Restaure dependências, compile e rode testes disponíveis. Comandos típicos após criar a solução: `dotnet restore`, `dotnet build`, `dotnet test`. Registre comandos e resultados reais; não afirme testes manuais de áudio que não executou. Explique como iniciar o app com `dotnet run --project src/WaveStudio.Desktop` quando esse projeto existir.
 6. Atualize `PROJECT_STATUS.md`, `CHANGELOG.md` e documentação relevante. Diferencie implementado, compilado, testado automaticamente, pendente de teste físico e bloqueado. Não declare concluído por ter apenas uma UI.
+
+## Coordenação multiagente — decisão de 30/11/2026
+
+- Esforço máximo disponível (Extra High quando configurável) permanente; não afirmar que configurou nível inexistente. Minimizar intervenções, sem pular qualidade, segurança ou etapas.
+- Antes de editar, confirmar HEAD, NEXT_TASK, issues/PRs e trabalho em andamento. Registrar ID/escopo/agente/base/branch no GitHub conforme protocolo. Não duplicar escopo ativo nem sobrescrever trabalho alheio. Um agente implementa, outro pode revisar; se o mesmo agente revisar, explicitar isso. Não presumir comunicação automática nem lock distribuído.
+- Restore locked auditado, Windows x64 Debug e Release sem avisos, regressão comum com Explicit excluídos e CI final verde. Revisar riscos, privacidade e compatibilidade da base antes de integrar; não contornar gate. Não exigir testes físicos repetidos do proprietário; testes Explicit e hardware exigem consentimento específico e preflight.
+- Após entrega, atualizar status, changelog, revisão, próxima tarefa e guia de continuidade; registrar SHA, evidências, limites e próxima ação. Preservar README completo e documentos históricos. Nenhum agente promete acesso a chats privados, execução local/Cloud ou trabalho contínuo se não tiver ferramenta efetiva.
+- Autorizações não incluem credenciais, compras, despesas, instalação/reboot, captura/reprodução física, alterações Windows, operações destrutivas ou divulgação de dados privados. Não instalar integração/MCP nem mudar permissões por conta própria.
 
 ## Limites técnicos inegociáveis
 - Controle de volume e sessões do Windows não equivale a roteamento nem a DSP global. WASAPI Loopback sozinho não substitui o áudio original. Um microfone processado utilizável em Discord/OBS depende de endpoint de captura virtual, APO de captura ou integração equivalente validada. Planeje cedo uma prova real de reprodução e captura externas.

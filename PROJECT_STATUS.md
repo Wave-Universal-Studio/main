@@ -1,6 +1,10 @@
 # Status do Wave Studio
 
-Atualizado em 26/11/2026.
+Atualizado documentalmente em 30/11/2026. Última implementação e validação consolidada: 26/11/2026.
+
+## Passagem de projeto entre agentes — 30/11/2026
+
+A documentação foi reconciliada para ChatGPT, Claude e Codex. O checkpoint funcional permanece PR #20 / a5acc16, 1.026 testes comuns por configuração, oito Explicit excluídos. Não houve alteração de código nem novos testes. [NEXT_TASK](NEXT_TASK.md) agora especifica F5-I2D-NATIVE-ROUTE-READINESS como próxima proposta, a iniciar após conferir o escopo ativo. [CLAUDE](CLAUDE.md), [AGENTS](AGENTS.md), [CHAT_CONTINUITY](CHAT_CONTINUITY.md) e [AI_COLLABORATION](docs/AI_COLLABORATION.md) definem retomada e coordenação. Os registros históricos abaixo conservam as evidências; afirmações de próximos passos anteriores não substituem o NEXT_TASK vigente.
 
 ## Ciclo de vida WASAPI e medições em hardware
 
@@ -12,13 +16,13 @@ A [PR #20](https://github.com/Wave-Universal-Studio/main/pull/20) foi integrada 
 
 ## F5-I2C4 — clocks dos clientes WASAPI preparados
 
-O scheduler recebe na MTA os clientes já preparados. Os serviços `IAudioClock` e de pacotes vêm do mesmo cliente. O corte coleta primeiro todas as leituras de hardware e só depois o QPC real. Os validadores da F5-I2C3 mantêm as regras de admissão e quarentena por geração. A vinculação protege o cliente pai até confirmar a liberação dos serviços. A coleta e o fechamento foram verificados com substitutos de COM. A integração ainda depende do coordenador que prepara, inicia e para os streams de hardware.
+O scheduler recebe na MTA os clientes já preparados. Os serviços `IAudioClock` e de pacotes vêm do mesmo cliente. O corte coleta primeiro todas as leituras de hardware e só depois o QPC real. Os validadores da F5-I2C3 mantêm as regras de admissão e quarentena por geração. A vinculação protege o cliente pai até confirmar a liberação dos serviços. A coleta e o fechamento foram verificados com substitutos de COM. Naquele checkpoint, a integração dependia do coordenador que prepara, inicia e para os streams de hardware (integrado depois na PR #20).
 
 Integrada em `a04ca42` pela [PR #19](https://github.com/Wave-Universal-Studio/main/pull/19). Em cada configuração x64, localmente e na CI, 993 testes comuns aprovados, zero falhas e sete Explicit excluídos. Os builds Debug e Release concluíram com zero avisos e erros. A referência anterior era 979 testes por configuração. [CI Windows x64](https://github.com/Wave-Universal-Studio/main/actions/runs/45900342596).
 
 A reconexão assistida readmitiu o mesmo headset e recuperou sua leitura de pico, preservando os seis padrões do Windows. Após a desativação da sobreposição da NVIDIA, o microfone ficou livre. Uma coleta SILENT de 10,001 s confirmou transporte nominal com zero drops ou underruns e liberação dos dois lados. As janelas estimáveis ficaram separadas por 2,755 s, aquém dos 4 s exigidos para a evidência de drift. A coleta usou a prova isolada da Fase 2. [Evidências físicas](docs/PHYSICAL_VALIDATION.md#coleta-silenciosa-dos-relógios-e-do-transporte-em-26112026).
 
-A próxima fronteira da Fase 5 é coordenar preparação, Start, Stop e recuperação dos clientes no owner MTA, mantendo a quarentena por geração. Para a aceitação física, faltam a latência acústica, a estabilidade prolongada e a execução instrumentada das duas rotas externas.
+Naquele checkpoint, a próxima fronteira da Fase 5 era coordenar preparação, Start, Stop e recuperação dos clientes no owner MTA, mantendo a quarentena por geração (entregue na PR #20; ver NEXT_TASK atual). Para a aceitação física, faltam a latência acústica, a estabilidade prolongada e a execução instrumentada das duas rotas externas.
 
 ## Implementado — F5-I2C3, 26/11/2026
 

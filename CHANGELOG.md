@@ -2,6 +2,12 @@
 
 ## Em desenvolvimento
 
+### 2026-11-30 — continuidade ChatGPT, Claude e Codex
+
+- Reconciliados README, NEXT_TASK, REVIEW, PROJECT_STATUS e CHAT_CONTINUITY com as PRs #19/#20, preservando histórico e escopo do produto.
+- Adicionados CLAUDE.md e docs/AI_COLLABORATION.md; AGENTS atualizado com regras comuns, coordenação sem duplicidade, esforço máximo disponível, autonomia segura e transferência por GitHub.
+- Próxima proposta F5-I2D-NATIVE-ROUTE-READINESS; PRs abertas e bloqueios registrados com SHAs/checks. Nenhuma mudança de código, nova prova física ou integração de PR nesta atualização.
+
 ### 2026-11-26 — ciclo de vida WASAPI e novas medições físicas
 
 - Uma MTA própria prepara cada geração de barramentos, preenche os renders com silêncio, inicia destinos antes das fontes e invalida o PCM antes do Stop. A recuperação explícita recria a geração somente após liberação confirmada.
