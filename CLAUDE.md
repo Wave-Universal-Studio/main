@@ -9,6 +9,10 @@ Este arquivo é a entrada do Claude Code. As mesmas regras valem para ChatGPT, C
 3. Consulte [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md), [docs/PRODUCT_MASTER_PLAN.md](docs/PRODUCT_MASTER_PLAN.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/AUDIO_ENGINE_PLAN.md](docs/AUDIO_ENGINE_PLAN.md), [docs/WASAPI_BACKEND_PLAN.md](docs/WASAPI_BACKEND_PLAN.md), [docs/TEST_PLAN.md](docs/TEST_PLAN.md), [docs/PHYSICAL_VALIDATION.md](docs/PHYSICAL_VALIDATION.md) e os documentos da fase. Se houver limite de contexto, leia em partes e mantenha o índice de fontes, não descarte requisitos.
 4. Inspecione git status, base e trabalho em andamento; consulte [Issue #2](https://github.com/Wave-Universal-Studio/main/issues/2) e PRs antes de assumir um incremento. Um agente implementa um escopo por vez; outro pode revisar. Não abrir tarefa duplicada nem sobrescrever mudanças concorrentes.
 
+## Missão local F2/F3
+
+Ao assumir a sessão local solicitada pelo proprietário, consulte [docs/F2_F3_COMPLETION.md](docs/F2_F3_COMPLETION.md) antes de executar. O roteiro é compartilhado com Codex e ChatGPT; não duplicar instruções nem depender de chats anteriores. Confirmar acesso, consentimento físico e preflight conforme AGENTS. Manter a coordenação com F5 e registrar resultados no GitHub.
+
 ## Conduta permanente
 
 - Português brasileiro, incluindo comentários explicativos próprios. Identificadores e contratos preservados. UI pt-BR/en-US/es-ES completa e seguir Windows.

@@ -5,6 +5,10 @@ Wave Studio é uma aplicação desktop de gerenciamento, processamento e mixagem
 
 Para qualquer retomada por ChatGPT, Codex, Claude ou outro agente, consultar [CHAT_CONTINUITY.md](CHAT_CONTINUITY.md) (seção 0 e histórico) e [protocolo de colaboração](docs/AI_COLLABORATION.md). [CLAUDE.md](CLAUDE.md) é a entrada do Claude Code, sem duplicar as regras normativas. Estes arquivos públicos não concedem autorização ou acesso por si mesmos.
 
+## Missão local F2/F3 — 01/12/2026
+
+Quando o proprietário solicitar fechamento das Fases 2 e 3 em VSCode/Codex, Claude Code ou outro agente com acesso local autorizado, leia e execute [docs/F2_F3_COMPLETION.md](docs/F2_F3_COMPLETION.md). É o roteiro canônico de correção e aceite físico, complementar aos requisitos e TEST_PLAN. Priorize a janela local e agrupe intervenções; confirme consentimento físico e preflight em cada prova, sem inferir autorização de arquivo público. F5-I2D permanece escopo remoto independente; coordene alterações compartilhadas e preserve histórico. Não considerar as fases encerradas sem evidência real de todos os gates.
+
 ## Stack e decisões iniciais
 - C# / .NET 10 LTS, Windows Forms, x64, NAudio e Windows Core Audio/WASAPI. JSON versionado para configurações; Git e xUnit para versionamento e testes. Use C++/WDK apenas quando a arquitetura de APO/driver exigir. Priorize Windows 11; valide a viabilidade de Windows 10 separadamente, sem prometer suporte a versões fora do suporte do sistema/.NET.
 - Inspecione o SDK, Git e arquivos existentes antes de criar a solução. Use versões estáveis e compatíveis de dependências; verifique documentação oficial e licença. Não invente APIs.

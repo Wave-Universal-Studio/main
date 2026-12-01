@@ -2,6 +2,10 @@
 
 **Checkpoint vigente: 30/11/2026.** Tarefa proposta para execução dentro da delegação técnica do proprietário: **F5-I2D-NATIVE-ROUTE-READINESS — prontidão segura do caminho nativo e fronteira com desktop.** Estado: **A INICIAR / revisão inicial necessária**; nenhuma implementação ou reivindicação ativa criada por este documento. Consultar Issue #2, branches/PRs e comentários antes de assumir; se alguém já iniciou, não duplicar. Esforço Extra High quando configurável.
 
+## Faixa local prioritária — F2/F3 (01/12/2026)
+
+Quando o proprietário abrir uma sessão no VSCode com acesso ao Windows, a prioridade dessa sessão é o [roteiro de fechamento F2/F3](docs/F2_F3_COMPLETION.md). Estado: **planejado / pendente de execução e consentimento físico específico**. Confirmar HEAD, Issue #2 e escopos ativos, registrar reivindicação e usar branch própria. O roteiro mantém os critérios normativos e as evidências anteriores; não é nova aprovação. F5-I2D abaixo permanece a próxima proposta de desenvolvimento remoto e não deve ser duplicada nem descartada. Se houver arquivos/contratos compartilhados, coordene antes de editar.
+
 ## Base verificada e escopo já entregue
 
 Base funcional [PR #20](https://github.com/Wave-Universal-Studio/main/pull/20), `a5acc1640adba53e016153e8ed20369764ebe2ce`; checkpoint documental `2eab98204a467a1201cc22c475d2787dc2326e9c`. [CI Windows x64](https://github.com/Wave-Universal-Studio/main/actions/runs/45905029239): **1.026 testes comuns aprovados Debug e 1.026 Release**, zero falhas, oito Explicit excluídos por configuração, builds sem avisos/erros. Conferir HEAD real antes de iniciar; os commits documentais posteriores não são novas validações.
