@@ -2,6 +2,12 @@
 
 A [validação integrada local de 24/11](PHYSICAL_VALIDATION.md) reúne a regressão Release no Windows real, o ensaio de leitura dos medidores, a pré-verificação do VB-CABLE e a matriz de testes físicos pendentes por fase.
 
+## Fechamento local F2/F3 em 01/12/2026
+
+Os casos simulados verificam a reconsulta de `OwnerBusy` exclusivamente no diagnóstico prolongado e a conservação dos limites do controlador. Os testes acústicos verificam o diagnóstico de ausência de sinal, correlação insuficiente, ambiguidade e validação temporal sem registrar PCM. O estímulo e os critérios de aceitação física seguem no [roteiro F2/F3](F2_F3_COMPLETION.md).
+
+Os casos do cabo simples exercitam admissão do pino exato, sessões fora da saída selecionada, concorrência, identidade ambígua, parentesco de processos e leitura terminal recente. A CI não aciona hardware.
+
 ## Ciclo WASAPI e diagnósticos prolongado e acústico
 
 Testes dirigidos cobrem preparação em MTA, preenchimento SILENT, ordem Start/Stop, cancelamento, revalidação do dispositivo, falha parcial, quarentena, geração nova e interrupção da entrega por prazo. A chamada nativa síncrona em andamento permanece com a MTA até completar. Os ensaios do estimador preservam limites de frescor e de incerteza, recusam cruzar descontinuidades e separam cobertura contínua da estimativa. A prova acústica é Explicit. Os casos comuns usam sinais sintéticos para validar atraso conhecido, rejeição de ambiguidade e limites QPC sem reprodução nem captura real.

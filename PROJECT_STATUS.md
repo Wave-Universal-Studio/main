@@ -1,6 +1,12 @@
 # Status do Wave Studio
 
-Atualizado documentalmente em 30/11/2026. Última implementação e validação consolidada: 26/11/2026.
+Atualizado em 01/12/2026.
+
+## Missão local F2/F3 — 01/12/2026
+
+A [PR #21](https://github.com/Wave-Universal-Studio/main/pull/21) integrou o [roteiro](docs/F2_F3_COMPLETION.md) em `1590277`. A CI documental verificou 1.026 testes comuns em Debug e Release, com zero falhas e oito Explicit excluídos. A execução local foi [registrada no GitHub](https://github.com/Wave-Universal-Studio/main/pull/21#issuecomment-7319979027).
+
+O diagnóstico SILENT reconsulta um corte ocupado sem alterar o tratamento de descontinuidade. A prova acústica registra também a decisão dos marcadores rejeitados. O runner F3 exige evidência de sessão do navegador no pino de reprodução exato, recusa saída fora do cabo, produtor concorrente e identidade ambígua, e revalida durante a fase. A consulta COM da nova leitura foi verificada no Windows sem Start. Os critérios, as pendências e as evidências físicas estão no [relatório](docs/PHYSICAL_VALIDATION.md#missão-f2f3-em-01122026). F5-I2D permanece independente.
 
 ## Passagem de projeto entre agentes — 30/11/2026
 

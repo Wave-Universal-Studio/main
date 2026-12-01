@@ -4,7 +4,7 @@
 
 Criado em 18/11/2026 na transição do WaveStudio P1. O histórico integral de chats pode não estar acessível. Não presumir leitura completa. As decisões e evidências versionadas são a memória operacional do projeto. Esta fotografia inicial é histórica; sempre consultar o HEAD atual antes de trabalhar.
 
-## 0. Retomada obrigatória e estado vigente — 30/11/2026
+## 0. Retomada obrigatória e estado vigente — 01/12/2026
 
 **Este bloco tem precedência sobre orientações históricas deste guia.** O repositório oficial é público, `Wave-Universal-Studio/main`, branch `main`. Este documento é o ponto central de passagem para ChatGPT, Codex e outros agentes de IA: contém a missão, as decisões, os limites, o índice de especificações e o histórico preservado. Não depende de acesso a um chat específico. A existência deste arquivo não implica que um agente consiga executar tarefas, acessar o PC ou selecionar um nível de esforço.
 
@@ -15,6 +15,8 @@ O proprietário solicitou que a missão de fechamento das Fases 2 e 3 seja versi
 Pendências físicas já documentadas: transporte SILENT 109,722/120 s interrompido por DATA_DISCONTINUITY do FIFINE; janela de drift 4,144 s com intervalo inconclusivo; latência acústica com dois de três marcadores válidos em cada ensaio; recuperação do transporte; prova instrumentada navegador → cabo → DSP → headset e FIFINE → DSP → cabo → OBS; Chrome fora do cabo no último preflight, restauração confirmada; A+B ausente na janela anterior, simultaneidade e Discord não comprovados. Não repetir aprovações anteriores sem motivo, nem confundir validação sequencial com simultânea. Confirmar Windows 11 separadamente.
 
 F2/F3 são a prioridade do agente local; F5-I2D continua a proposta independente de desenvolvimento remoto, observando reivindicações e conflitos. GitHub permanece fonte compartilhada, não sincronização automática de chats. Cada agente registra base, branch/PR, estado de CI, evidência e próximo passo; nunca simula execução física ou promete acesso inexistente.
+
+A PR #21 entrou em `1590277`, e o [Codex local assumiu o escopo](https://github.com/Wave-Universal-Studio/main/pull/21#issuecomment-7319979027). A execução separou a lacuna de amostragem do observador da descontinuidade do FIFINE, adicionou diagnóstico acústico dos marcadores rejeitados e passou a exigir evidência Core Audio da rota do navegador. O [relatório de 01/12](docs/PHYSICAL_VALIDATION.md#missão-f2f3-em-01122026) registra o ambiente e as pendências. Uma nova janela física continua sujeita a consentimento e preflight locais.
 
 ### Checkpoint confirmado no GitHub
 

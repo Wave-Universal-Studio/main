@@ -2,6 +2,12 @@
 
 ## Em desenvolvimento
 
+### 2026-12-01 — execução local F2/F3
+
+- O diagnóstico SILENT reconsulta uma vez o owner ocupado e conta a nova leitura. A descontinuidade de captura continua interrompendo o transporte.
+- A prova acústica informa motivo de rejeição e escores agregados de cada marcador e canal, sem gravar PCM.
+- O runner sequencial confere a sessão real do navegador no pino selecionado do cabo antes de iniciar a rota e novamente durante a fase.
+
 ### 2026-11-30 — continuidade ChatGPT, Claude e Codex
 
 - Reconciliados README, NEXT_TASK, REVIEW, PROJECT_STATUS e CHAT_CONTINUITY com as PRs #19/#20, preservando histórico e escopo do produto.
