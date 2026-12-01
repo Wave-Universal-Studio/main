@@ -110,7 +110,7 @@ No teste sintético de desempenho Release, o caminho PCM16 → float32 → fila 
 
 A consulta nativa do novo verificador enumerou três sessões ativas de reprodução no Windows e atribuiu as três por PID inequívoco em leitura, sem inicializar clientes de áudio. Isso verifica acesso aos metadados e a interoperabilidade COM. A admissão do navegador no pino exato permanece uma condição da prova física. O Chrome e o OBS de teste ficaram com preparação isolada em disco, sem abertura de fluxo.
 
-Mesmo após o consentimento agrupado do operador, as reconsultas selecionadas continuaram encontrando uma sessão concorrente de captura no FIFINE. As três provas ficaram bloqueadas no preflight, antes de Start. A recuperação do transporte por perda e retorno, A+B, a aceitação instrumentada do Discord e Windows 11 seguem pendentes. Reconsultar a ocupação do FIFINE antes de consumir uma nova janela de ensaio. Nenhum desvio de padrão precisou ser aplicado para tentar o roteamento.
+Mesmo após o consentimento agrupado do operador, as reconsultas selecionadas continuaram encontrando uma sessão concorrente de captura no FIFINE. As três provas ficaram bloqueadas no preflight, antes de Start. A recuperação do transporte por perda e retorno, A+B, a aceitação instrumentada do Discord e Windows 11 seguem pendentes. Reconsultar a ocupação do FIFINE antes de consumir uma nova janela de ensaio. Na conferência final, os seis papéis padrão e os níveis, mutes e balanços disponíveis coincidiram com o snapshot inicial.
 
 ## Pendências por fase
 

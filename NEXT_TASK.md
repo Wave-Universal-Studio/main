@@ -4,7 +4,7 @@
 
 ## Faixa local prioritária — F2/F3 (01/12/2026)
 
-A sessão Windows local assumiu o [roteiro de fechamento F2/F3](docs/F2_F3_COMPLETION.md) com [escopo registrado na PR #21](https://github.com/Wave-Universal-Studio/main/pull/21#issuecomment-7319979027), base documental integrada em `1590277`. Estado **em execução, com aceitação física pendente**. Consultar [as evidências e os bloqueios](docs/PHYSICAL_VALIDATION.md#missão-f2f3-em-01122026) antes de retomar. Confirmar disponibilidade e consentimento específico na janela do próximo ensaio. F5-I2D abaixo permanece a proposta independente de desenvolvimento remoto.
+A sessão Windows local assumiu o [roteiro de fechamento F2/F3](docs/F2_F3_COMPLETION.md) com [escopo registrado na PR #21](https://github.com/Wave-Universal-Studio/main/pull/21#issuecomment-7319979027). O primeiro incremento foi integrado em `2d0d6c0` pela [PR #22](https://github.com/Wave-Universal-Studio/main/pull/22), com referência de 1.039 testes comuns Debug e Release. A aceitação física segue bloqueada pela captura concorrente no FIFINE. Reconsultar a ocupação, confirmar disponibilidade e consentimento específico e retomar os [ensaios pendentes](docs/PHYSICAL_VALIDATION.md#missão-f2f3-em-01122026) a partir do runner atualizado. F5-I2D abaixo permanece a proposta independente de desenvolvimento remoto.
 
 ## Base verificada e escopo já entregue
 

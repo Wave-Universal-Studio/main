@@ -8,6 +8,8 @@ Os casos simulados verificam a reconsulta de `OwnerBusy` exclusivamente no diagn
 
 Os casos do cabo simples exercitam admissão do pino exato, sessões fora da saída selecionada, concorrência, identidade ambígua, parentesco de processos e leitura terminal recente. A CI não aciona hardware.
 
+No SHA final `128370e` da PR #22, o restore locked com auditoria completa e NU1900 como erro e os builds não incrementais Debug/Release x64 passaram. As regressões locais com Explicit desligado passaram em Debug, seed 20261114, 89,720 s, e em Release, seed 20261113, 59,843 s. Foram 1.039 aprovados, zero falhas e oito Explicit excluídos em cada configuração. A [CI Windows x64](https://github.com/Wave-Universal-Studio/main/actions/runs/46712038353) confirmou as mesmas contagens e zero avisos nos builds.
+
 ## Ciclo WASAPI e diagnósticos prolongado e acústico
 
 Testes dirigidos cobrem preparação em MTA, preenchimento SILENT, ordem Start/Stop, cancelamento, revalidação do dispositivo, falha parcial, quarentena, geração nova e interrupção da entrega por prazo. A chamada nativa síncrona em andamento permanece com a MTA até completar. Os ensaios do estimador preservam limites de frescor e de incerteza, recusam cruzar descontinuidades e separam cobertura contínua da estimativa. A prova acústica é Explicit. Os casos comuns usam sinais sintéticos para validar atraso conhecido, rejeição de ambiguidade e limites QPC sem reprodução nem captura real.
