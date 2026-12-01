@@ -2,6 +2,20 @@ namespace WaveStudio.Audio.Engine;
 
 internal readonly record struct WasapiAcousticMatch(int Frame, double Correlation, double CompetingCorrelation, double MatchedRms);
 
+internal enum WasapiAcousticDetectionStatus
+{
+    InvalidSearchWindow,
+    InvalidReference,
+    NoSignalVariation,
+    MatchedRmsBelowMinimum,
+    CorrelationBelowMinimum,
+    AmbiguousPeak,
+    Accepted
+}
+
+internal readonly record struct WasapiAcousticScore(WasapiAcousticDetectionStatus Status, double? MaxMatchedRms = null,
+    double? BestCorrelation = null, double? CompetingCorrelation = null, double? BestMatchedRms = null);
+
 internal static class WasapiAcousticSignal
 {
     public const float Peak = .04f;
@@ -31,8 +45,9 @@ internal static class WasapiAcousticSignal
     }
 
     public static WasapiAcousticMatch? Find(ReadOnlySpan<float> probe, ReadOnlySpan<float> samples,
-        int first, int last, int rate)
+        int first, int last, int rate, out WasapiAcousticScore evidence)
     {
+        evidence = new(WasapiAcousticDetectionStatus.InvalidSearchWindow);
         if (first < 0 || last < first || last > samples.Length - probe.Length || probe.Length < 2)
             return null;
 
@@ -48,12 +63,17 @@ internal static class WasapiAcousticSignal
             reference[i] -= average;
             energy += reference[i] * reference[i];
         }
-        if (energy == 0) return null;
+        if (energy == 0)
+        {
+            evidence = new(WasapiAcousticDetectionStatus.InvalidReference);
+            return null;
+        }
         double matchedRmsDenominator = Math.Sqrt(energy * reference.Length);
 
         var scores = new double[last - first + 1];
-        double best = 0, bestRms = 0;
+        double best = 0, bestRms = 0, maxMatchedRms = 0;
         int bestFrame = first;
+        bool hasVariance = false;
         for (int frame = first; frame <= last; frame++)
         {
             double dot = 0, sumInput = 0, energyInput = 0;
@@ -65,8 +85,11 @@ internal static class WasapiAcousticSignal
                 energyInput += sample * sample;
             }
             double variance = energyInput - sumInput * sumInput / reference.Length;
+            if (variance <= 0) continue;
+            hasVariance = true;
             double matchedRms = Math.Abs(dot) / matchedRmsDenominator;
-            if (variance <= 0 || matchedRms < .00004) continue;
+            maxMatchedRms = Math.Max(maxMatchedRms, matchedRms);
+            if (matchedRms < .00004) continue;
             double score = Math.Min(1, Math.Abs(dot) / Math.Sqrt(energy * variance));
             scores[frame - first] = score;
             if (score <= best) continue;
@@ -75,13 +98,23 @@ internal static class WasapiAcousticSignal
             bestFrame = frame;
         }
 
+        if (best == 0)
+        {
+            var reason = hasVariance ? WasapiAcousticDetectionStatus.MatchedRmsBelowMinimum : WasapiAcousticDetectionStatus.NoSignalVariation;
+            evidence = new(reason, maxMatchedRms);
+            return null;
+        }
+
         double competitor = 0;
         int exclude = rate / 500; // Agrupa os picos vizinhos da mesma resposta, até 2 ms.
         for (int frame = first; frame <= last; frame++)
             if (Math.Abs(frame - bestFrame) > exclude)
                 competitor = Math.Max(competitor, scores[frame - first]);
-        return best >= .25 && best - competitor >= .06
-            ? new(bestFrame, best, competitor, bestRms) : null;
+        var status = best >= .25
+            ? (best - competitor >= .06 ? WasapiAcousticDetectionStatus.Accepted : WasapiAcousticDetectionStatus.AmbiguousPeak)
+            : WasapiAcousticDetectionStatus.CorrelationBelowMinimum;
+        evidence = new(status, maxMatchedRms, best, competitor, bestRms);
+        return status == WasapiAcousticDetectionStatus.Accepted ? new(bestFrame, best, competitor, bestRms) : null;
     }
 }
 
