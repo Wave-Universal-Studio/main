@@ -77,7 +77,8 @@ public sealed class WasapiNativeSilentTests(ITestOutputHelper output)
         Assert.False(result.Cleanup.DriftControlEnabled);
     }
 
-    internal static async Task<TransportRoute> Preflight(string captureName, string playbackName, CancellationToken token)
+    internal static async Task<TransportRoute> Preflight(string captureName, string playbackName, CancellationToken token,
+        long generation = 1)
     {
         AssertNoPreviewProcess();
         var catalog = await new CoreAudioDeviceService().QueryAsync(token);
@@ -88,7 +89,7 @@ public sealed class WasapiNativeSilentTests(ITestOutputHelper output)
             var matches = catalog.Devices.Where(d => d.Direction == direction && d.State == EndpointState.Active
                 && string.Equals(d.Name, name, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
             Assert.True(matches.Length == 1, $"A seleção de {direction} deve identificar exatamente um dispositivo ativo.");
-            var endpoint = new TransportEndpoint(matches[0].Id, direction, 1);
+            var endpoint = new TransportEndpoint(matches[0].Id, direction, generation);
             var probe = await WasapiEndpointProbe.QueryAsync(endpoint, token);
             Assert.True(probe.Evidence == FormatEvidence.ExactCapability && probe.Error is null && probe.Mix is not null,
                 $"Capacidade exata indisponível para {direction}.");
