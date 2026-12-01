@@ -30,6 +30,22 @@ public sealed class WasapiDriftObservationTests
     }
 
     [Fact]
+    public void LongDiagnosticBridgesBoundedPhaseSamplesUsingOnlyValidatedEndpoints()
+    {
+        var control = Create();
+        Feed(control, 1, 1_200, renderPpm: 500, provisionalEvery: 3);
+
+        var report = control.Snapshot();
+        var observation = Assert.IsType<WasapiDriftObservationReport>(report.Observation);
+        var window = Assert.IsType<WasapiDriftObservationWindow>(observation.LongestWindow);
+        Assert.Equal(WasapiDriftObservationStatus.Positive, observation.Status);
+        Assert.Equal(1, observation.ContinuousSegments);
+        Assert.Equal(1_198 * Cadence, window.LastCut100ns - window.FirstCut100ns);
+        Assert.True(window.Interval.Minimum > 0);
+        Assert.False(observation.CorrectionSeen);
+    }
+
+    [Fact]
     public void FullRunCountsRetainEvidenceAfterTheRecentTraceIsOverwritten()
     {
         var control = Create();
@@ -156,13 +172,16 @@ public sealed class WasapiDriftObservationTests
     private static WasapiDriftControl Create() =>
         new(Rate, Rate, 4096, apply: false, new(480, 480, 480), Origin, observeLongDuration: true);
 
-    private static void Feed(WasapiDriftControl control, int first, int last, int renderPpm = 0, int captureEpoch = 0)
+    private static void Feed(WasapiDriftControl control, int first, int last, int renderPpm = 0, int captureEpoch = 0,
+        int provisionalEvery = 0)
     {
         for (int index = first; index <= last; index++)
         {
             long now = Origin + index * Cadence;
             var pair = Pair(index, renderPpm, captureEpoch);
-            var capture = new WasapiDriftOwner(pair.Capture, pair.CaptureEpoch, NativeClockResult.Valid,
+            var captureStatus = provisionalEvery > 0 && index % provisionalEvery == 0
+                ? NativeClockResult.Provisional : NativeClockResult.Valid;
+            var capture = new WasapiDriftOwner(pair.Capture, pair.CaptureEpoch, captureStatus,
                 pair.Packet, CaptureWindows: true, FifoPrimingFrames: 2048, AppliedPpm: 0, AppliedCommand100ns: 0, AppliedAt100ns: 0);
             var render = new WasapiDriftOwner(pair.Render, pair.RenderEpoch, NativeClockResult.Valid, default,
                 CaptureWindows: false, FifoPrimingFrames: 0, AppliedPpm: 0, AppliedCommand100ns: 0, AppliedAt100ns: 0);
