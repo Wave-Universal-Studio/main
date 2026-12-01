@@ -49,6 +49,54 @@ public sealed class WasapiDriftObservationTests
         Assert.False(observation.CheckpointCoverageConfirmed(300 * Cadence));
     }
 
+    [Fact]
+    public void LongDiagnosticCanResampleAnOwnerBusyCutBeforeTheNextRegularPoll()
+    {
+        var control = Create();
+        Feed(control, 1, 1);
+        long scheduled = Origin + 2 * Cadence;
+        control.Step(scheduled, new(WasapiCheckpointStatus.OwnerBusy));
+        Assert.Equal(23, control.DiagnosticPollDelayMilliseconds);
+        Assert.False(control.IsDue(scheduled + 229_999));
+        Assert.True(control.IsDue(scheduled + 230_000));
+
+        long retry = scheduled + 230_000;
+        control.Step(retry, new(WasapiCheckpointStatus.Available,
+            new(control, retry, default, default, 0, null)));
+        Assert.False(control.IsDue(retry + Cadence - 1));
+        Assert.True(control.IsDue(retry + Cadence));
+
+        var report = control.Snapshot();
+        var observation = Assert.IsType<WasapiDriftObservationReport>(report.Observation);
+        Assert.Equal(1, report.BusyRetries);
+        Assert.Equal(2, observation.CoherentCuts);
+        Assert.Equal(1_230_000, observation.MaximumCutGap100ns);
+    }
+
+    [Fact]
+    public void AnOwnerBusyRetryCannotLeadToASecondImmediateRetry()
+    {
+        var control = Create();
+        control.Step(Origin, new(WasapiCheckpointStatus.OwnerBusy));
+        long retry = Origin + 230_000;
+        Assert.True(control.IsDue(retry));
+        control.Step(retry, new(WasapiCheckpointStatus.OwnerBusy));
+
+        Assert.Equal(55, control.DiagnosticPollDelayMilliseconds);
+        Assert.False(control.IsDue(retry + 230_000));
+        Assert.True(control.IsDue(retry + Cadence));
+    }
+
+    [Fact]
+    public void ShortControllerCadenceStillAppliesAfterOwnerBusy()
+    {
+        var control = new WasapiDriftControl(Rate, Rate, 4096, apply: true, new(2, 2, 2), Origin);
+        control.Step(Origin, new(WasapiCheckpointStatus.OwnerBusy));
+
+        Assert.False(control.IsDue(Origin + 230_000));
+        Assert.True(control.IsDue(Origin + Cadence));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

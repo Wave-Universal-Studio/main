@@ -5,9 +5,12 @@ namespace WaveStudio.Audio.Engine;
 internal sealed record WasapiAcousticTrial(int Marker, int CaptureChannel, int QueuedRenderFrames, double Correlation,
     double CompetingCorrelation, double MatchedRms, WasapiAcousticTimingResult Timing);
 
+internal readonly record struct WasapiAcousticChannelDiagnostic(int Marker, int CaptureChannel, int QueuedRenderFrames,
+    WasapiAcousticScore Score, bool? TimingAccepted);
+
 internal sealed record WasapiAcousticReport(bool Completed, int Submitted, int Packets, int CapturedFrames,
     bool CaptureStopConfirmed, bool RenderStopConfirmed, bool ResourcesReleased, string? Failure, int? HResult,
-    IReadOnlyList<WasapiAcousticTrial> Trials)
+    IReadOnlyList<WasapiAcousticTrial> Trials, IReadOnlyList<WasapiAcousticChannelDiagnostic> MarkerDiagnostics)
 {
     public bool Measured => Completed && Failure is null && CaptureStopConfirmed && RenderStopConfirmed && ResourcesReleased &&
         Trials.Count == WasapiAcousticSignal.Count &&
@@ -61,7 +64,7 @@ internal static class WasapiAcousticSession
         catch (TimeoutException)
         {
             // Chamadas síncronas do driver não são interrompíveis. O owner preserva o COM e o guard.
-            return new(false, 0, 0, 0, false, false, false, "OwnerQuiescenceTimeout", null, []);
+            return new(false, 0, 0, 0, false, false, false, "OwnerQuiescenceTimeout", null, [], []);
         }
     }
 
@@ -69,7 +72,7 @@ internal static class WasapiAcousticSession
     {
         park = false;
         if (token.IsCancellationRequested)
-            return new(false, 0, 0, 0, false, false, true, "Canceled", null, []);
+            return new(false, 0, 0, 0, false, false, true, "Canceled", null, [], []);
         IWasapiStreamClient? capture = null, render = null;
         bool captureStart = false, renderStart = false, captureStop = false, renderStop = false;
         bool captureInFlight = false, renderInFlight = false, completed = false;
@@ -81,6 +84,7 @@ internal static class WasapiAcousticSession
         var trials = new List<WasapiAcousticTrial>(submitted.Length);
         var input = route.Capture.Mix!;
         var output = route.Playback.Mix!;
+        var diagnostics = new List<WasapiAcousticChannelDiagnostic>(submitted.Length * input.Channels);
         using var captured = new CaptureTimeline(input);
         var resources = new WasapiResourceScope(TransportActivityGuard.Shared.TryAcquire(AudioActivity.IsolatedTransport)
             ?? throw new InvalidOperationException("Outra operação de áudio está ativa."));
@@ -214,7 +218,7 @@ internal static class WasapiAcousticSession
             for (int i = 0; i < sent && !token.IsCancellationRequested; i++)
             {
                 var reference = WasapiAcousticSignal.Create(input.SampleRate, i);
-                var trial = captured.Find(i, reference, submitted[i], queue[i]);
+                var trial = captured.Find(i, reference, submitted[i], queue[i], diagnostics);
                 if (trial is not null) trials.Add(trial);
             }
             if (token.IsCancellationRequested) failure = "Canceled";
@@ -223,7 +227,7 @@ internal static class WasapiAcousticSession
                 failure = "MarkerLatencyNotRepeatable";
         }
         return new(completed, sent, captured.PacketCount, captured.FrameCount, captureStop, renderStop, resources.Released,
-            failure ?? resources.CleanupError, hr, trials.AsReadOnly());
+            failure ?? resources.CleanupError, hr, trials.AsReadOnly(), diagnostics.AsReadOnly());
     }
 
     private static IWasapiStreamClient Open(WasapiEndpointInfo info, WasapiResourceScope resources,
@@ -317,13 +321,19 @@ internal static class WasapiAcousticSession
             FrameCount += frames;
         }
 
-        public WasapiAcousticTrial? Find(int marker, float[] reference, WasapiAcousticSubmission submit, int queued)
+        public WasapiAcousticTrial? Find(int marker, float[] reference, WasapiAcousticSubmission submit, int queued,
+            List<WasapiAcousticChannelDiagnostic> diagnostics)
         {
             double ticksPerFrame = 10_000_000d / format.SampleRate;
             int first = packets.FindIndex(p => p.Timestamp100ns + (p.Frames - 1) * ticksPerFrame >= submit.After100ns);
             long searchEnd = submit.After100ns + Search100ns;
             int last = packets.FindLastIndex(p => p.Timestamp100ns <= searchEnd);
-            if (first < 0 || last < first) return null;
+            if (first < 0 || last < first)
+            {
+                for (int channel = 0; channel < pcm.Length; channel++)
+                    diagnostics.Add(new(marker + 1, channel + 1, queued, new(WasapiAcousticDetectionStatus.InvalidSearchWindow), null));
+                return null;
+            }
             var startPacket = packets[first];
             var finalPacket = packets[last];
             int firstFrame = startPacket.FirstFrame + Math.Max(0,
@@ -334,10 +344,16 @@ internal static class WasapiAcousticSession
             for (int channel = 0; channel < pcm.Length; channel++)
             {
                 var match = WasapiAcousticSignal.Find(reference, pcm[channel].AsSpan(0, FrameCount), firstFrame,
-                    Math.Min(FrameCount - reference.Length, lastFrame), format.SampleRate);
-                if (match is not { } signal || best is not null && signal.Correlation <= best.Correlation) continue;
+                    Math.Min(FrameCount - reference.Length, lastFrame), format.SampleRate, out var score);
+                if (match is not { } signal || best is not null && signal.Correlation <= best.Correlation)
+                {
+                    diagnostics.Add(new(marker + 1, channel + 1, queued, score, null));
+                    continue;
+                }
                 var packet = packets.First(p => signal.Frame < p.FirstFrame + p.Frames);
                 var measured = WasapiAcousticTiming.Measure(signal.Frame, format.SampleRate, submit, packet);
+                // O candidato rejeitado contribui apenas com escores agregados. A latência exige o enquadramento QPC válido.
+                diagnostics.Add(new(marker + 1, channel + 1, queued, score, measured is { FrameTimestampMs: <= 400 }));
                 if (measured is not { FrameTimestampMs: <= 400 } timing) continue;
                 best = new(marker + 1, channel + 1, queued, signal.Correlation, signal.CompetingCorrelation,
                     signal.MatchedRms, timing);

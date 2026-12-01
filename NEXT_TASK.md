@@ -4,7 +4,7 @@
 
 ## Faixa local prioritária — F2/F3 (01/12/2026)
 
-Quando o proprietário abrir uma sessão no VSCode com acesso ao Windows, a prioridade dessa sessão é o [roteiro de fechamento F2/F3](docs/F2_F3_COMPLETION.md). Estado: **planejado / pendente de execução e consentimento físico específico**. Confirmar HEAD, Issue #2 e escopos ativos, registrar reivindicação e usar branch própria. O roteiro mantém os critérios normativos e as evidências anteriores; não é nova aprovação. F5-I2D abaixo permanece a próxima proposta de desenvolvimento remoto e não deve ser duplicada nem descartada. Se houver arquivos/contratos compartilhados, coordene antes de editar.
+A sessão Windows local assumiu o [roteiro de fechamento F2/F3](docs/F2_F3_COMPLETION.md) com [escopo registrado na PR #21](https://github.com/Wave-Universal-Studio/main/pull/21#issuecomment-7319979027), base documental integrada em `1590277`. Estado **em execução, com aceitação física pendente**. Consultar [as evidências e os bloqueios](docs/PHYSICAL_VALIDATION.md#missão-f2f3-em-01122026) antes de retomar. Confirmar disponibilidade e consentimento específico na janela do próximo ensaio. F5-I2D abaixo permanece a proposta independente de desenvolvimento remoto.
 
 ## Base verificada e escopo já entregue
 

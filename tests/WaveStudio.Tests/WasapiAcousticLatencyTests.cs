@@ -16,11 +16,13 @@ public sealed class WasapiAcousticLatencyTests
         for (int i = 0; i < probe.Length; i++)
             samples[offset + i] += probe[i] * amplitude / .04f + .001f;
 
-        var match = WasapiAcousticSignal.Find(probe, samples, 0, samples.Length - probe.Length, rate);
+        var match = WasapiAcousticSignal.Find(probe, samples, 0, samples.Length - probe.Length, rate, out var score);
 
         Assert.NotNull(match);
         Assert.InRange(match.Value.Frame, offset - 1, offset + 1);
         Assert.InRange(match.Value.Correlation, .90, 1);
+        Assert.Equal(WasapiAcousticDetectionStatus.Accepted, score.Status);
+        Assert.Equal(match.Value.Correlation, score.BestCorrelation);
     }
 
     [Fact]
@@ -29,15 +31,71 @@ public sealed class WasapiAcousticLatencyTests
         const int rate = 48000;
         var probe = WasapiAcousticSignal.Create(rate, 0);
         var samples = Noise(rate / 4);
-        Assert.Null(WasapiAcousticSignal.Find(probe, new float[samples.Length], 0, 8000, rate));
-        Assert.Null(WasapiAcousticSignal.Find(probe, samples, 0, 8000, rate));
+        Assert.Null(WasapiAcousticSignal.Find(probe, new float[samples.Length], 0, 8000, rate, out var silence));
+        Assert.Equal(WasapiAcousticDetectionStatus.NoSignalVariation, silence.Status);
+        Assert.Null(silence.BestCorrelation);
+        Assert.Null(WasapiAcousticSignal.Find(probe, samples, 0, 8000, rate, out _));
 
         for (int i = 0; i < probe.Length; i++)
         {
             samples[2207 + i] += probe[i] * .1f;
             samples[5251 + i] += probe[i] * .1f;
         }
-        Assert.Null(WasapiAcousticSignal.Find(probe, samples, 0, 8000, rate));
+        Assert.Null(WasapiAcousticSignal.Find(probe, samples, 0, 8000, rate, out var ambiguous));
+        Assert.Equal(WasapiAcousticDetectionStatus.AmbiguousPeak, ambiguous.Status);
+        Assert.InRange(ambiguous.BestCorrelation!.Value, .99, 1);
+        Assert.InRange(ambiguous.CompetingCorrelation!.Value, .99, 1);
+    }
+
+    [Fact]
+    public void ReportsMatchedLevelFloorEvenForAWellShapedMarker()
+    {
+        const int rate = 48000;
+        var probe = WasapiAcousticSignal.Create(rate, 1);
+        var samples = new float[2000];
+        for (int i = 0; i < probe.Length; i++)
+            samples[331 + i] = probe[i] * .0005f;
+
+        Assert.Null(WasapiAcousticSignal.Find(probe, samples, 0, 800, rate, out var score));
+        Assert.Equal(WasapiAcousticDetectionStatus.MatchedRmsBelowMinimum, score.Status);
+        Assert.InRange(score.MaxMatchedRms!.Value, .000010, .000020);
+        Assert.Null(score.BestCorrelation);
+    }
+
+    [Fact]
+    public void ReportsLowCorrelationWhenUnrelatedSignalHasEnoughMatchedEnergy()
+    {
+        const int rate = 48000;
+        var probe = WasapiAcousticSignal.Create(rate, 2);
+        var samples = Noise(2000);
+        for (int i = 0; i < samples.Length; i++) samples[i] *= 50;
+
+        Assert.Null(WasapiAcousticSignal.Find(probe, samples, 0, 400, rate, out var score));
+        Assert.Equal(WasapiAcousticDetectionStatus.CorrelationBelowMinimum, score.Status);
+        Assert.InRange(score.BestCorrelation!.Value, .05, .25);
+        Assert.InRange(score.BestMatchedRms!.Value, .00004, .002);
+    }
+
+    [Fact]
+    public void ReportsMissingCoverageSeparatelyFromWeakSignal()
+    {
+        const int rate = 48000;
+        var probe = WasapiAcousticSignal.Create(rate, 0);
+        Assert.Null(WasapiAcousticSignal.Find(probe, new float[2000], 0, 2000, rate, out var score));
+        Assert.Equal(WasapiAcousticDetectionStatus.InvalidSearchWindow, score.Status);
+        Assert.Null(score.MaxMatchedRms);
+    }
+
+    [Fact]
+    public void AcceptedSignalScoreCannotReplaceAMarkerWithInvalidTiming()
+    {
+        var timing = new WasapiAcousticTimingResult(60, 59, 61, 75, 74, 76);
+        var score = new WasapiAcousticScore(WasapiAcousticDetectionStatus.Accepted, .001, .8, .2, .001);
+        var result = new WasapiAcousticReport(true, 3, 200, 96000, true, true, true, null, null,
+            [new(1, 1, 0, .8, .2, .001, timing), new(2, 1, 0, .8, .2, .001, timing)],
+            [new(1, 1, 0, score, true), new(2, 1, 0, score, true), new(3, 1, 0, score, false)]);
+
+        Assert.False(result.Measured);
     }
 
     [Theory]

@@ -241,7 +241,8 @@ internal sealed class WasapiSessionCore : IAsyncDisposable
                     while (!limit.IsCompleted && !stop.IsSet)
                     {
                         StepDrift();
-                        await Task.WhenAny(limit, stopped.Task, Task.Delay(55, delayCancellation.Token));
+                        await Task.WhenAny(limit, stopped.Task,
+                            Task.Delay(drift!.DiagnosticPollDelayMilliseconds, delayCancellation.Token));
                     }
                 if (nominal is not null && simulation is null)
                     while (!limit.IsCompleted && !stop.IsSet)

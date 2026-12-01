@@ -90,6 +90,28 @@ Uma observação de 35 s posterior não encontrou sessão ativa do Chrome no pin
 
 Após o usuário confirmar a saída geral restaurada, uma leitura encontrou novamente os seis padrões originais. A página de teste foi reaberta com silêncio digital. O WASAPI mostrou a sessão ativa do Chrome no headset e nenhum produtor no pino esperado do cabo. A verificação manteve a prova bloqueada antes de áudio do Wave Studio. A configuração original do OBS permaneceu desativada. Ao encerrar, o usuário confirmou o Chrome em Padrão, as duas janelas isoladas foram fechadas e a comparação reconfirmou os seis padrões e os níveis, mutes e balanços disponíveis.
 
+## Missão F2/F3 em 01/12/2026
+
+O [roteiro da PR #21](F2_F3_COMPLETION.md) foi sincronizado em `1590277`. A leitura em Windows 10 Pro x64, build 19045, confirmou o par do VB-CABLE simples, o driver assinado 3.5.2.0 e os seis padrões fora do cabo. A outra instância do cabo continuou com Código 10 sem pino ativo associado. A+B ficou indisponível. O OBS portátil 33.0.1 teve assinatura válida. O perfil de prova do OBS e o estímulo local do navegador foram preparados em pastas isoladas.
+
+### Cobertura do diagnóstico SILENT
+
+Na coleta histórica de 109,722 s, 20 leituras consecutivas do observador encontraram `OwnerBusy` ao longo de 2,312 s. Nesse intervalo os cortes das pontas registraram mais 231 pacotes aceitos e 110.880 frames lidos da fila. A descontinuidade de captura ocorreu cerca de 4,33 s depois. O intervalo sem cortes do observador e a descontinuidade do endpoint são eventos distintos. A causa da flag continua indeterminada.
+
+O diagnóstico agora permite uma reconsulta após 23 ms quando encontra um owner ocupado, com contagem separada em `BusyRetries`. Os cortes continuam sujeitos ao mesmo limite de frescor, à coerência e à continuidade. O controlador de drift e o tratamento de `DATA_DISCONTINUITY` permanecem com o contrato anterior. [Contrato de captura WASAPI](https://learn.microsoft.com/windows/win32/api/audioclient/nf-audioclient-iaudiocaptureclient-getbuffer).
+
+### Latência e tempo real
+
+Os dois ensaios físicos anteriores conservam quatro valores válidos. Como os marcadores rejeitados não tinham escores, o runner passou a registrar, por marcador e canal, a rejeição e os escores agregados de correlação, competição e RMS. O pico dos sinais, a duração e o requisito de três marcadores na mesma execução foram mantidos.
+
+No teste sintético de desempenho Release, o caminho PCM16 → float32 → fila → proteção neutra processou 51.200.000 frames a 48 kHz em 283,521 ms, com 265,625 ms de CPU do processo e zero alocações gerenciadas na thread medida após aquecimento. O teste dirigido do codificador também passou. Essas medições cobrem o caminho simulado indicado pelo teste.
+
+### Roteamento e pré-condições físicas
+
+A consulta nativa do novo verificador enumerou três sessões ativas de reprodução no Windows e atribuiu as três por PID inequívoco em leitura, sem inicializar clientes de áudio. Isso verifica acesso aos metadados e a interoperabilidade COM. A admissão do navegador no pino exato permanece uma condição da prova física. O Chrome e o OBS de teste ficaram com preparação isolada em disco, sem abertura de fluxo.
+
+Mesmo após o consentimento agrupado do operador, as reconsultas selecionadas continuaram encontrando uma sessão concorrente de captura no FIFINE. As três provas ficaram bloqueadas no preflight, antes de Start. A recuperação do transporte por perda e retorno, A+B, a aceitação instrumentada do Discord e Windows 11 seguem pendentes. Reconsultar a ocupação do FIFINE antes de consumir uma nova janela de ensaio. Nenhum desvio de padrão precisou ser aplicado para tentar o roteamento.
+
 ## Pendências por fase
 
 | Fase | Evidência disponível | Pendência física ou de aceitação |

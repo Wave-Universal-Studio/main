@@ -32,9 +32,11 @@ public sealed class NativeSingleCableProofTests
             before.Consumer.SelectEndpoint(ids.Capture));
         var reports = new List<PhaseEvidence>(2);
         CableQuietReport? quiet = null;
-        ExternalRestoreReport? restoration = null;
+        ExternalRestoreReport? browserRestoration = null, finalRestoration = null;
+        BrowserRenderStatus? browserPreflight = null, browserMonitorFailure = null, browserTerminal = null;
+        var browserSamples = new List<BrowserSample>();
+        TimeSpan? browserLastSampleAge = null;
         string files = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../artifacts/f3-single-cable"));
-        Directory.CreateDirectory(files);
         string evidence = Path.Combine(files, $"single-cable-{Guid.NewGuid():N}.json");
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(token);
         using var watchStop = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
@@ -49,16 +51,19 @@ public sealed class NativeSingleCableProofTests
             await ready.Task.WaitAsync(stop.Token);
             Console.WriteLine("Navegador no cabo, OBS na seleção original. Confira as duas seleções.");
             var browserSettings = await Observe(stop.Token);
+            Console.WriteLine("Mantenha o tom local autorizado tocando apenas no cabo durante a confirmação e a prova.");
             Console.WriteLine("Pressione Esc para verificar a parada e Enter para confirmar a fase do navegador.");
             await WasapiNativeAudibleProofTests.ConfirmStart(stop.Token);
-            await RunAsync(ExternalFlow.Browser, batch.BrowserTopology, browserSettings, () => true);
+            await RunAsync(ExternalFlow.Browser, batch.BrowserTopology, browserSettings);
+            Assert.True(BrowserRouteConfirmed(browserLastSampleAge, browserMonitorFailure, browserTerminal),
+                "Confirmação final da rota do navegador pendente.");
             Assert.Equal(SingleCableState.BrowserRestore, batch.State);
             var levels = reports[0].Result.Levels!.Value;
             Assert.InRange(levels.EffectPeak / levels.BypassPeak, .20f, .30f);
 
             Console.WriteLine("Pare o tom, restaure o navegador e mantenha o OBS original. Confira as seleções e o isolamento.");
-            restoration = await RestoreAsync(stop.Token);
-            Assert.True(restoration.Value.Complete, "Restauração do navegador pendente.");
+            browserRestoration = await RestoreAsync(stop.Token);
+            Assert.True(browserRestoration.Value.Complete, "Restauração do navegador pendente.");
             var quietTopology = await Reprobe(batch.QuietTopology, stop.Token);
             var producerReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             producers = WatchProducerAsync();
@@ -112,49 +117,128 @@ public sealed class NativeSingleCableProofTests
         }
         finally
         {
-            await watchStop.CancelAsync();
-            if (producers is not null) await producers;
-            Save();
             try
             {
-                if (!batch.ResourcesRetained && !token.IsCancellationRequested)
+                try
                 {
-                    restoration = await RestoreAsync(token);
-                    Save();
+                    await watchStop.CancelAsync();
+                    if (producers is not null) await producers;
+                }
+                finally
+                {
+                    if (!batch.ResourcesRetained && !token.IsCancellationRequested)
+                        finalRestoration = await RestoreAsync(token);
                 }
             }
-            finally { await stop.CancelAsync(); await watch; }
+            finally
+            {
+                try
+                {
+                    try { await stop.CancelAsync(); }
+                    finally { await watch; }
+                }
+                finally { Save(); }
+            }
         }
         Assert.Equal(SingleCableState.Complete, batch.State);
-        Assert.True(restoration is { Complete: true });
+        Assert.True(finalRestoration is { Complete: true });
         Assert.Equal(2, reports.Count);
 
-        async Task RunAsync(ExternalFlow flow, SingleCableTopology expected, ExternalSelections observed, Func<bool> noProducer)
+        async Task RunAsync(ExternalFlow flow, SingleCableTopology expected, ExternalSelections observed, Func<bool>? noProducer = null)
         {
             var current = await Reprobe(expected, stop.Token);
-            bool producerClear = await Task.Run(noProducer, stop.Token);
-            var session = batch.Begin(flow, current, observed, true, () => producerClear);
+            bool browserFlow = flow == ExternalFlow.Browser;
+            long checkStarted = Stopwatch.GetTimestamp();
+            bool producerConfirmed = browserFlow
+                ? (browserPreflight = await CheckBrowserAsync(stop.Token)) == BrowserRenderStatus.Confirmed
+                : await Task.Run(noProducer!, stop.Token);
+            if (browserFlow) Console.WriteLine($"Sessão do navegador no preflight: {browserPreflight}.");
+            var session = batch.Begin(flow, current, observed, true, () => producerConfirmed &&
+                (!browserFlow || Stopwatch.GetElapsedTime(checkStarted) <= BrowserCheckTimeout));
             using var phase = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
             try
             {
                 if (flow == ExternalFlow.Microphone) Volatile.Write(ref allowOwnRender, 1);
-                Console.WriteLine(flow == ExternalFlow.Browser ? "Reproduza o tom" : "Confira o medidor do OBS e fale em nível normal");
+                Console.WriteLine(browserFlow ? "Mantenha o tom no cabo" : "Confira o medidor do OBS e fale em nível normal");
                 Console.WriteLine("B alterna a atenuação. Esc encerra o lote.");
                 var keys = NativeExternalRouteProofTests.WatchKeys(session, browser, obs, phase, stop);
+                var samplingDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                var browserWatch = browserFlow ? WatchBrowserAsync(samplingDone.Task, stop.Token) : Task.CompletedTask;
+                ExternalRouteReport result;
+                long phaseStarted, phaseEnded;
                 try
                 {
                     using var self = Process.GetCurrentProcess();
                     var time = Stopwatch.StartNew();
                     var cpu = self.TotalProcessorTime;
                     long rss = self.WorkingSet64;
-                    var result = await session.RunAsync(WasapiExternalRouteSession.MaximumDuration, phase.Token);
+                    phaseStarted = Stopwatch.GetTimestamp();
+                    result = await session.RunAsync(WasapiExternalRouteSession.MaximumDuration, phase.Token);
+                    phaseEnded = Stopwatch.GetTimestamp();
                     self.Refresh();
                     reports.Add(new(current.Route(flow).Capture.Mix!, current.Route(flow).Playback.Mix!, result,
                         time.Elapsed.TotalMilliseconds, (self.TotalProcessorTime - cpu).TotalMilliseconds, rss, self.WorkingSet64));
                 }
-                finally { await phase.CancelAsync(); await keys; }
+                finally
+                {
+                    samplingDone.TrySetResult();
+                    try { await phase.CancelAsync(); }
+                    finally { await Task.WhenAll(keys, browserWatch); }
+                }
+                if (browserFlow)
+                {
+                    browserLastSampleAge = LastBrowserSampleAge(phaseStarted, phaseEnded, browserSamples);
+                    if (result.Passed && !stop.IsCancellationRequested)
+                        browserTerminal = await CheckBrowserAsync(stop.Token);
+                    if (!BrowserRouteConfirmed(browserLastSampleAge, browserMonitorFailure, browserTerminal))
+                        await stop.CancelAsync();
+                }
             }
             finally { await batch.FinishFlowAsync(); Save(); }
+        }
+
+        async Task<BrowserRenderStatus> CheckBrowserAsync(CancellationToken ct)
+        {
+            using var query = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            var queryToken = query.Token;
+            var check = Task.Run(() => isolation.ObserveBrowserRender(ids.Render, (uint)saved.Browser.Pid,
+                saved.Browser.StartUtcTicks, queryToken), queryToken);
+            try { return await check.WaitAsync(BrowserCheckTimeout, ct); }
+            catch (TimeoutException)
+            {
+                await query.CancelAsync();
+                return BrowserRenderStatus.Unavailable;
+            }
+        }
+
+        async Task WatchBrowserAsync(Task samplingDone, CancellationToken ct)
+        {
+            try
+            {
+                while (!ct.IsCancellationRequested)
+                {
+                    var wait = Task.Delay(125, ct);
+                    await Task.WhenAny(wait, samplingDone);
+                    if (samplingDone.IsCompleted) return;
+                    await wait;
+                    long started = Stopwatch.GetTimestamp();
+                    var status = await CheckBrowserAsync(ct);
+                    if (status != BrowserRenderStatus.Confirmed)
+                    {
+                        browserMonitorFailure = status;
+                        await stop.CancelAsync();
+                        return;
+                    }
+                    browserSamples.Add(new(started, Stopwatch.GetTimestamp()));
+                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+            catch
+            {
+                browserMonitorFailure = BrowserRenderStatus.Unavailable;
+                await stop.CancelAsync();
+                throw;
+            }
         }
 
         async Task<SingleCableTopology> Reprobe(SingleCableTopology expected, CancellationToken ct)
@@ -192,11 +276,37 @@ public sealed class NativeSingleCableProofTests
         {
             // Não serializa a topologia nem o snapshot particular.
             var json = JsonSerializer.Serialize(new { State = batch.State.ToString(), batch.ResourcesRetained, Quiet = quiet,
-                Trials = reports, Restored = restoration }, new JsonSerializerOptions { WriteIndented = true });
+                BrowserRoute = new { Preflight = browserPreflight?.ToString(), Checks = browserSamples.Count,
+                    MonitorFailure = browserMonitorFailure?.ToString(), Terminal = browserTerminal?.ToString(),
+                    LastSampleAgeMs = browserLastSampleAge?.TotalMilliseconds,
+                    Confirmed = BrowserRouteConfirmed(browserLastSampleAge, browserMonitorFailure, browserTerminal) },
+                Trials = reports, BrowserRestored = browserRestoration, Restored = finalRestoration,
+                FinalRestorationPending = finalRestoration is not { Complete: true } },
+                new JsonSerializerOptions { WriteIndented = true });
+            Directory.CreateDirectory(files);
             File.WriteAllText(evidence + ".tmp", json);
             File.Move(evidence + ".tmp", evidence, overwrite: true);
         }
     }
+
+    private static readonly TimeSpan BrowserCheckTimeout = TimeSpan.FromMilliseconds(500);
+
+    internal readonly record struct BrowserSample(long Started, long Finished);
+
+    internal static TimeSpan? LastBrowserSampleAge(long phaseStarted, long phaseEnded, List<BrowserSample> samples)
+    {
+        for (int i = samples.Count - 1; i >= 0; i--)
+        {
+            var sample = samples[i];
+            if (sample.Started >= phaseStarted && sample.Finished >= sample.Started && sample.Finished <= phaseEnded)
+                return Stopwatch.GetElapsedTime(sample.Started, phaseEnded);
+        }
+        return null;
+    }
+
+    internal static bool BrowserRouteConfirmed(TimeSpan? age, BrowserRenderStatus? monitorFailure, BrowserRenderStatus? terminal) =>
+        monitorFailure is null && terminal == BrowserRenderStatus.Confirmed &&
+        age is TimeSpan freshness && freshness >= TimeSpan.Zero && freshness <= BrowserCheckTimeout;
 
     private static string Read(string option)
     {

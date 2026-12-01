@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using NAudio.CoreAudioApi;
 using WaveStudio.Audio;
 using WaveStudio.Audio.Engine;
@@ -68,7 +69,11 @@ public sealed class WasapiNativeAcousticLatencyTests(ITestOutputHelper output)
             IsolationDuringError = isolationDuring.Error,
             IsolationAfterError = isolationAfterError,
             Result = result
-        }, new JsonSerializerOptions { WriteIndented = true });
+        }, new JsonSerializerOptions
+        {
+            WriteIndented = true,
+            Converters = { new JsonStringEnumConverter<WasapiAcousticDetectionStatus>() }
+        });
         string directory = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../artifacts/wasapi-acoustic-latency"));
         Directory.CreateDirectory(directory);
         string file = Path.Combine(directory, $"native-acoustic-{Guid.NewGuid():N}.json");

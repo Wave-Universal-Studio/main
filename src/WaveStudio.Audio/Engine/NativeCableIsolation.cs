@@ -1,8 +1,11 @@
+using System.ComponentModel;
 using NAudio.CoreAudioApi;
 
 namespace WaveStudio.Audio.Engine;
 
 internal readonly record struct SingleCablePin(string Id, EndpointDirection Direction, bool NamedCandidate, PnpAudioAdapter Adapter);
+internal enum BrowserRenderStatus { Confirmed, BrowserAbsent, BrowserOutsideSelectedPin, ConcurrentCableProducer, Unavailable }
+internal readonly record struct ActiveRenderSession(string EndpointId, uint? Pid, bool SystemSounds = false);
 
 // As duas entradas de reprodução descritas no manual podem alimentar o mesmo driver.
 internal sealed record NativeCableIsolation(string[] RenderIds, string[] EndpointIds)
@@ -65,24 +68,45 @@ internal sealed record NativeCableIsolation(string[] RenderIds, string[] Endpoin
 
     public bool HasNoForeignProducer(int? allowedPid = null, string? ownRenderId = null)
     {
-        using var enumerator = new MMDeviceEnumerator();
-        foreach (string id in RenderIds)
+        var sessions = NativeWasapiPreparationDevice.ReadActiveRenderSessions(RenderIds, default, onlyCable: true);
+        return OnlyExpectedProducer(sessions, (uint?)allowedPid, ownRenderId);
+    }
+
+    internal static bool OnlyExpectedProducer(IEnumerable<ActiveRenderSession> sessions, uint? allowedPid, string? ownRenderId) =>
+        sessions.All(session => allowedPid.HasValue && session.Pid == allowedPid && !session.SystemSounds &&
+            StringComparer.Ordinal.Equals(session.EndpointId, ownRenderId));
+
+    public BrowserRenderStatus ObserveBrowserRender(string selectedRender, uint rootPid, long startedUtcTicks, CancellationToken token)
+    {
+        try
         {
-            using var device = enumerator.GetDevice(id);
-            if (device.ID != id || device.State != DeviceState.Active || device.DataFlow != DataFlow.Render)
-                return false;
-            var sessions = device.AudioSessionManager.Sessions;
-            for (int i = 0; i < sessions.Count; i++)
-            {
-                using var session = sessions[i];
-                var state = (SessionActivity)(int)session.State;
-                if (state is SessionActivity.Inactive or SessionActivity.Expired) continue;
-                if (state != SessionActivity.Active || !allowedPid.HasValue || !StringComparer.Ordinal.Equals(id, ownRenderId) ||
-                    session.IsSystemSoundsSession ||
-                    session.GetProcessID != (uint)allowedPid.Value)
-                    return false;
-            }
+            token.ThrowIfCancellationRequested();
+            var belongsToBrowser = NativeBrowserProcessTree.Read(rootPid, startedUtcTicks);
+            if (belongsToBrowser(rootPid) != true) return BrowserRenderStatus.Unavailable;
+            var sessions = NativeWasapiPreparationDevice.ReadActiveRenderSessions(RenderIds, token);
+            return EvaluateBrowserRender(selectedRender, belongsToBrowser, sessions);
         }
-        return true;
+        catch (Exception error) when (AudioError.IsDeviceAccessError(error) || error is Win32Exception or WasapiCallException)
+        {
+            return BrowserRenderStatus.Unavailable;
+        }
+    }
+
+    internal BrowserRenderStatus EvaluateBrowserRender(string selectedRender, Func<uint, bool?> belongsToBrowser,
+        IEnumerable<ActiveRenderSession> sessions)
+    {
+        if (!RenderIds.Contains(selectedRender, StringComparer.Ordinal)) return BrowserRenderStatus.Unavailable;
+        bool found = false;
+        foreach (var session in sessions)
+        {
+            bool onSelected = StringComparer.Ordinal.Equals(session.EndpointId, selectedRender);
+            bool onCable = RenderIds.Contains(session.EndpointId, StringComparer.Ordinal);
+            bool? own = session.SystemSounds ? false : session.Pid is uint pid ? belongsToBrowser(pid) : null;
+            if (own == true && !onSelected) return BrowserRenderStatus.BrowserOutsideSelectedPin;
+            if (own != true && onCable) return BrowserRenderStatus.ConcurrentCableProducer;
+            if (own is null) return BrowserRenderStatus.Unavailable;
+            found |= own.Value;
+        }
+        return found ? BrowserRenderStatus.Confirmed : BrowserRenderStatus.BrowserAbsent;
     }
 }
