@@ -20,6 +20,10 @@ A prioridade do proprietário é avanço autônomo, Extra High quando disponíve
 
 HEAD, código, commits, PRs e CI verificáveis prevalecem sobre descrições de estado desatualizadas. AGENTS/requisitos prevalecem para regras normativas; decisões mais recentes expressas pelo proprietário prevalecem sobre antigas preferências, não sobre segurança. Preservar seções históricas e apontar conflitos. Não inventar contexto se arquivos ou histórico não estão acessíveis. Ler documentos extensos por partes; recuperar passagens relevantes, inclusive negativas e limitações, antes de decidir.
 
+## Faixa de validação local F2/F3 (01/12/2026)
+
+A missão local de Codex/Claude está em [F2_F3_COMPLETION](F2_F3_COMPLETION.md), referenciada pelas entradas AGENTS, CLAUDE, CHAT_CONTINUITY e NEXT_TASK. O agente local registra reivindicação no GitHub, executa apenas provas autorizadas e publica evidências agregadas. Agentes remotos preservam essa faixa, revisam PRs e podem desenvolver F5-I2D em escopo independente, sem concorrência sobre os mesmos contratos/arquivos. Nenhuma IA precisa receber a íntegra de um prompt privado para retomar a tarefa; acesso, consentimento e ferramentas devem ser confirmados no contexto real.
+
 ## Inventário técnico de retomada
 
 - Solução `WaveStudio.slnx`; SDK fixado em `global.json` (10.0.404 na revisão), Microsoft.Testing.Platform e lock files; `src/WaveStudio.Audio`, `src/WaveStudio.Desktop`, `tests/WaveStudio.Tests`, `scripts`, `assets/branding`, `.github/workflows/windows-x64.yml` e `pacote-portavel-windows.yml`. Consultar árvore atual em vez de inventar estrutura. Windows 11 x64 prioritário, Windows 10 experimental.
