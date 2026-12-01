@@ -29,7 +29,7 @@ public sealed class WasapiNativeRecoveryTests
 
         Console.WriteLine("Prova SILENT. Deixe o microfone conectado e só retire o USB do headset ao sinal.");
         Console.WriteLine("Pressione Esc e depois Enter. Esc durante a prova cancela.");
-        await WasapiNativeAudibleProofTests.ConfirmStart(token, TimeSpan.FromSeconds(40));
+        await WasapiNativeAudibleProofTests.ConfirmStart(token, TimeSpan.FromSeconds(60));
         WasapiNativeAudibleProofTests.AssertNoOtherTestApphost();
         WasapiNativeSilentTests.AssertNoPreviewProcess();
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(token);

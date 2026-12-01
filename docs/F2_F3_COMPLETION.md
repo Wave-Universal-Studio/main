@@ -28,6 +28,8 @@ Base funcional PR #20 / a5acc1640adba53e016153e8ed20369764ebe2ce: 1.026 testes c
 
 Reutilize ferramentas existentes antes de adicionar diagnósticos; inspecione falhas e testes adversariais. Mantenha reprodução segura e privacidade local. Não simular métricas físicas, não substituir critérios por mocks. Se um ensaio falhar, preservar dados agregados e investigar em incremento separado; repetir somente com condições e consentimento válidos.
 
+A recuperação SILENT tem um teste Explicit com filtro exato em `WasapiNativeRecoveryTests.AuthorizedHeadsetRemovalInvalidatesAndReopensOnlyTheSameRoute`. Ele exige confirmação pessoal com Esc e Enter. Depois de confirmar frames em trânsito, pede somente a remoção do headset e aguarda evidência do Windows para a identidade exata. A sessão invalida a geração antiga, mede Stop e Release e só pode iniciar nova geração após o retorno com a mesma identidade e os mesmos formatos. Se algum recurso permanecer retido, o relatório preserva o bloqueio. O operador mantém o FIFINE conectado e recoloca o headset na mesma porta. O relatório publica só métricas agregadas. [Identidade Core Audio](https://learn.microsoft.com/en-us/windows/win32/api/mmdeviceapi/nf-mmdeviceapi-immdeviceenumerator-getdevice).
+
 ## Fase 3 — Roteamento externo
 
 - Rota A: navegador isolado → render VB-CABLE A → captura A → Wave DSP → headset físico. Confirmar sessão ativa no pino correto (não no headset direto), amplitude antes/depois, bypass/processado e ausência de saída duplicada. **Não trocar saída geral do Windows** para resolver falha de seleção por aplicativo. Na última janela, Chrome estava no headset, não no cabo; o runner bloqueou Start corretamente.
