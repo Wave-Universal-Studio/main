@@ -16,7 +16,8 @@ internal readonly record struct WasapiDriftSample(long Cut100ns, WasapiCheckpoin
     long? OccupancyStart100ns = null, long? ClockAnchorCut100ns = null);
 internal sealed record WasapiDriftReport(bool CorrectionEnabled, WasapiTimingUncertainty Uncertainty,
     long Samples, long AvailableCuts, long MeasuredWindows, long TrackingUpdates, long StartupUnderrunFrames,
-    WasapiDriftReason FinalReason, IReadOnlyList<WasapiDriftSample> Recent, WasapiDriftObservationReport? Observation);
+    WasapiDriftReason FinalReason, IReadOnlyList<WasapiDriftSample> Recent, WasapiDriftObservationReport? Observation,
+    long BusyRetries);
 
 // O coordenador é o único autor da política. A captura só lê o último comando e o aplica entre operações.
 internal sealed class WasapiDriftControl(int inputRate, int outputRate, int capacity, bool apply,
@@ -24,6 +25,7 @@ internal sealed class WasapiDriftControl(int inputRate, int outputRate, int capa
 {
     public const long Cadence100ns = 1_000_000;
     private const long Warmup100ns = 80_000_000;
+    private const int DiagnosticBusyRetryMilliseconds = 23;
     public const double MaximumWidthPpm = 200;
     private readonly WasapiDriftObservation? observation = observeLongDuration && !apply
         ? new(inputRate, outputRate, uncertainty, origin)
@@ -32,18 +34,25 @@ internal sealed class WasapiDriftControl(int inputRate, int outputRate, int capa
     private readonly (long Cut, WasapiDriftPair Pair)[] anchors = new (long, WasapiDriftPair)[36];
     private readonly WasapiDriftSample[] trace = new WasapiDriftSample[128];
     private int head, count;
-    private long samples, available, measured, tracked, startupUnderruns;
+    private long samples, available, measured, tracked, startupUnderruns, busyRetries;
+    private bool retryBusy;
     private readonly long startedAt = origin;
     private long lastCut = origin, lastTick = -1;
     public WasapiCheckpoint? Baseline { get; private set; }
     public WasapiDriftSample Last { get; private set; }
     public bool MustStop { get; private set; }
 
-    public bool IsDue(long now) => lastTick < 0 || now < lastTick || now - lastTick >= Cadence100ns;
+    public int DiagnosticPollDelayMilliseconds => retryBusy ? DiagnosticBusyRetryMilliseconds : 55;
+
+    public bool IsDue(long now) => lastTick < 0 || now < lastTick ||
+        now - lastTick >= (retryBusy ? DiagnosticBusyRetryMilliseconds * TimeSpan.TicksPerMillisecond : Cadence100ns);
 
     public WasapiDriftSample Step(long now, WasapiCheckpointResult result)
     {
         lastTick = now;
+        if (retryBusy) busyRetries++;
+        // Reconsulta somente um corte ocupado no diagnóstico. O atraso busca outra fase do polling dos owners.
+        retryBusy = observation is not null && !retryBusy && result.Status == WasapiCheckpointStatus.OwnerBusy;
         if (result.Checkpoint is not { } cut)
         {
             bool lost = result.Status == WasapiCheckpointStatus.HistoryLost;
@@ -157,6 +166,6 @@ internal sealed class WasapiDriftControl(int inputRate, int outputRate, int capa
         for (int i = 0; i < recent.Length; i++)
             recent[i] = trace[(int)((samples - recent.Length + i) % trace.Length)];
         return new(apply, uncertainty, samples, available, measured, tracked, startupUnderruns, Last.Reason,
-            Array.AsReadOnly(recent), observation?.Snapshot());
+            Array.AsReadOnly(recent), observation?.Snapshot(), busyRetries);
     }
 }
