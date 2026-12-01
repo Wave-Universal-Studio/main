@@ -6,7 +6,7 @@ namespace WaveStudio.Audio.Engine;
 
 // Propriedade isolada dos recursos nativos. Aquisição, consulta e liberação ocorrem nesta thread MTA proprietária.
 // Não usa interfaces privadas ou RCWs da NAudio. Reutiliza a biblioteca apenas para decodificar o formato de forma independente.
-internal sealed class NativeWasapiPreparationDevice(TransportEndpoint requested, uint streamFlags = 0) : IWasapiPreparationDevice
+internal sealed partial class NativeWasapiPreparationDevice(TransportEndpoint requested, uint streamFlags = 0) : IWasapiPreparationDevice
 {
     private NativeReference<IPreparationEnumerator>? enumerator;
     private NativeReference<IPreparationDevice>? device;
