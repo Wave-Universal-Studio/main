@@ -68,26 +68,13 @@ internal sealed record NativeCableIsolation(string[] RenderIds, string[] Endpoin
 
     public bool HasNoForeignProducer(int? allowedPid = null, string? ownRenderId = null)
     {
-        using var enumerator = new MMDeviceEnumerator();
-        foreach (string id in RenderIds)
-        {
-            using var device = enumerator.GetDevice(id);
-            if (device.ID != id || device.State != DeviceState.Active || device.DataFlow != DataFlow.Render)
-                return false;
-            var sessions = device.AudioSessionManager.Sessions;
-            for (int i = 0; i < sessions.Count; i++)
-            {
-                using var session = sessions[i];
-                var state = (SessionActivity)(int)session.State;
-                if (state is SessionActivity.Inactive or SessionActivity.Expired) continue;
-                if (state != SessionActivity.Active || !allowedPid.HasValue || !StringComparer.Ordinal.Equals(id, ownRenderId) ||
-                    session.IsSystemSoundsSession ||
-                    session.GetProcessID != (uint)allowedPid.Value)
-                    return false;
-            }
-        }
-        return true;
+        var sessions = NativeWasapiPreparationDevice.ReadActiveRenderSessions(RenderIds, default, onlyCable: true);
+        return OnlyExpectedProducer(sessions, (uint?)allowedPid, ownRenderId);
     }
+
+    internal static bool OnlyExpectedProducer(IEnumerable<ActiveRenderSession> sessions, uint? allowedPid, string? ownRenderId) =>
+        sessions.All(session => allowedPid.HasValue && session.Pid == allowedPid && !session.SystemSounds &&
+            StringComparer.Ordinal.Equals(session.EndpointId, ownRenderId));
 
     public BrowserRenderStatus ObserveBrowserRender(string selectedRender, uint rootPid, long startedUtcTicks, CancellationToken token)
     {
