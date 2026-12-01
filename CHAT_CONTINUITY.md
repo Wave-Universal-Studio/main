@@ -8,6 +8,14 @@ Criado em 18/11/2026 na transição do WaveStudio P1. O histórico integral de c
 
 **Este bloco tem precedência sobre orientações históricas deste guia.** O repositório oficial é público, `Wave-Universal-Studio/main`, branch `main`. Este documento é o ponto central de passagem para ChatGPT, Codex e outros agentes de IA: contém a missão, as decisões, os limites, o índice de especificações e o histórico preservado. Não depende de acesso a um chat específico. A existência deste arquivo não implica que um agente consiga executar tarefas, acessar o PC ou selecionar um nível de esforço.
 
+### Prioridade da próxima sessão local — 01/12/2026
+
+O proprietário solicitou que a missão de fechamento das Fases 2 e 3 seja versionada para Codex no VSCode e reutilizável por Claude, ChatGPT e futuros agentes. O roteiro canônico é [docs/F2_F3_COMPLETION.md](docs/F2_F3_COMPLETION.md). Leia-o integralmente, confirme HEAD e autorização na sessão, execute correções e provas reais e atualize a documentação. Esta decisão organiza o trabalho; não confirma que o PC esteja disponível, não autoriza captura/reprodução por si só e não constitui resultado de teste.
+
+Pendências físicas já documentadas: transporte SILENT 109,722/120 s interrompido por DATA_DISCONTINUITY do FIFINE; janela de drift 4,144 s com intervalo inconclusivo; latência acústica com dois de três marcadores válidos em cada ensaio; recuperação do transporte; prova instrumentada navegador → cabo → DSP → headset e FIFINE → DSP → cabo → OBS; Chrome fora do cabo no último preflight, restauração confirmada; A+B ausente na janela anterior, simultaneidade e Discord não comprovados. Não repetir aprovações anteriores sem motivo, nem confundir validação sequencial com simultânea. Confirmar Windows 11 separadamente.
+
+F2/F3 são a prioridade do agente local; F5-I2D continua a proposta independente de desenvolvimento remoto, observando reivindicações e conflitos. GitHub permanece fonte compartilhada, não sincronização automática de chats. Cada agente registra base, branch/PR, estado de CI, evidência e próximo passo; nunca simula execução física ou promete acesso inexistente.
+
 ### Checkpoint confirmado no GitHub
 
 | Marco | Commit / evidência | Resultado |
