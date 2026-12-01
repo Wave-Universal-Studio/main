@@ -6,7 +6,8 @@ namespace WaveStudio.Audio.Engine;
 internal sealed partial class NativeWasapiPreparationDevice
 {
     // Consulta de controle, sem IAudioClient, buffers de áudio ou alteração de preferências.
-    internal static List<ActiveRenderSession> ReadActiveRenderSessions(string[] cableRenders, CancellationToken token)
+    internal static List<ActiveRenderSession> ReadActiveRenderSessions(string[] cableRenders, CancellationToken token,
+        bool onlyCable = false)
     {
         token.ThrowIfCancellationRequested();
         int result = CoInitializeEx(0, 0);
@@ -17,12 +18,27 @@ internal sealed partial class NativeWasapiPreparationDevice
             var iid = typeof(IPreparationEnumerator).GUID;
             int hr = CoCreateInstance(in clsid, 0, 1, in iid, out nint pointer);
             using var enumerator = NativeReference<IPreparationEnumerator>.Adopt(hr, pointer, "CoCreateInstance");
+            var sessions = new List<ActiveRenderSession>();
+            if (onlyCable)
+            {
+                foreach (string id in cableRenders)
+                {
+                    token.ThrowIfCancellationRequested();
+                    hr = enumerator.Value.GetDevice(id, out pointer);
+                    using var endpoint = NativeReference<IPreparationDevice>.Adopt(hr, pointer, "IMMDeviceEnumerator.GetDevice");
+                    WasapiCallException.RequireSuccess(endpoint.Value.GetState(out uint state), "IMMDevice.GetState");
+                    WasapiCallException.RequireSuccess(((IPreparationEndpoint)endpoint.Value).GetDataFlow(out int flow), "IMMEndpoint.GetDataFlow");
+                    if (state != 1 || flow != 0 || ReadEndpointId(endpoint.Value) != id)
+                        throw new InvalidOperationException("Pino de reprodução do cabo indisponível.");
+                    ReadSessions(endpoint.Value, id, sessions, token);
+                }
+                return sessions;
+            }
             hr = enumerator.Value.EnumAudioEndpoints(0, 1, out pointer); // eRender e DEVICE_STATE_ACTIVE.
             using var endpoints = NativeReference<IRenderEndpointCollection>.Adopt(hr, pointer, "IMMDeviceEnumerator.EnumAudioEndpoints");
             WasapiCallException.RequireSuccess(endpoints.Value.GetCount(out uint count), "IMMDeviceCollection.GetCount");
 
             var remaining = new HashSet<string>(cableRenders, StringComparer.Ordinal);
-            var sessions = new List<ActiveRenderSession>();
             for (uint index = 0; index < count; index++)
             {
                 token.ThrowIfCancellationRequested();

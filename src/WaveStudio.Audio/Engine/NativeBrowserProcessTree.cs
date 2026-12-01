@@ -29,21 +29,31 @@ internal static class NativeBrowserProcessTree
         int error = Marshal.GetLastPInvokeError();
         if (error != NoMoreFiles) throw new Win32Exception(error);
 
-        if (!names.TryGetValue(root, out string? rootName)) return _ => null;
         var cache = new Dictionary<uint, bool?>();
         return pid =>
         {
             if (cache.TryGetValue(pid, out bool? belongs)) return belongs;
-            if (!names.TryGetValue(pid, out string? name)) belongs = null;
-            else if (!StringComparer.OrdinalIgnoreCase.Equals(name, rootName)) belongs = false;
-            else
-            {
-                // O nome só indica ambiguidade. A admissão depende do parentesco e dos horários.
-                belongs = BelongsTo(root, rootStartUtcTicks, pid, observedAt, parents, ReadStart) ? true : null;
-            }
+            belongs = Classify(root, rootStartUtcTicks, pid, observedAt, parents, names, ReadStart);
             cache.Add(pid, belongs);
             return belongs;
         };
+    }
+
+    internal static bool? Classify(uint root, long rootStartUtcTicks, uint pid, long observedAt,
+        IReadOnlyDictionary<uint, uint> parents, IReadOnlyDictionary<uint, string> names, Func<uint, long?> readStart)
+    {
+        // A árvore tem precedência sobre o executável, inclusive para utilitários com outro nome.
+        uint current = pid;
+        for (int remaining = parents.Count; remaining > 0 && current != 0; remaining--)
+        {
+            if (current == root)
+                return BelongsTo(root, rootStartUtcTicks, pid, observedAt, parents, readStart) ? true : null;
+            if (!parents.TryGetValue(current, out current)) break;
+        }
+        if (!names.TryGetValue(root, out string? rootName) || !names.TryGetValue(pid, out string? name) ||
+            StringComparer.OrdinalIgnoreCase.Equals(name, rootName))
+            return null;
+        return false;
     }
 
     internal static bool BelongsTo(uint root, long rootStartUtcTicks, uint pid, long observedAt,
