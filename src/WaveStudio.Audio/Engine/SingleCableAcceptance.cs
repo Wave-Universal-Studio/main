@@ -79,7 +79,7 @@ internal sealed class SingleCableAcceptance : IAsyncDisposable
     }
 
     public WasapiExternalRouteSession Begin(ExternalFlow flow, SingleCableTopology verified, ExternalSelections observed,
-        bool isolated, Func<bool> noProducer, Func<TransportEndpoint, IWasapiPreparationDevice>? open = null,
+        bool isolated, Func<bool> producerConfirmed, Func<TransportEndpoint, IWasapiPreparationDevice>? open = null,
         WasapiDriftSimulation? pacing = null)
     {
         lock (gate)
@@ -89,12 +89,12 @@ internal sealed class SingleCableAcceptance : IAsyncDisposable
             Require(browser ? SingleCableState.Preparing : SingleCableState.MicrophoneReady,
                 browser ? BrowserTopology : MicrophoneTopology, verified,
                 browser ? BrowserSelections : MicrophoneSelections, observed, isolated);
-            if (!browser)
-            {
-                // Um produtor reaparecido invalida a evidência de quietude antes de abrir o render.
-                State = SingleCableState.Failed;
-                if (!noProducer()) throw new InvalidOperationException("Produtor ativo após a sondagem de quietude.");
-            }
+            // Exige o navegador no pino exato ou a quietude do cabo, conforme a fase.
+            State = SingleCableState.Failed;
+            if (!producerConfirmed()) throw new InvalidOperationException(browser
+                ? "Sessão ativa e isolada do navegador não confirmada no render do cabo."
+                : "Produtor ativo após a sondagem de quietude.");
+            stop.Token.ThrowIfCancellationRequested();
             var session = new WasapiExternalRouteSession(verified.Route(flow), flow, stop.Token, phaseGuard, open, pacing);
             active = session;
             closingFlow = null;

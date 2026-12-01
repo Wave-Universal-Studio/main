@@ -7,6 +7,23 @@ namespace WaveStudio.Tests;
 
 public sealed class SingleCableAcceptanceTests
 {
+    [Fact]
+    public async Task RefusesBrowserBeforeOpeningAudioWhenProducerIsNotConfirmed()
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var graph = Graph();
+        await using var batch = new SingleCableAcceptance(graph, Original(), stop.Token, new());
+        int checks = 0, opens = 0;
+
+        Assert.Throws<InvalidOperationException>(() => batch.Begin(ExternalFlow.Browser, graph, batch.BrowserSelections,
+            true, () => { checks++; return false; }, _ => { opens++; throw new InvalidOperationException(); }));
+
+        Assert.Equal(1, checks);
+        Assert.Equal(0, opens);
+        Assert.Equal(SingleCableState.Failed, batch.State);
+        Assert.Equal(ExternalRestoreState.Restore, batch.Restoration(batch.BrowserSelections).Browser);
+    }
+
     [Theory]
     [InlineData("wrong-id")]
     [InlineData("wrong-adapter")]
