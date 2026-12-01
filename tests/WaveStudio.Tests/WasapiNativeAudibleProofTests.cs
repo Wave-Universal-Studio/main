@@ -86,7 +86,7 @@ public sealed class WasapiNativeAudibleProofTests(ITestOutputHelper output)
         }
     }
 
-    private static async Task WatchStop(CancellationTokenSource stop)
+    internal static async Task WatchStop(CancellationTokenSource stop)
     {
         try
         {

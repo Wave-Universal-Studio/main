@@ -87,7 +87,7 @@ internal sealed class WasapiDriftControl(int inputRate, int outputRate, int capa
 
         var capture = cut.Capture.Evidence;
         var render = cut.Render.Evidence;
-        if (capture.ClockStatus == NativeClockResult.Provisional)
+        if (capture.ClockStatus == NativeClockResult.Provisional && observation is null)
         {
             head = count = 0;
             return Record(current with { Reason = WasapiDriftReason.PhaseChanged });

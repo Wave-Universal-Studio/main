@@ -5,6 +5,8 @@
 ### 2026-12-01 — execução local F2/F3
 
 - O diagnóstico SILENT reconsulta uma vez o owner ocupado e conta a nova leitura. A descontinuidade de captura continua interrompendo o transporte.
+- O diagnóstico nominal de drift usa somente pontas validadas para medir uma janela e conserva a referência durante a fase provisória limitada da captura. O controlador e o orçamento de incerteza conservam o contrato existente.
+- A prova SILENT de perda do headset valida a identidade antes e depois, invalida o checkpoint antigo e só testa a nova geração após confirmar Stop e Release.
 - A prova acústica informa motivo de rejeição e escores agregados de cada marcador e canal, sem gravar PCM.
 - O runner sequencial confere a sessão real do navegador no pino selecionado do cabo antes de iniciar a rota e novamente durante a fase.
 

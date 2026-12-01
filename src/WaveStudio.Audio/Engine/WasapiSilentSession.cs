@@ -485,7 +485,10 @@ internal sealed class WasapiSessionCore : IAsyncDisposable
             long now = session.Now100ns();
             var result = motion!.Observe(lastClock.Value, now);
             clockStatus = result;
-            if (session.drift is not null && result == NativeClockResult.Provisional) clockEpoch++;
+            // A fase provisória interrompe a janela do controlador. Na coleta SILENT, as pontas da
+            // janela precisam ser válidas e os pacotes continuam sujeitos à validação de continuidade.
+            if (session.drift is not null && !session.nativeDriftDiagnostic && result == NativeClockResult.Provisional)
+                clockEpoch++;
             if (result == NativeClockResult.Stalled && lastClock.Value.Position == 0 && now - startTime <= 5000000) return;
             if (result == NativeClockResult.NominalEvidenceUnavailable && input && session.nominal is not null) return;
             if (result is not (NativeClockResult.Valid or NativeClockResult.Provisional))
