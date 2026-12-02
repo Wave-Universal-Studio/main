@@ -143,9 +143,16 @@ internal sealed class NativeBusRouteReadinessService(
 
         void CheckBoundary()
         {
+            CheckCancellationAndDeadline();
+            bool current = isCurrent(request.Generation);
+            CheckCancellationAndDeadline();
+            if (!current) throw new OwnedBusPreparationException(OwnedBusPreparationFailure.Stale);
+        }
+
+        void CheckCancellationAndDeadline()
+        {
             cancellation.ThrowIfCancellationRequested();
             if (deadline.HasExpired()) throw new OwnedBusPreparationException(OwnedBusPreparationFailure.Deadline);
-            if (!isCurrent(request.Generation)) throw new OwnedBusPreparationException(OwnedBusPreparationFailure.Stale);
         }
 
         NativeBusReadiness Result(NativeBusReadinessStatus status, RouteCheck? check = null, Exception? error = null) =>
