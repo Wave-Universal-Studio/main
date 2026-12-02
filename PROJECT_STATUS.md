@@ -4,7 +4,7 @@ Atualizado em 01/12/2026.
 
 ## Fase 6 — ajustes e efeitos no teste de microfone
 
-O teste de microfone permite comparar o original, o EQ gráfico de 10 ou 31 bandas e a prévia avançada com EQ paramétrico, compressor e limitador. Os quatro presets e os perfis personalizados atuam sobre cada modo gráfico. As preferências anteriores migram para o esquema 4. Os ajustes da prévia avançada valem para a sessão atual. A interface está coberta em português brasileiro, inglês e espanhol.
+O teste de microfone permite comparar o original, o EQ gráfico de 10 ou 31 bandas e a prévia avançada com EQ paramétrico, compressor e limitador. Os quatro presets e os perfis personalizados atuam sobre cada modo gráfico. As preferências anteriores migram para o esquema 4. Os ajustes da prévia avançada valem para a sessão atual. A curva do EQ paramétrico acompanha a taxa gravada e traz uma legenda de resposta. A interface está coberta em português brasileiro, inglês e espanhol.
 
 A proteção de pico continua ativa. A margem do EQ de 31 bandas considera a resposta em frequência dos filtros, evitando a atenuação excessiva encontrada na revisão. Os efeitos são aplicados somente à reprodução explícita do trecho temporário. A ligação dos efeitos aos barramentos contínuos depende da admissão e do isolamento da Fase 5. [Guia da prévia](docs/EQ_PREVIEW.md).
 
@@ -13,6 +13,12 @@ A proteção de pico continua ativa. A margem do EQ de 31 bandas considera a res
 Na aba **Roteamento**, a seleção do par ativo do cabo simples e da saída física habilita **Verificar compatibilidade** e **Preparar sem áudio**. A primeira consulta capacidade. A segunda autoriza explicitamente a preparação e só confirma o resultado após a liberação. A troca de seleção, atualização de dispositivos, saída da aba e fechamento invalidam a consulta. Prazo/cancelamento pendente conservam a exclusão, e a quarentena permanece visível após trocar a seleção.
 
 A integração do painel usa o serviço F5-I2D e recursos pt-BR, en-US e es-ES. Formatos, relógios em movimento, entrega PCM e demais barramentos têm critérios próprios. Os aceites físicos de F2/F3 permanecem registrados.
+
+## Fase 5 — autorização e prazo de Start no motor
+
+O coordenador exige que o chamador confirme a autorização da geração até a partida. Confere o prazo de preparo antes de abrir serviços, preencher render com silêncio e iniciar clientes. Revalida a identidade e o formato dos endpoints. O prazo ativo começa antes da primeira chamada de Start. Em revogação, expiração ou erro, o owner invalida a entrega e tenta parar os clientes já acionados antes de liberar os recursos. Falha de liberação conserva a quarentena.
+
+A cobertura desta integração usa substitutos de WASAPI. A aba **Roteamento** continua oferecendo verificação e preparo sem áudio. A futura ativação Personal no desktop depende da ligação entre seleção, consentimento, isolamento e cancelamento durante a entrega. Stream, mix-minus e destinos adicionais seguem no roadmap.
 
 ## F5-I2D — prontidão nativa da rota Personal
 

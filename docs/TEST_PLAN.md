@@ -4,7 +4,7 @@ A [validação integrada local de 24/11](PHYSICAL_VALIDATION.md) reúne a regres
 
 ## Fase 6 — EQ e dinâmica da prévia local
 
-A cobertura automatizada compara frequências e PCM antes/depois dos filtros, verifica margem do EQ de 31 bandas em sinais sintéticos, preserva o caminho de 10 bandas e confirma bypass e integridade da gravação original. Inclui PCM16/float32, mono/estéreo, limites, medição do limitador, seleção da saída, Stop, instruções localizadas, presets, perfis e migração do esquema de configurações.
+A cobertura automatizada compara frequências e PCM antes/depois dos filtros, verifica margem do EQ de 31 bandas em sinais sintéticos, preserva o caminho de 10 bandas e confirma bypass e integridade da gravação original. Inclui PCM16/float32, mono/estéreo, limites, medição do limitador, seleção da saída, Stop, instruções localizadas, presets, perfis e migração do esquema de configurações. Os testes da curva verificam resposta plana, a taxa real de 44,1 kHz diante de um catálogo de 48 kHz, a taxa incompatível de 96 kHz e o retorno à referência após limpar o clipe.
 
 Os testes comuns usam dispositivos e dados substitutos. A [prévia local](EQ_PREVIEW.md) reaproveita a captura curta já existente. A instrumentação F2/F3 e as provas físicas futuras permanecem nas suas próprias condições de aceitação.
 
@@ -29,6 +29,10 @@ Nas regressões simuladas, o coletor de ciclos observa a parada do owner antes d
 ## Prova de cabo simples — fonte do OBS desativada
 
 Os testes dirigidos distinguem os três valores do snapshot, recusam `DISABLED` no navegador e exercitam o lote com o OBS desligado durante navegador e quietude. A seleção temporária habilita apenas a entrada do cabo. Voltar a Padrão é tratado como conflito quando o original foi Desativado.
+
+## Fase 5 — autorização de Start e prazos
+
+Os substitutos de WASAPI permitem revogar a autorização antes do preenchimento, na abertura de serviços e durante a primeira chamada Start. Um relógio de teste permite atingir os prazos dentro de chamadas específicas. A cobertura verifica silêncio na devolução do buffer, supressão de partidas posteriores, Stop dos clientes acionados e limpeza ou quarentena. A admissão de clocks em movimento e os casos Explicit continuam separados.
 
 ## F5-I2D — prontidão sem execução de áudio
 

@@ -6,11 +6,11 @@
 
 A aba Roteamento já liga a seleção de endpoints à prontidão Personal. A próxima integração da Fase 5 é o Start explícito, com admissão temporal, isolamento, monitoramento e recuperação. Stream externo e fontes sensíveis dependem de mix-minus e validação dos destinos. A segunda saída e o Windows 11 continuam condicionados ao ambiente.
 
-A fronteira do Start precisa revalidar seleção, identidade, rota e consentimento antes de preencher buffers e chamar Start. Integrar admissão e contenção de tempo à posse do transporte e garantir que Stop invalide a entrega antes de liberar os clientes. Testar chamadas em atraso, troca de seleção, recuperação, exclusão entre operações e falhas de liberação com os substitutos de WASAPI.
+A partida do motor já exige autorização da geração e dois prazos. O desktop ainda precisa fornecer a autorização, a seleção e o isolamento da rota Personal, cancelar a entrega assim que qualquer condição for revogada, acompanhar a parada e expor a liberação ou a quarentena. A configuração dos envios PCM precisa ser explícita e independente de outras rotas. Usar os substitutos de WASAPI para validar a integração antes de propor uma prova de hardware.
 
 ## Próxima integração da Fase 6
 
-O [teste de microfone](docs/EQ_PREVIEW.md) já aplica os efeitos em PCM. O próximo passo independente de hardware é preparar a curva de resposta e a persistência dos ajustes paramétricos e de dinâmica, preservando os perfis gráficos. A integração contínua deve reutilizar os processadores com estado por rota e verificar orçamento de processamento, bypass e transição de parâmetros após a admissão do transporte Personal.
+O [teste de microfone](docs/EQ_PREVIEW.md) já aplica os efeitos em PCM. A curva do EQ paramétrico usa a taxa do clipe e explica a referência e os limites da escala. O próximo passo independente de hardware é persistir os ajustes paramétricos e de dinâmica, preservando os perfis gráficos. A integração contínua deve reutilizar os processadores com estado por rota e verificar orçamento de processamento, bypass e transição de parâmetros após a admissão do transporte Personal.
 
 ## Faixa local prioritária — F2/F3 (01/12/2026)
 
