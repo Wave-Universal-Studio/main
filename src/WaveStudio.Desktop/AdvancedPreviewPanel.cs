@@ -1,4 +1,5 @@
 using WaveStudio.Audio.Dsp;
+using WaveStudio.Desktop.Settings;
 
 namespace WaveStudio.Desktop;
 
@@ -35,8 +36,9 @@ internal sealed class AdvancedPreviewPanel : UserControl
     private readonly NumericUpDown limiterRelease = Number("LimiterRelease", 1, 500, 80);
     private readonly ParametricResponsePlot response = new();
     private readonly Label responseText = new() { AutoSize = true, Dock = DockStyle.Top };
+    private readonly Label saveStatus = new() { AutoSize = true, Dock = DockStyle.Top };
     private readonly FlowLayoutPanel filterEditor;
-    private bool bindingFilter;
+    private bool bindingFilter, loadingPreferences;
     private int? recordedSampleRate;
 
     internal AdvancedPreviewPanel()
@@ -58,17 +60,21 @@ internal sealed class AdvancedPreviewPanel : UserControl
         {
             var maximum = new Size(Math.Max(1, response.ClientSize.Width), 0);
             if (responseText.MaximumSize != maximum) responseText.MaximumSize = maximum;
+            if (saveStatus.MaximumSize != maximum) saveStatus.MaximumSize = maximum;
         };
         var eq = Section("Equalizer", Flow(equalizer, Field(preamp)), filters, Flow(add, remove), filterEditor,
             response, responseText);
         var dynamics = Section("Dynamics",
             Flow(compressor, Field(threshold), Field(ratio), Field(attack), Field(compressorRelease)),
             Flow(limiter, Field(ceiling), Field(limiterRelease)));
-        Controls.Add(Stack(eq, dynamics));
+        Controls.Add(Stack(eq, dynamics, saveStatus));
 
         add.Click += (_, _) => AddFilter();
         remove.Click += (_, _) => RemoveFilter();
-        filters.SelectedIndexChanged += (_, _) => LoadSelectedFilter();
+        filters.SelectedIndexChanged += (_, _) =>
+        {
+            if (!loadingPreferences) LoadSelectedFilter();
+        };
         filterEnabled.CheckedChanged += (_, _) => EditSelectedFilter();
         filterType.SelectedIndexChanged += (_, _) => EditSelectedFilter();
         foreach (var number in new[] { frequency, gain, q })
@@ -94,10 +100,46 @@ internal sealed class AdvancedPreviewPanel : UserControl
         UpdateResponse();
     }
 
-    internal bool HasEffects =>
-        (equalizer.Checked && (preamp.Value != 0 ||
-            filters.Items.Cast<ListViewItem>().Any(item => SettingsOf(item).IsActive))) ||
-        (compressor.Checked && ratio.Value > 1) || limiter.Checked;
+    internal bool HasEffects => CapturePreferences().HasEffects;
+
+    internal AdvancedEffectsPreferences CapturePreferences()
+    {
+        var (equalizer, compressor, limiter) = Snapshot();
+        return new(equalizer, compressor, limiter);
+    }
+
+    internal void LoadPreferences(AdvancedEffectsPreferences preferences)
+    {
+        loadingPreferences = true;
+        filters.BeginUpdate();
+        try
+        {
+            equalizer.Checked = preferences.EqualizerEnabled;
+            preamp.Value = (decimal)preferences.PreampDb;
+            filters.Items.Clear();
+            foreach (var filter in preferences.Filters)
+                filters.Items.Add(new ListViewItem(FilterSummary(filter)) { Tag = filter });
+
+            compressor.Checked = preferences.Compressor.Enabled;
+            threshold.Value = (decimal)preferences.Compressor.ThresholdDb;
+            ratio.Value = (decimal)preferences.Compressor.Ratio;
+            attack.Value = (decimal)preferences.Compressor.AttackMs;
+            compressorRelease.Value = (decimal)preferences.Compressor.ReleaseMs;
+            limiter.Checked = preferences.Limiter.Enabled;
+            ceiling.Value = (decimal)preferences.Limiter.CeilingDb;
+            limiterRelease.Value = (decimal)preferences.Limiter.ReleaseMs;
+            LoadSelectedFilter();
+        }
+        finally
+        {
+            filters.EndUpdate();
+            loadingPreferences = false;
+        }
+
+        UpdateResponse();
+    }
+
+    internal void SetSaveStatus(string message) => saveStatus.Text = message;
 
     internal (ParametricEqualizerSettings Equalizer, CompressorSettings Compressor, LimiterSettings Limiter) Snapshot() =>
         (SnapshotEqualizer(),
@@ -120,8 +162,7 @@ internal sealed class AdvancedPreviewPanel : UserControl
         if (filters.Items.Count >= ParametricEqualizerSettings.MaxFilters) return;
 
         var settings = new ParametricFilterSettings(ParametricFilterType.Peak, 1000, enabled: false);
-        var item = filters.Items.Add(FilterSummary(settings));
-        item.Tag = settings;
+        var item = filters.Items.Add(new ListViewItem(FilterSummary(settings)) { Tag = settings });
         item.Selected = true;
         item.EnsureVisible();
         LoadSelectedFilter();
@@ -185,6 +226,7 @@ internal sealed class AdvancedPreviewPanel : UserControl
 
     private void NotifyEqualizerChanged()
     {
+        if (loadingPreferences) return;
         UpdateResponse();
         NotifySettingsChanged();
     }
@@ -195,7 +237,10 @@ internal sealed class AdvancedPreviewPanel : UserControl
         responseText.Text = response.AccessibleDescription;
     }
 
-    private void NotifySettingsChanged() => SettingsChanged?.Invoke(this, EventArgs.Empty);
+    private void NotifySettingsChanged()
+    {
+        if (!loadingPreferences) SettingsChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     private static ParametricFilterSettings SettingsOf(ListViewItem item) => (ParametricFilterSettings)item.Tag!;
 

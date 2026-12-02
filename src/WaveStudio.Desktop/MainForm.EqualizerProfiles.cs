@@ -18,24 +18,44 @@ internal sealed partial class MainForm
                 settings = settings with { Equalizer = values, EqualizerPreview = preview };
                 equalizerSavePending = true;
             }
-            equalizerSaveTimer.Stop();
-            if (!store.CanSave)
+            ScheduleEqualizerSave(saveNow);
+        };
+        microphoneTest.AdvancedPreferencesChanged += effects =>
+        {
+            if (stopping || !settingsLoaded || recoveringPreferences) return;
+            if (!settings.AdvancedEffects.SameAs(effects))
             {
-                microphoneTest.Equalizer.SetSaveStatus(StudioStrings.Get("MainForm.EqualizerProfiles.ArquivoProtegidoEstesAjustesNao"));
-                return;
+                settings = settings with { AdvancedEffects = effects };
+                equalizerSavePending = true;
             }
-            if (!equalizerSavePending) return;
-            microphoneTest.Equalizer.SetSaveStatus(StudioStrings.Get("MainForm.EqualizerProfiles.AlteracoesAguardandoSalvamento"));
-            if (microphoneTest.Equalizer.IsAdjusting) return;
-            if (saveNow) FlushEqualizerPreferences();
-            else equalizerSaveTimer.Start();
+            ScheduleEqualizerSave(saveNow: false);
         };
         equalizerSaveTimer.Tick += (_, _) => FlushEqualizerPreferences();
+    }
+
+    private void ScheduleEqualizerSave(bool saveNow)
+    {
+        equalizerSaveTimer.Stop();
+        if (!store.CanSave)
+        {
+            microphoneTest.Equalizer.SetSaveStatus(StudioStrings.Get("MainForm.EqualizerProfiles.ArquivoProtegidoEstesAjustesNao"));
+            microphoneTest.SetAdvancedSaveStatus(StudioStrings.Get("EqualizerPreviewPanel.ArquivoProtegidoAjustesDestaAbertura"));
+            return;
+        }
+
+        if (!equalizerSavePending) return;
+        string pending = StudioStrings.Get("MainForm.EqualizerProfiles.AlteracoesAguardandoSalvamento");
+        microphoneTest.Equalizer.SetSaveStatus(pending);
+        microphoneTest.SetAdvancedSaveStatus(pending);
+        if (microphoneTest.Equalizer.IsAdjusting) return;
+        if (saveNow) FlushEqualizerPreferences();
+        else equalizerSaveTimer.Start();
     }
     private void LoadEqualizerPreferences()
     {
         equalizerSaveTimer.Stop(); equalizerSavePending = false;
         microphoneTest.Equalizer.LoadPreferences(settings.Equalizer, store.CanSave, settings.EqualizerPreview);
+        microphoneTest.LoadAdvancedPreferences(settings.AdvancedEffects, store.CanSave);
     }
     private void FlushEqualizerPreferences()
     {
@@ -47,10 +67,16 @@ internal sealed partial class MainForm
             settings = settings with { Equalizer = current.Basic, EqualizerPreview = current.Preview };
             equalizerSavePending = true;
         }
+        if (microphoneTest.CaptureAdvancedPreferences() is { } effects && !settings.AdvancedEffects.SameAs(effects))
+        {
+            settings = settings with { AdvancedEffects = effects };
+            equalizerSavePending = true;
+        }
         if (!equalizerSavePending) return;
         if (!store.CanSave)
         {
             microphoneTest.Equalizer.SetSaveStatus(StudioStrings.Get("MainForm.EqualizerProfiles.NaoFoiPossivelSalvarO"));
+            microphoneTest.SetAdvancedSaveStatus(StudioStrings.Get("EqualizerPreviewPanel.ArquivoProtegidoAjustesDestaAbertura"));
             return;
         }
         equalizerSavePending = false;
@@ -60,8 +86,19 @@ internal sealed partial class MainForm
     {
         if (!success) equalizerSavePending = true; // Mantém o estado mais recente em memória disponível para nova tentativa explícita ou gravação no encerramento.
         microphoneTest.Equalizer.SetWritable(store.CanSave && !recoveringPreferences);
-        microphoneTest.Equalizer.SetSaveStatus(success
-            ? equalizerSavePending || settingsSaveRequested ? StudioStrings.Get("MainForm.EqualizerProfiles.AlteracoesAguardandoSalvamento") : StudioStrings.Get("MainForm.EqualizerProfiles.AjustesSalvosNesteComputadorPerfis")
-            : StudioStrings.Get("MainForm.EqualizerProfiles.NaoFoiPossivelSalvar") + message);
+        if (!success)
+        {
+            string failure = StudioStrings.Get("MainForm.EqualizerProfiles.NaoFoiPossivelSalvar") + message;
+            microphoneTest.Equalizer.SetSaveStatus(failure);
+            microphoneTest.SetAdvancedSaveStatus(failure);
+            return;
+        }
+
+        bool pending = equalizerSavePending || settingsSaveRequested;
+        microphoneTest.Equalizer.SetSaveStatus(StudioStrings.Get(pending
+            ? "MainForm.EqualizerProfiles.AlteracoesAguardandoSalvamento"
+            : "MainForm.EqualizerProfiles.AjustesSalvosNesteComputadorPerfis"));
+        microphoneTest.SetAdvancedSaveStatus(StudioStrings.Get(pending
+            ? "MainForm.EqualizerProfiles.AlteracoesAguardandoSalvamento" : "AdvancedPreview.SettingsSaved"));
     }
 }

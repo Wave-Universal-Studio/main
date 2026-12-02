@@ -4,9 +4,9 @@ Atualizado em 01/12/2026.
 
 ## Fase 6 — ajustes e efeitos no teste de microfone
 
-O teste de microfone permite comparar o original, o EQ gráfico de 10 ou 31 bandas e a prévia avançada com EQ paramétrico, compressor e limitador. Os quatro presets e os perfis personalizados atuam sobre cada modo gráfico. As preferências anteriores migram para o esquema 4. Os ajustes da prévia avançada valem para a sessão atual. A curva do EQ paramétrico acompanha a taxa gravada e traz uma legenda de resposta. A interface está coberta em português brasileiro, inglês e espanhol.
+O teste de microfone permite comparar o original, o EQ gráfico de 10 ou 31 bandas e a prévia avançada com EQ paramétrico, compressor e limitador. Os quatro presets e os perfis personalizados atuam sobre cada modo gráfico. As preferências válidas dos esquemas 1 a 4 migram para o esquema 5. Ajustes de EQ paramétrico, compressor e limitador são restaurados entre aberturas, ao lado dos modos gráficos. A curva do EQ paramétrico acompanha a taxa gravada e traz uma legenda de resposta. A interface está coberta em português brasileiro, inglês e espanhol.
 
-A proteção de pico continua ativa. A margem do EQ de 31 bandas considera a resposta em frequência dos filtros, evitando a atenuação excessiva encontrada na revisão. Os efeitos são aplicados somente à reprodução explícita do trecho temporário. A ligação dos efeitos aos barramentos contínuos depende da admissão e do isolamento da Fase 5. [Guia da prévia](docs/EQ_PREVIEW.md).
+A proteção de pico continua ativa. A margem do EQ de 31 bandas considera a resposta em frequência dos filtros, evitando a atenuação excessiva encontrada na revisão. Os efeitos são aplicados somente à reprodução explícita do trecho temporário. A ligação dos efeitos aos barramentos contínuos depende da admissão e do isolamento da Fase 5. A entrega anterior, PR #27 integrada em `a7a8e92`, passou 1.158 testes comuns em cada configuração Windows x64, com dez Explicit excluídos. [CI #27](https://github.com/Wave-Universal-Studio/main/actions/runs/46794671386) · [Guia da prévia](docs/EQ_PREVIEW.md).
 
 ## Fase 5 — prontidão Personal no desktop
 

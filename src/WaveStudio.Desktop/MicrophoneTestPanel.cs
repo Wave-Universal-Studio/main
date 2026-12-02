@@ -1,5 +1,6 @@
 using WaveStudio.Audio;
 using WaveStudio.Audio.Dsp;
+using WaveStudio.Desktop.Settings;
 
 namespace WaveStudio.Desktop;
 
@@ -23,6 +24,8 @@ internal sealed class MicrophoneTestPanel : UserControl
     private readonly Panel advancedHost = new() { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
         Dock = DockStyle.Top, Visible = false };
     private AdvancedPreviewPanel? advanced;
+    private AdvancedEffectsPreferences advancedPreferences = new();
+    private string advancedSaveStatus = "";
     private readonly Label protection = new() { AutoSize = true, MaximumSize = new Size(700, 0) };
     private readonly Button stopPlayback = new() { Text = StudioStrings.Get("MicrophoneTestPanel.PararReproducao"), AutoSize = true };
     private readonly Button clear = new() { Text = StudioStrings.Get("MicrophoneTestPanel.LimparTeste"), AutoSize = true };
@@ -44,6 +47,7 @@ internal sealed class MicrophoneTestPanel : UserControl
     internal EqualizerPreviewPanel Equalizer => equalizer;
     internal CheckBox AdvancedControlsToggle => advancedControls;
     internal MicrophoneInputMeter InputMeter => inputMeter;
+    internal event Action<AdvancedEffectsPreferences>? AdvancedPreferencesChanged;
 
     public MicrophoneTestPanel(MicrophoneTestSession? session = null)
     {
@@ -85,9 +89,7 @@ internal sealed class MicrophoneTestPanel : UserControl
         };
         playWithEffects.Click += async (_, _) =>
         {
-            if (advanced is null) return;
-            var (equalizer, compressor, limiter) = advanced.Snapshot();
-            var settings = new PreviewEffectsSettings(equalizer, compressor, limiter);
+            var settings = (advanced?.CapturePreferences() ?? advancedPreferences).ToDsp();
             await RunAsync(() => this.session.PlayWithEffectsAsync(level.Value / 100f, settings));
         };
         advancedControls.CheckedChanged += (_, _) => SetAdvancedVisibility();
@@ -107,13 +109,39 @@ internal sealed class MicrophoneTestPanel : UserControl
         ShowSnapshot();
     }
 
+    internal AdvancedEffectsPreferences? CaptureAdvancedPreferences() =>
+        equalizer.PreferencesLoaded ? advanced?.CapturePreferences() ?? advancedPreferences : null;
+
+    internal void LoadAdvancedPreferences(AdvancedEffectsPreferences preferences, bool canSave)
+    {
+        advancedPreferences = preferences;
+        advanced?.LoadPreferences(preferences);
+        SetAdvancedSaveStatus(StudioStrings.Get(canSave ? "EqualizerPreviewPanel.AjustesCarregadosAlteracoesSeraoLembradas"
+            : "EqualizerPreviewPanel.ArquivoProtegidoAjustesDestaAbertura"));
+        ShowSnapshot();
+    }
+
+    internal void SetAdvancedSaveStatus(string message)
+    {
+        advancedSaveStatus = message;
+        advanced?.SetSaveStatus(message);
+    }
+
     private void SetAdvancedVisibility()
     {
         if (advancedControls.Checked && advanced is null)
         {
-            advanced = new();
-            advancedHost.Controls.Add(advanced);
-            advanced.SettingsChanged += (_, _) => ShowSnapshot();
+            var panel = new AdvancedPreviewPanel();
+            panel.LoadPreferences(advancedPreferences);
+            panel.SetSaveStatus(advancedSaveStatus);
+            advanced = panel;
+            advancedHost.Controls.Add(panel);
+            panel.SettingsChanged += (_, _) =>
+            {
+                advancedPreferences = panel.CapturePreferences();
+                AdvancedPreferencesChanged?.Invoke(advancedPreferences);
+                ShowSnapshot();
+            };
         }
         advancedHost.Visible = advancedControls.Checked;
         advancedControls.Text = StudioStrings.Get(advancedControls.Checked ? "AdvancedPreview.Collapse" : "AdvancedPreview.Expand");
@@ -182,7 +210,7 @@ internal sealed class MicrophoneTestPanel : UserControl
             advanced.SetRecordedSampleRate(value.RecordedSampleRate);
             advanced.Enabled = advancedControls.Enabled && eqSupported;
         }
-        playWithEffects.Enabled = play.Enabled && eqSupported && advanced?.HasEffects == true;
+        playWithEffects.Enabled = play.Enabled && eqSupported && advancedPreferences.HasEffects;
         clear.Enabled = pending == 0 && !stopped && value.CanClear;
         stop.Enabled = !stopped && value.State == MicrophoneTestState.Recording;
         stopPlayback.Enabled = !stopped && value.State == MicrophoneTestState.Playing;

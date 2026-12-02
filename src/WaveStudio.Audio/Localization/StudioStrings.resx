@@ -1617,4 +1617,10 @@ Saída: {2}{3}</value>
   <data name="AdvancedPreview.ResponseClipped" xml:space="preserve">
     <value>O gráfico exibe de {0:+0;-0;0} a {1:+0;-0;0} dB.</value>
   </data>
+  <data name="StudioSettings.InvalidAdvancedEffects" xml:space="preserve">
+    <value>Ajustes dos efeitos avançados ausentes ou incompatíveis.</value>
+  </data>
+  <data name="AdvancedPreview.SettingsSaved" xml:space="preserve">
+    <value>Ajustes avançados salvos neste computador.</value>
+  </data>
 </root>
