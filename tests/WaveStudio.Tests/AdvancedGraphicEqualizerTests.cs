@@ -103,7 +103,7 @@ public sealed class AdvancedGraphicEqualizerTests
     }
 
     [Fact]
-    public Task AdvancedPresetAndBandPreviewUseTheOriginalClipAndFreezeMode() => OnSta((panel, backend) =>
+    public Task AdvancedPresetAndBandPreviewUseTheOriginalClipAndFreezeMode() => OnSta(async (panel, backend) =>
     {
         var equalizer = panel.Equalizer;
         equalizer.Activate.Checked = true;
@@ -122,31 +122,31 @@ public sealed class AdvancedGraphicEqualizerTests
         equalizer.AdvancedBands[17].Value = -15;
 
         panel.RecordButton.PerformClick();
-        Pump(() => panel.Snapshot.State == MicrophoneTestState.Recording);
+        await PreferencesUiTests.PumpUntilAsync(() => panel.Snapshot.State == MicrophoneTestState.Recording);
         int rate = backend.Capture.Format.SampleRate;
         var signal = new byte[8192 * backend.Capture.Format.BlockAlign];
         for (int i = 0; i < signal.Length / 4; i++)
             BinaryPrimitives.WriteSingleLittleEndian(signal.AsSpan(i * 4), (float)(.45 * Math.Sin(Math.Tau * 1000 * i / rate)));
         backend.Capture.Receive!(signal);
         backend.Capture.RequestStop();
-        Pump(() => panel.PlayEqualizedButton.Enabled);
+        await PreferencesUiTests.PumpUntilAsync(() => panel.PlayEqualizedButton.Enabled);
         panel.PlayEqualizedButton.PerformClick();
-        Pump(() => panel.Snapshot.State == MicrophoneTestState.Playing);
+        await PreferencesUiTests.PumpUntilAsync(() => panel.Snapshot.State == MicrophoneTestState.Playing && !equalizer.ModeList.Enabled);
         Assert.False(equalizer.ModeList.Enabled);
         Assert.False(equalizer.ApplyPresetButton.Enabled);
         var processed = new byte[signal.Length];
         Assert.Equal(processed.Length, backend.Source!.Read(processed));
 
         backend.Playback.RequestStop();
-        Pump(() => panel.PlayButton.Enabled);
+        await PreferencesUiTests.PumpUntilAsync(() => panel.PlayButton.Enabled);
         panel.PlayButton.PerformClick();
-        Pump(() => panel.Snapshot.State == MicrophoneTestState.Playing);
+        await PreferencesUiTests.PumpUntilAsync(() => panel.Snapshot.State == MicrophoneTestState.Playing && !equalizer.ModeList.Enabled);
         var original = new byte[signal.Length];
         Assert.Equal(original.Length, backend.Source!.Read(original));
         Assert.Equal(1, backend.Capture.Starts);
         Assert.InRange(Peak(processed) / Peak(original), .015f, .07f);
         backend.Playback.RequestStop();
-        Pump(() => equalizer.ModeList.Enabled);
+        await PreferencesUiTests.PumpUntilAsync(() => equalizer.ModeList.Enabled);
         equalizer.ModeList.SelectedIndex = 0;
         Assert.True(equalizer.Activate.Checked);
         Assert.Equal(-3, equalizer.Bands[5].Value);
