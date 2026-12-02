@@ -31,7 +31,7 @@ internal sealed record SingleCableTopology(ExternalCable Cable, ExternalEndpoint
     }
 }
 
-internal enum SingleCableState { Preparing, Browser, BrowserRestore, CheckingQuiet, MicrophoneReady, Microphone, FinalRestore, Complete, Failed }
+internal enum SingleCableState { Preparing, Browser, BrowserRestore, CheckingQuiet, MicrophoneReady, Microphone, FinalRestore, Complete, Failed, AwaitingInitialQuiet }
 
 // O guard externo pertence ao lote inteiro. Cada stream ou sondagem ainda adquire um lease interno próprio.
 internal sealed class SingleCableAcceptance : IAsyncDisposable
@@ -40,6 +40,7 @@ internal sealed class SingleCableAcceptance : IAsyncDisposable
     private readonly TransportActivityGuard phaseGuard = new();
     private readonly IDisposable batchLease;
     private readonly CancellationTokenSource stop;
+    private readonly bool includesBrowser;
     private WasapiExternalRouteSession? active;
     private Task<CableQuietReport>? quietTask;
     private Task? closingFlow;
@@ -55,20 +56,30 @@ internal sealed class SingleCableAcceptance : IAsyncDisposable
 
     public SingleCableAcceptance(SingleCableTopology topology, ExternalSelections before, CancellationToken operatorStop,
         TransportActivityGuard? guard = null)
+        : this(topology, before, operatorStop, guard, includesBrowser: true) { }
+
+    public SingleCableAcceptance(SingleCableTopology topology, ExternalSelection originalConsumer, CancellationToken operatorStop,
+        TransportActivityGuard? guard = null)
+        : this(topology, new ExternalSelections(default, originalConsumer), operatorStop, guard, includesBrowser: false) { }
+
+    private SingleCableAcceptance(SingleCableTopology topology, ExternalSelections before, CancellationToken operatorStop,
+        TransportActivityGuard? guard, bool includesBrowser)
     {
         topology.Validate();
         if (!operatorStop.CanBeCanceled || topology.Generation > long.MaxValue - 3 ||
-            !ExternalRouteConfiguration.CanRead(before.Browser) || before.Browser.Disabled ||
-            !ExternalRouteConfiguration.CanRead(before.Consumer) ||
-            StringComparer.OrdinalIgnoreCase.Equals(before.Browser.ClientId, before.Consumer.ClientId) ||
-            IsCable(before.Browser.EndpointId) || IsCable(before.Consumer.EndpointId))
+            !ExternalRouteConfiguration.CanRead(before.Consumer) || IsCable(before.Consumer.EndpointId) ||
+            (includesBrowser && (!ExternalRouteConfiguration.CanRead(before.Browser) || before.Browser.Disabled ||
+                StringComparer.OrdinalIgnoreCase.Equals(before.Browser.ClientId, before.Consumer.ClientId) ||
+                IsCable(before.Browser.EndpointId))))
             throw new ArgumentException("Snapshot original, geração e parada são obrigatórios. O cabo precisa estar isolado no estado original.");
         operatorStop.ThrowIfCancellationRequested();
+        this.includesBrowser = includesBrowser;
+        State = includesBrowser ? SingleCableState.Preparing : SingleCableState.AwaitingInitialQuiet;
         BrowserTopology = topology;
         QuietTopology = topology.AtGeneration(topology.Generation + 1);
         MicrophoneTopology = topology.AtGeneration(topology.Generation + 2);
         Before = before;
-        BrowserSelections = Before with { Browser = before.Browser.SelectEndpoint(topology.Cable.Render.Endpoint.Id) };
+        BrowserSelections = includesBrowser ? Before with { Browser = before.Browser.SelectEndpoint(topology.Cable.Render.Endpoint.Id) } : Before;
         MicrophoneSelections = Before with { Consumer = before.Consumer.SelectEndpoint(topology.Cable.Capture.Endpoint.Id) };
         batchLease = (guard ?? TransportActivityGuard.Shared).TryAcquire(AudioActivity.IsolatedTransport)
             ?? throw new InvalidOperationException("Outra atividade de áudio está ativa.");
@@ -140,7 +151,8 @@ internal sealed class SingleCableAcceptance : IAsyncDisposable
     {
         lock (gate)
         {
-            Require(SingleCableState.BrowserRestore, QuietTopology, verified, Before, observed, isolated);
+            Require(includesBrowser ? SingleCableState.BrowserRestore : SingleCableState.AwaitingInitialQuiet,
+                QuietTopology, verified, Before, observed, isolated);
             State = SingleCableState.CheckingQuiet;
             return quietTask = CheckQuietCoreAsync(verified.Cable.Capture.Info, noProducer, open, clock, wait);
         }
@@ -165,7 +177,10 @@ internal sealed class SingleCableAcceptance : IAsyncDisposable
         lock (gate)
         {
             var observedTemporary = microphoneConfigurationAllowed ? MicrophoneSelections.Consumer : Before.Consumer;
-            return new(ExternalRouteConfiguration.Classify(Before.Browser, BrowserSelections.Browser, current.Browser, originalBrowserPresent),
+            var browser = includesBrowser
+                ? ExternalRouteConfiguration.Classify(Before.Browser, BrowserSelections.Browser, current.Browser, originalBrowserPresent)
+                : ExternalRestoreState.NotApplicable;
+            return new(browser,
                 ExternalRouteConfiguration.Classify(Before.Consumer, observedTemporary, current.Consumer, originalConsumerPresent));
         }
     }
@@ -187,7 +202,7 @@ internal sealed class SingleCableAcceptance : IAsyncDisposable
     {
         stop.Token.ThrowIfCancellationRequested();
         if (disposed || State != expected || ResourcesRetained || !isolated || topology != verified ||
-            !ExternalRouteConfiguration.Matches(settings.Browser, observed.Browser) ||
+            (includesBrowser && !ExternalRouteConfiguration.Matches(settings.Browser, observed.Browser)) ||
             !ExternalRouteConfiguration.Matches(settings.Consumer, observed.Consumer))
             throw new InvalidOperationException("Fase, identidade ou isolamento do cabo não confirmado.");
     }

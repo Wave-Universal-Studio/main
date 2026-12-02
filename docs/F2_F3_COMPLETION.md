@@ -22,11 +22,11 @@ Base funcional PR #20 / a5acc1640adba53e016153e8ed20369764ebe2ce: 1.026 testes c
 
 | Pendência | Ação e gate |
 | --- | --- |
-| Transporte contínuo | Diagnosticar DATA_DISCONTINUITY sinalizada pelo FIFINE em 109,722 s; zero drops/underruns não basta. Investigar captura, driver, scheduling, flags, buffers e clock sem atribuir causa não comprovada. Completar 120 s com continuidade/cobertura exigidas, contadores e Stop/Release confirmados. |
-| Drift | Janela histórica 4,144 s, intervalo −9.473 a +9.566 ppm inconclusivo. Obter medições corroboradas, unidades/época corretas, janela e incerteza conforme contrato. Zero dentro do intervalo não é indicação de compensação. Manter correção desligada até gate próprio; validar controlador, limites, rampas, reinicialização e ausência de instabilidade antes de qualquer prova adaptativa autorizada. |
-| Latência acústica | Dois de três marcadores válidos em cada ensaio anterior. Obter três válidos na mesma execução conforme roteiro, sem alterar critérios ou elevar níveis inseguros. Reportar separadamente QPC, caminho acústico e entrega ao aplicativo; períodos de dispositivo e latência de software não substituem medida acústica. |
+| Transporte contínuo | Ensaio de 120 s aprovado. Investigar separadamente as flags intermitentes do FIFINE observadas em outras execuções. Preservar as proteções de continuidade, os contadores e o contrato de Stop/Release. |
+| Drift | Janela de 82,308 s com intervalo de −486,09 a +485,38 ppm. A precisão depende do par de dispositivos e do orçamento de fase demonstrável. Manter correção desligada até evidência suficiente na janela móvel do controlador. |
+| Latência acústica | Aprovada com três marcadores válidos no mesmo ensaio. Medir novamente somente diante de regressão concreta. O relatório conserva a marca do frame capturado e o momento de leitura pelo aplicativo. |
 | Tempo real | Verificar critérios existentes de alocação, GC, CPU/RAM, ocupação da FIFO, clipping, underruns/overruns e estabilidade. Separar alocação do observador da thread de áudio. Não atribuir todo ruído de GC ao callback sem instrumentação. |
-| Recuperação | Demonstrar perda/retorno do endpoint, cancelamento, gerações, ausência de entrega obsoleta, liberação e reinício seguro no transporte, não apenas no medidor. Quarentena se Release incerto. |
+| Recuperação | Aceite funcional confirmado pelo proprietário. A prova técnica de perda e retorno em duas gerações segue condicionada a uma observação de hardware. Conservar a quarentena se Release for incerto. |
 
 Reutilize ferramentas existentes antes de adicionar diagnósticos; inspecione falhas e testes adversariais. Mantenha reprodução segura e privacidade local. Não simular métricas físicas, não substituir critérios por mocks. Se um ensaio falhar, preservar dados agregados e investigar em incremento separado; repetir somente com condições e consentimento válidos.
 

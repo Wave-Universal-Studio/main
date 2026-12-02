@@ -2,6 +2,13 @@
 
 ## Em desenvolvimento
 
+### 2026-12-01 — aceites funcionais e novas provas F2/F3
+
+- A coleta de drift usa sinal WASAPI de prontidão na captura, com sondagem de segurança e evidência do dreno anterior e do último pacote aceito.
+- O relatório distingue a largura da janela longa da quantidade de janelas móveis diagnósticas que atingem 200 ppm.
+- O navegador pode selecionar o cabo dentro da página local de prova. O modo independente microfone → OBS verifica quietude, sessão no pino exato, entrega de ambos os patamares e restauração.
+- Registrados os aceites funcionais do proprietário e os critérios que exigem comprovação instrumentada.
+
 ### 2026-12-01 — execução local F2/F3
 
 - O diagnóstico SILENT reconsulta uma vez o owner ocupado e conta a nova leitura. A descontinuidade de captura continua interrompendo o transporte.

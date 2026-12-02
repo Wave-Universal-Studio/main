@@ -8,6 +8,7 @@ namespace WaveStudio.Audio.Engine;
 // Não usa interfaces privadas ou RCWs da NAudio. Reutiliza a biblioteca apenas para decodificar o formato de forma independente.
 internal sealed partial class NativeWasapiPreparationDevice(TransportEndpoint requested, uint streamFlags = 0) : IWasapiPreparationDevice
 {
+    private const uint EventCallback = 0x00040000;
     private NativeReference<IPreparationEnumerator>? enumerator;
     private NativeReference<IPreparationDevice>? device;
     private bool apartmentInitialized, disposed;
@@ -15,6 +16,8 @@ internal sealed partial class NativeWasapiPreparationDevice(TransportEndpoint re
     public static IWasapiPreparationDevice Open(TransportEndpoint endpoint) => new NativeWasapiPreparationDevice(endpoint);
     public static IWasapiPreparationDevice OpenNonPersistent(TransportEndpoint endpoint) =>
         new NativeWasapiPreparationDevice(endpoint, streamFlags: 0x00080000); // AUDCLNT_STREAMFLAGS_NOPERSIST
+    public static IWasapiPreparationDevice OpenDiagnostic(TransportEndpoint endpoint) =>
+        new NativeWasapiPreparationDevice(endpoint, endpoint.Direction == EndpointDirection.Capture ? EventCallback : 0);
 
     public void ValidateIdentity(TransportEndpoint endpoint)
     {
@@ -74,6 +77,8 @@ internal sealed partial class NativeWasapiPreparationDevice(TransportEndpoint re
         public TransportEndpoint Endpoint => endpoint;
         private WasapiPcm? negotiated;
         private nint format;
+        private AutoResetEvent? captureReady;
+        public WaitHandle? CaptureReadyEvent => captureReady;
         public WasapiPcm PreparedFormat
         {
             get
@@ -139,6 +144,12 @@ internal sealed partial class NativeWasapiPreparationDevice(TransportEndpoint re
             if (format == 0 || initialized) throw new InvalidOperationException("Preparação fora de sequência.");
             var session = Guid.NewGuid(); // Sessão isolada, sem vínculo com os controles de diagnóstico ou de volume das sessões.
             WasapiCallException.RequireSuccess(client.Value.Initialize(0, streamFlags, 0, 0, format, in session), "IAudioClient.Initialize");
+            if ((streamFlags & EventCallback) != 0)
+            {
+                captureReady = new AutoResetEvent(false);
+                WasapiCallException.RequireSuccess(client.Value.SetEventHandle(captureReady.SafeWaitHandle.DangerousGetHandle()),
+                    "IAudioClient.SetEventHandle");
+            }
             initialized = true;
         }
         public (uint, long) ReadBufferInfo()
@@ -191,6 +202,7 @@ internal sealed partial class NativeWasapiPreparationDevice(TransportEndpoint re
             if (busServicesBorrowed) throw new InvalidOperationException("Libere os serviços do barramento antes do cliente WASAPI.");
             if (format != 0) { _ = client.Value; Marshal.FreeCoTaskMem(format); format = 0; }
             client.Dispose();
+            captureReady?.Dispose();
         }
     }
     private sealed class Clock(NativeReference<IPreparationAudioClock> clock) : IWasapiPreparationClock

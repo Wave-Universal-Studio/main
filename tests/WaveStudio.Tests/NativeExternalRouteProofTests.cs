@@ -181,23 +181,24 @@ public sealed class NativeExternalRouteProofTests
     internal static async Task<ExternalSelections> ObserveSettings(ExternalSelections before, ExternalSelections applied,
         Process browser, Process obs, CancellationToken token)
     {
-        var a = await Observe("navegador", browser, before.Browser, applied.Browser);
-        var b = await Observe("OBS", obs, before.Consumer, applied.Consumer);
+        var a = await ObserveSelection("navegador", browser, before.Browser, applied.Browser, token);
+        var b = await ObserveSelection("OBS", obs, before.Consumer, applied.Consumer, token);
         return new(a, b);
+    }
 
-        async Task<ExternalSelection> Observe(string role, Process app, ExternalSelection before, ExternalSelection applied)
+    internal static async Task<ExternalSelection> ObserveSelection(string role, Process app, ExternalSelection before,
+        ExternalSelection applied, CancellationToken token)
+    {
+        if (app.HasExited) return before with { Accessible = false };
+        Console.WriteLine($"Confira {role} no mesmo perfil ou fonte. T = temporária, O = original, X = divergente, I = inacessível, Esc = sair.");
+        return await ReadKey(token, ConsoleKey.T, ConsoleKey.O, ConsoleKey.X, ConsoleKey.I, ConsoleKey.Escape) switch
         {
-            if (app.HasExited) return before with { Accessible = false };
-            Console.WriteLine($"Confira {role} no mesmo perfil ou fonte. T = temporária, O = original, X = divergente, I = inacessível, Esc = sair.");
-            return await ReadKey(token, ConsoleKey.T, ConsoleKey.O, ConsoleKey.X, ConsoleKey.I, ConsoleKey.Escape) switch
-            {
-                ConsoleKey.T => applied,
-                ConsoleKey.O => before,
-                ConsoleKey.X => before with { ClientId = "contexto divergente" },
-                ConsoleKey.I => before with { Accessible = false },
-                _ => throw new OperationCanceledException()
-            };
-        }
+            ConsoleKey.T => applied,
+            ConsoleKey.O => before,
+            ConsoleKey.X => before with { ClientId = "contexto divergente" },
+            ConsoleKey.I => before with { Accessible = false },
+            _ => throw new OperationCanceledException()
+        };
     }
 
     internal static Task WatchTopology(CancellationTokenSource stop, TaskCompletionSource ready) =>
@@ -217,7 +218,7 @@ public sealed class NativeExternalRouteProofTests
             }
         });
 
-    internal static async Task WatchKeys(WasapiExternalRouteSession session, Process browser, Process obs,
+    internal static async Task WatchKeys(WasapiExternalRouteSession session, Process? browser, Process obs,
         CancellationTokenSource phase, CancellationTokenSource stop)
     {
         bool bypass = true;
@@ -225,7 +226,7 @@ public sealed class NativeExternalRouteProofTests
         {
             while (!phase.IsCancellationRequested)
             {
-                if (browser.HasExited || obs.HasExited) { await stop.CancelAsync(); return; }
+                if (browser?.HasExited == true || obs.HasExited) { await stop.CancelAsync(); return; }
                 if (Console.KeyAvailable)
                 {
                     switch (Console.ReadKey(intercept: true).Key)

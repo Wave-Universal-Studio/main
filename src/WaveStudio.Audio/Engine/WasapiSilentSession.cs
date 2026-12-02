@@ -52,7 +52,7 @@ internal sealed class WasapiSessionCore : IAsyncDisposable
     private string? failure;
     private int? hresult;
     private int faultWritten;
-    private long observation100ns, observationEnd100ns;
+    private long observation100ns, observationStart100ns, observationEnd100ns;
     private bool durationReached;
     private long monitorClippedSamples;
 
@@ -88,7 +88,8 @@ internal sealed class WasapiSessionCore : IAsyncDisposable
         if (route.Capture.Endpoint.Generation == long.MaxValue) throw new ArgumentException("Geração sem espaço para limpeza.");
         this.route = route; this.guard = guard ?? TransportActivityGuard.Shared;
         verifyCaptureTiming = open is null || simulateCaptureTiming || simulation is not null || nominal is not null;
-        this.open = open ?? NativeWasapiPreparationDevice.Open; this.timeout = timeout ?? TimeSpan.FromSeconds(3);
+        this.open = open ?? (nativeDriftDiagnostic ? NativeWasapiPreparationDevice.OpenDiagnostic : NativeWasapiPreparationDevice.Open);
+        this.timeout = timeout ?? TimeSpan.FromSeconds(3);
         if (this.timeout <= TimeSpan.Zero || this.timeout > TimeSpan.FromSeconds(5)) throw new ArgumentOutOfRangeException(nameof(timeout));
         ticket = new(route); capture = new(this, route.Capture, true); playback = new(this, route.Playback, false);
     }
@@ -222,6 +223,7 @@ internal sealed class WasapiSessionCore : IAsyncDisposable
             if (!stop.IsSet)
             {
                 long begin = Now100ns();
+                observationStart100ns = begin;
                 if (nominal is null && (simulation is not null || nativeDriftDiagnostic))
                 {
                     int inputRate = route.Capture.Mix!.SampleRate, outputRate = route.Playback.Mix!.SampleRate;
@@ -295,7 +297,13 @@ internal sealed class WasapiSessionCore : IAsyncDisposable
     }
     private WasapiSilentSnapshot Snapshot() => new(capture.Snapshot(completed), playback.Snapshot(completed), completed, lease is not null,
         failure, hresult, path?.CapacityFrames ?? 0, path?.Produced ?? 0, path?.Read ?? 0, path?.Dropped ?? 0, path?.Underrun ?? 0,
-        observation100ns, durationReached) { NominalMode = nominal is not null, PcmRenderSelected = nominal?.Encoder is not null };
+        observation100ns, durationReached)
+    {
+        NominalMode = nominal is not null,
+        PcmRenderSelected = nominal?.Encoder is not null,
+        ObservationStarted100ns = observationStart100ns,
+        ObservationEnded100ns = nominal is null ? observationEnd100ns : Math.Min(observationEnd100ns, observationDeadline)
+    };
 
     private sealed class Owner
     {
@@ -331,6 +339,8 @@ internal sealed class WasapiSessionCore : IAsyncDisposable
         private WasapiRunningClock? motion;
         private WasapiCaptureTiming? captureTiming;
         private WasapiCapturePacketRejection? packetRejection;
+        private WasapiCapturePacketBoundary? previousAccepted;
+        private long previousDrain, drainGap, maximumDrainGap, maximumAcquireToRelease, signalWakes, watchdogWakes;
         private WasapiClockReading? lastClock;
         private int? startResult, stopResult, acquireResult, releaseResult;
         private long nextClock, startTime, startRequested100ns;
@@ -384,6 +394,8 @@ internal sealed class WasapiSessionCore : IAsyncDisposable
                 startTime = session.Now100ns(); motion = new(info.Endpoint, info.Mix!.SampleRate, startTime, captureTiming); nextClock = startTime + 1000000;
                 Started.TrySetResult(); Check();
                 int pollMs = Math.Clamp((int)(Period / 20000), 1, 10);
+                WaitHandle[]? captureWait = input && session.simulation is null && client.CaptureReadyEvent is { } ready
+                    ? [session.stop.WaitHandle, ready] : null;
                 while (!session.stop.IsSet)
                 {
                     if (session.simulation is { } simulation)
@@ -394,6 +406,13 @@ internal sealed class WasapiSessionCore : IAsyncDisposable
                     ProcessBoundary(prime: false);
                     if (session.drift is null && session.nominal is null) ObserveClockIfDue();
                     if (session.simulation is { } pacing) pacing.CycleCompleted(input);
+                    else if (captureWait is not null)
+                    {
+                        // O sinal nativo adianta o dreno. O prazo de sondagem permanece como vigia de progresso.
+                        int wake = WaitHandle.WaitAny(captureWait, pollMs);
+                        if (wake == 1) signalWakes++;
+                        else if (wake == WaitHandle.WaitTimeout) watchdogWakes++;
+                    }
                     else session.stop.Wait(pollMs);
                 }
             }
@@ -461,6 +480,16 @@ internal sealed class WasapiSessionCore : IAsyncDisposable
         private void ProcessAudio(bool prime)
         {
             if (!input) { FillRender(prime); return; }
+            if (session.nativeDriftDiagnostic)
+            {
+                long now = session.Now100ns();
+                if (previousDrain != 0)
+                {
+                    drainGap = now - previousDrain;
+                    maximumDrainGap = Math.Max(maximumDrainGap, drainGap);
+                }
+                previousDrain = now;
+            }
             padding = client!.ReadPadding();
             if (padding > Capacity) throw new InvalidOperationException("Padding de captura inválido.");
             if (session.ticket.IsValid) DrainCapture();
@@ -510,10 +539,12 @@ internal sealed class WasapiSessionCore : IAsyncDisposable
                 WasapiCallException.RequireSuccess(buffer.HResult, "IAudioCaptureClient.GetBuffer");
                 bufferInFlight = true; acquired++; acquiredFrames += buffer.Frames; uint consumed = 0;
                 bool discardStartup = (buffer.Flags & Discontinuity) != 0;
+                long now = 0;
+                long? releasedAt = null;
                 try
                 {
                     flags |= buffer.Flags; packetPosition = buffer.Position; packetQpc = buffer.Qpc100ns;
-                    long now = session.Now100ns();
+                    now = session.Now100ns();
                     // BUFFER_EMPTY não chega a este ponto. Um primeiro pacote válido também esgota a exceção de uso único.
                     if (buffer.Frames != nextFrames)
                         throw RejectPacket(WasapiCapturePacketRejectionReason.SizeMismatch, nextFrames, buffer, now);
@@ -551,6 +582,11 @@ internal sealed class WasapiSessionCore : IAsyncDisposable
                     catch { bufferUncertain = true; throw; }
                     if (hr != 0) { bufferUncertain = true; throw new WasapiCallException("IAudioCaptureClient.ReleaseBuffer", hr); }
                     bufferInFlight = false; released++; releasedFrames += consumed;
+                    if (session.nativeDriftDiagnostic && now != 0)
+                    {
+                        releasedAt = session.Now100ns();
+                        maximumAcquireToRelease = Math.Max(maximumAcquireToRelease, releasedAt.Value - now);
+                    }
                 }
                 if (discardStartup)
                 {
@@ -562,6 +598,7 @@ internal sealed class WasapiSessionCore : IAsyncDisposable
                     continue;
                 }
                 captureTiming?.AcceptReleasedPacket(buffer.Position, consumed, buffer.Qpc100ns);
+                previousAccepted = new(buffer.Position, consumed, buffer.Qpc100ns, now, releasedAt);
                 acceptedPackets++;
                 acceptedFrames += consumed;
                 if (session.drift is not null && !ApplyCommand()) return;
@@ -574,7 +611,8 @@ internal sealed class WasapiSessionCore : IAsyncDisposable
         private InvalidOperationException RejectPacket(WasapiCapturePacketRejectionReason reason,
             uint announcedFrames, WasapiCaptureBuffer buffer, long now)
         {
-            packetRejection = new(reason, announcedFrames, buffer.Frames, buffer.Flags, buffer.Position, buffer.Qpc100ns, now);
+            packetRejection = new(reason, announcedFrames, buffer.Frames, buffer.Flags, buffer.Position, buffer.Qpc100ns, now,
+                previousAccepted, padding, drainGap);
             return new InvalidOperationException(reason.ToString());
         }
 
@@ -706,6 +744,8 @@ internal sealed class WasapiSessionCore : IAsyncDisposable
             Interlocked.Read(ref startupDiscardedPackets), Interlocked.Read(ref startupDiscardedFrames),
             startupDiscardFlags, startupDiscardPosition, startupDiscardQpc, joined ? motion?.Snapshot() : null,
             joined ? captureTiming?.Snapshot(session.durationReached && session.failure is null ? session.observationEnd100ns : 0) : null,
-            joined ? packetRejection : null);
+            joined ? packetRejection : null,
+            joined && input && session.nativeDriftDiagnostic
+                ? new(signalWakes, watchdogWakes, maximumDrainGap, maximumAcquireToRelease) : null);
     }
 }
