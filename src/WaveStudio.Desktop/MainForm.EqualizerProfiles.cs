@@ -9,7 +9,7 @@ internal sealed partial class MainForm
 
     private void InitializeEqualizerProfiles()
     {
-        microphoneTest.Equalizer.BeginLoad();
+        microphoneTest.BeginEqualizerLoad();
         microphoneTest.Equalizer.PreferencesChanged += (values, preview, saveNow) =>
         {
             if (stopping || !settingsLoaded || recoveringPreferences) return;

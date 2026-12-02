@@ -101,6 +101,12 @@ internal sealed class MicrophoneTestPanel : UserControl
         timer.Start();
     }
 
+    internal void BeginEqualizerLoad()
+    {
+        equalizer.BeginLoad();
+        ShowSnapshot();
+    }
+
     private void SetAdvancedVisibility()
     {
         if (advancedControls.Checked && advanced is null)
@@ -170,7 +176,7 @@ internal sealed class MicrophoneTestPanel : UserControl
             : inputFormat is not null && GraphicEqualizerSettings.SupportsRate(inputFormat.SampleRate);
         equalizer.SetAvailability(eqSupported, stopped || pending != 0 || busy);
         playEqualized.Enabled = play.Enabled && eqSupported && equalizer.Activate.Checked;
-        advancedControls.Enabled = !stopped && pending == 0 && !busy;
+        advancedControls.Enabled = !stopped && pending == 0 && !busy && equalizer.PreferencesLoaded;
         if (advanced is not null) advanced.Enabled = advancedControls.Enabled && eqSupported;
         playWithEffects.Enabled = play.Enabled && eqSupported && advanced?.HasEffects == true;
         clear.Enabled = pending == 0 && !stopped && value.CanClear;

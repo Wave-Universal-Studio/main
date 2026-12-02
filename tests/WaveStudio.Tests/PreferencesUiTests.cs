@@ -234,7 +234,11 @@ public sealed class PreferencesUiTests(ITestOutputHelper output)
                 Assert.Empty(warnings);
             });
         }
-        finally { release.Set(); }
+        finally
+        {
+            release.Set();
+            await writing;
+        }
         Assert.True((await writing).Success);
         var loaded = await store.LoadAsync(TestContext.Current.CancellationToken);
         Assert.Equal(persisted.Playback, loaded.Settings.Playback);
