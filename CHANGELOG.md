@@ -2,6 +2,11 @@
 
 ## Em desenvolvimento
 
+### 2026-12-01 — prontidão nativa F5-I2D
+
+- A rota explícita de cabo simples para Personal pode verificar compatibilidade e preparar os serviços WASAPI com autorização, sem Start ou PCM.
+- Prazo, cancelamento, geração e revalidação da topologia têm estados observáveis. O owner mantém os recursos e o interlock quando a liberação está incerta.
+
 ### 2026-12-01 — aceites funcionais e novas provas F2/F3
 
 - A coleta de drift usa sinal WASAPI de prontidão na captura, com sondagem de segurança e evidência do dreno anterior e do último pacote aceito.

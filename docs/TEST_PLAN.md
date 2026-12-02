@@ -24,6 +24,12 @@ Nas regressões simuladas, o coletor de ciclos observa a parada do owner antes d
 
 Os testes dirigidos distinguem os três valores do snapshot, recusam `DISABLED` no navegador e exercitam o lote com o OBS desligado durante navegador e quietude. A seleção temporária habilita apenas a entrada do cabo. Voltar a Padrão é tratado como conflito quando o original foi Desativado.
 
+## F5-I2D — prontidão sem execução de áudio
+
+Os casos dirigidos exercitam compatibilidade, preparo explícito, conflito de seleção, alteração de pinos ou padrões, indisponibilidade de clock, cancelamento, prazo com chamada em voo e guarda de recursos incertos. Confirmam que o preparo pode ser repetido na seleção atual e que iniciar uma geração de entrega ainda tem validação própria. O caminho de prontidão passa pelo coordenador MTA. Render, Prime, Start, Tick e buffers ficam fora da operação.
+
+A consulta passiva também foi executada no Windows local com os três pinos selecionados e autorização de preparação desligada. O serviço retornou `Compatible` e `Confirmed`, sem conclusão pendente.
+
 ## F5-I2C4 — clocks de clientes preparados
 
 Os testes dirigidos verificam a ordem de leitura dos clocks antes do QPC, o primeiro corte sem PCM, HRESULT negativo e incerto, falha de leitura, formato PCM, geração, recusa de tempo e pacotes injetados no caminho nativo, rollback de aquisição, liberação independente de owners e quarentena do guard. Os substitutos exercitam as interfaces e a MTA. O hardware não é inicializado nesta suíte.

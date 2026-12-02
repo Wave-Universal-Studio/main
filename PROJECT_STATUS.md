@@ -2,6 +2,12 @@
 
 Atualizado em 01/12/2026.
 
+## F5-I2D — prontidão nativa da rota Personal
+
+O serviço verifica a rota explícita de captura do cabo simples para a saída física Personal. A consulta de compatibilidade lê a topologia e os formatos. A preparação autorizada reutiliza o coordenador MTA e o interlock para inicializar os clientes não persistentes, consultar os serviços de relógio em repouso, revalidar a rota e liberar os recursos. O serviço termina antes de preencher buffers ou iniciar streams. Preparar uma rota não consome a geração de entrega e o sinal do cabo continua agregado.
+
+A mudança de seleção, pino, adaptador ou padrões impede confirmar prontidão. Prazo e cancelamento podem retornar com conclusão pendente enquanto a chamada nativa continua sob posse do owner. O resultado terminal distingue liberação confirmada de quarentena. O destino Stream e as entradas sensíveis seguem fora do recorte deste serviço. A ligação com o desktop e a aptidão temporal em movimento têm critérios próprios.
+
 ## Aceite funcional e instrumentação F2/F3
 
 O proprietário confirmou recuperação após reconexão, reprodução, captação, navegador → headset e microfone → OBS. Preservados os ensaios aprovados de latência acústica e transporte nominal SILENT de 120 s. O aceite funcional segue válido. As medições ainda condicionadas ao ambiente estão no [relatório físico](docs/PHYSICAL_VALIDATION.md#retomada-final-em-01122026).
