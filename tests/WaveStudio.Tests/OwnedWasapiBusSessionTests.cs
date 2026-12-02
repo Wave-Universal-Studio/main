@@ -332,6 +332,94 @@ public sealed partial class OwnedWasapiBusSessionTests
         Assert.Empty(rig.OutputSamples);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LostIsolationWhileAcquiringRenderCannotSubmitPcm(bool observerThrows)
+    {
+        bool authorized = true;
+        var rig = new Rig
+        {
+            OnRenderAcquire = (id, frames) =>
+            {
+                if (id == "personal" && frames == 480) authorized = false;
+            }
+        };
+
+        int observationsAfterAcquire = 0;
+        var result = await Run(rig, 1, TestContext.Current.CancellationToken, isAuthorized: _ =>
+        {
+            if (authorized) return true;
+            if (!observerThrows) return false;
+            if (++observationsAfterAcquire == 1) return true;
+            throw new InvalidOperationException("Falha da observação simulada.");
+        });
+
+        if (observerThrows) Assert.IsType<InvalidOperationException>(result.Failure);
+        else Assert.Equal(OwnedBusPreparationFailure.AuthorizationDenied,
+            Assert.IsType<OwnedBusPreparationException>(result.Failure).Reason);
+        Assert.Empty(rig.OutputSamples);
+        Assert.Contains("personal:release-buffer:480:2", rig.Calls);
+        Assert.DoesNotContain("stream:get-buffer:480", rig.Calls);
+        Assert.Equal(4, rig.Calls.Count(call => call.EndsWith(":stop")));
+        Assert.False(result.ResourcesRetained);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StopOrDeadlineInsideFinalObservationCannotSubmitPcm(bool cancelAtCommit)
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var time = new ManualTime();
+        bool acquired = false;
+        int observationsAfterAcquire = 0;
+        var rig = new Rig
+        {
+            OnRenderAcquire = (id, frames) => acquired |= id == "personal" && frames == 480,
+        };
+
+        var result = await Run(rig, 1, stop.Token, startup: Duration + Duration, time: time, isAuthorized: _ =>
+        {
+            if (acquired && ++observationsAfterAcquire == 2)
+            {
+                if (cancelAtCommit) stop.Cancel();
+                else time.Advance(Duration);
+            }
+            return true;
+        });
+
+        Assert.Equal(cancelAtCommit, result.Canceled);
+        Assert.Equal(!cancelAtCommit, result.DurationReached);
+        Assert.Null(result.Failure);
+        Assert.Empty(rig.OutputSamples);
+        Assert.Contains("personal:release-buffer:480:2", rig.Calls);
+        Assert.DoesNotContain("stream:get-buffer:480", rig.Calls);
+        Assert.False(result.ResourcesRetained);
+    }
+
+    [Fact]
+    public async Task CaptureReleaseFailureAfterObserverFaultRemainsQuarantined()
+    {
+        bool captureAcquired = false;
+        var rig = new Rig
+        {
+            OnCaptureAcquire = _ => captureAcquired = true,
+            CaptureReleaseFailure = Failure,
+        };
+
+        var result = await Run(rig, 1, TestContext.Current.CancellationToken, isAuthorized: _ =>
+            captureAcquired ? throw new InvalidOperationException("Falha da observação simulada.") : true);
+
+        var failedRelease = Assert.IsType<WasapiCallException>(result.Failure);
+        Assert.Equal("IAudioCaptureClient.ReleaseBuffer", failedRelease.Stage);
+        Assert.Equal(Failure, failedRelease.Result);
+        Assert.True(result.ResourcesRetained);
+        Assert.Empty(rig.OutputSamples);
+        Assert.DoesNotContain(rig.Calls, call => call.EndsWith(":dispose-client"));
+        Assert.Null(rig.Guard.TryAcquire(AudioActivity.ShortDiagnostic));
+    }
+
     private sealed class ManualTime : TimeProvider
     {
         private long ticks;
@@ -370,6 +458,7 @@ public sealed partial class OwnedWasapiBusSessionTests
         internal Action<string> OnClockOpen { get; init; } = _ => { };
         internal Action<string> OnActivate { get; init; } = _ => { };
         internal int CaptureFailure { get; init; }
+        internal int CaptureReleaseFailure { get; init; }
         internal Func<string, int> OnRevalidate { get; init; } = _ => 0;
         internal Action<string, int> OnClockRead { get; init; } = (_, _) => { };
         internal Action<string> OnCaptureAcquire { get; init; } = _ => { };
@@ -495,7 +584,7 @@ public sealed partial class OwnedWasapiBusSessionTests
             rig.Record(id + $":capture-release:{framesRead}");
             Marshal.FreeHGlobal(pointer);
             pointer = 0;
-            return 0;
+            return rig.CaptureReleaseFailure;
         }
         public void Dispose() { Assert.Equal(0, pointer); rig.Record(id + ":dispose-packets"); }
     }

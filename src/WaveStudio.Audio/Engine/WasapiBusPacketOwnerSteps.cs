@@ -77,10 +77,10 @@ internal sealed class WasapiBusCaptureOwnerStep : IWasapiBusOwner
         ulong maximumPacketAge100ns = (ulong)OwnedBusClockAdmission.MaximumGap100ns, OwnedBusDeliveryDeadline? deadline = null)
     {
         CheckOwner();
-        if (disposed || retained || cancellation.IsCancellationRequested || block < 0 || deadline?.HasExpired() == true)
+        if (disposed || retained || cancellation.IsCancellationRequested || block < 0 || deadline?.CanDeliver(cancellation) == false)
             return false;
         uint nextPacketSize = packets.NextPacketSize();
-        if (deadline?.HasExpired() == true || cancellation.IsCancellationRequested || nextPacketSize == 0) return false;
+        if (deadline?.CanDeliver(cancellation) == false || cancellation.IsCancellationRequested || nextPacketSize == 0) return false;
         var packet = packets.GetBuffer();
         if (packet.HResult != 0) throw new WasapiCallException("IAudioCaptureClient.GetBuffer", packet.HResult);
 
@@ -93,7 +93,7 @@ internal sealed class WasapiBusCaptureOwnerStep : IWasapiBusOwner
                 packet.Position <= ulong.MaxValue - packet.Frames &&
                 (lastQpc == 0 || packet.Position == nextPosition);
             bool validFlags = (packet.Flags & ~((uint)TransportPacketFlags.Silent)) == 0;
-            if (deadline?.HasExpired() != true && goodClock && validFlags &&
+            if (deadline?.CanDeliver(cancellation) != false && goodClock && validFlags &&
                 packet.Frames == expectedFrames && !cancellation.IsCancellationRequested)
             {
                 int count = checked((int)packet.Frames);
@@ -115,7 +115,11 @@ internal sealed class WasapiBusCaptureOwnerStep : IWasapiBusOwner
         {
             // ReleaseBuffer é obrigatório após GetBuffer bem-sucedido, inclusive
             // quando o conteúdo é inválido ou não será publicado no barramento.
-            try { releaseHresult = packets.ReleaseBuffer(packet.Frames); }
+            try
+            {
+                releaseHresult = packets.ReleaseBuffer(packet.Frames);
+                WasapiCallException.RequireSuccess(releaseHresult, "IAudioCaptureClient.ReleaseBuffer");
+            }
             finally
             {
                 if (releaseHresult != 0)
@@ -125,9 +129,7 @@ internal sealed class WasapiBusCaptureOwnerStep : IWasapiBusOwner
                 }
             }
         }
-        if (releaseHresult != 0)
-            throw new WasapiCallException("IAudioCaptureClient.ReleaseBuffer", releaseHresult);
-        return accepted && !disposed && !cancellation.IsCancellationRequested && deadline?.HasExpired() != true;
+        return accepted && !disposed && !cancellation.IsCancellationRequested && deadline?.CanDeliver(cancellation) != false;
     }
 
     public void Dispose()
@@ -256,13 +258,13 @@ internal sealed class WasapiBusRenderOwnerStep : IWasapiBusOwner
         OwnedBusDeliveryDeadline? deadline = null)
     {
         CheckOwner();
-        if (disposed || retained || cancellation.IsCancellationRequested || block < 0 || deadline?.HasExpired() == true)
+        if (disposed || retained || cancellation.IsCancellationRequested || block < 0 || deadline?.CanDeliver(cancellation) == false)
             return false;
         nint ptr = packets.GetBuffer(frames);
         bool valid = false, deliver = false;
         try
         {
-            if (ptr != 0 && !cancellation.IsCancellationRequested && deadline?.HasExpired() != true)
+            if (ptr != 0 && !cancellation.IsCancellationRequested && deadline?.CanDeliver(cancellation) != false)
             {
                 Span<byte> bytes = new((void*)ptr, bytesPerBlock);
                 valid = adapter.TryEncode(bus, block, bytes, out MixDeliveryTicket? ticket) &&
@@ -272,12 +274,11 @@ internal sealed class WasapiBusRenderOwnerStep : IWasapiBusOwner
         }
         finally
         {
-            // Confere o prazo e o cancelamento na entrega. Um buffer já adquirido é devolvido, como silêncio se necessário.
-            bool deliveryAllowed = deadline?.HasExpired() != true && !cancellation.IsCancellationRequested;
-            deliver = valid && deliveryAllowed;
-            ReleaseRenderBuffer(frames, deliver ? 0u : (uint)TransportPacketFlags.Silent);
+            // A última verificação precede a entrega. Falha do observador também devolve o buffer com SILENT.
+            try { deliver = valid && !cancellation.IsCancellationRequested && deadline?.CanDeliver(cancellation) != false; }
+            finally { ReleaseRenderBuffer(frames, deliver ? 0u : (uint)TransportPacketFlags.Silent); }
         }
-        return deliver && !disposed && !cancellation.IsCancellationRequested && deadline?.HasExpired() != true;
+        return deliver && !disposed && !cancellation.IsCancellationRequested && deadline?.CanDeliver(cancellation) != false;
     }
 
     private void ReleaseRenderBuffer(uint count, uint flags)
