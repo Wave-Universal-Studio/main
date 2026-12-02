@@ -1424,4 +1424,94 @@ Output: {2}{3}</value>
   <data name="GraphicEqualizer.NonFinite" xml:space="preserve">
     <value>EQ unavailable. Stop and try again with flat settings.</value>
   </data>
+  <data name="AdvancedPreview.Title" xml:space="preserve">
+    <value>Advanced preview</value>
+  </data>
+  <data name="AdvancedPreview.Equalizer" xml:space="preserve">
+    <value>Parametric equalizer</value>
+  </data>
+  <data name="AdvancedPreview.Dynamics" xml:space="preserve">
+    <value>Dynamics</value>
+  </data>
+  <data name="AdvancedPreview.EnableEqualizer" xml:space="preserve">
+    <value>Enable equalizer</value>
+  </data>
+  <data name="AdvancedPreview.Preamp" xml:space="preserve">
+    <value>Preamp (dB)</value>
+  </data>
+  <data name="AdvancedPreview.Filters" xml:space="preserve">
+    <value>Equalizer filters</value>
+  </data>
+  <data name="AdvancedPreview.AddFilter" xml:space="preserve">
+    <value>Add filter</value>
+  </data>
+  <data name="AdvancedPreview.RemoveFilter" xml:space="preserve">
+    <value>Remove filter</value>
+  </data>
+  <data name="AdvancedPreview.EnableFilter" xml:space="preserve">
+    <value>Enable filter</value>
+  </data>
+  <data name="AdvancedPreview.Type" xml:space="preserve">
+    <value>Filter type</value>
+  </data>
+  <data name="AdvancedPreview.Frequency" xml:space="preserve">
+    <value>Frequency (Hz)</value>
+  </data>
+  <data name="AdvancedPreview.Gain" xml:space="preserve">
+    <value>Gain (dB)</value>
+  </data>
+  <data name="AdvancedPreview.Q" xml:space="preserve">
+    <value>Q factor</value>
+  </data>
+  <data name="AdvancedPreview.EnableCompressor" xml:space="preserve">
+    <value>Enable compressor</value>
+  </data>
+  <data name="AdvancedPreview.Threshold" xml:space="preserve">
+    <value>Threshold (dB)</value>
+  </data>
+  <data name="AdvancedPreview.Ratio" xml:space="preserve">
+    <value>Ratio (:1)</value>
+  </data>
+  <data name="AdvancedPreview.Attack" xml:space="preserve">
+    <value>Attack (ms)</value>
+  </data>
+  <data name="AdvancedPreview.CompressorRelease" xml:space="preserve">
+    <value>Release (ms)</value>
+  </data>
+  <data name="AdvancedPreview.EnableLimiter" xml:space="preserve">
+    <value>Enable limiter</value>
+  </data>
+  <data name="AdvancedPreview.Ceiling" xml:space="preserve">
+    <value>Ceiling (dB)</value>
+  </data>
+  <data name="AdvancedPreview.LimiterRelease" xml:space="preserve">
+    <value>Limiter release (ms)</value>
+  </data>
+  <data name="AdvancedPreview.Peak" xml:space="preserve">
+    <value>Bell</value>
+  </data>
+  <data name="AdvancedPreview.LowShelf" xml:space="preserve">
+    <value>Low shelf</value>
+  </data>
+  <data name="AdvancedPreview.HighShelf" xml:space="preserve">
+    <value>High shelf</value>
+  </data>
+  <data name="AdvancedPreview.HighPass" xml:space="preserve">
+    <value>High-pass</value>
+  </data>
+  <data name="AdvancedPreview.LowPass" xml:space="preserve">
+    <value>Low-pass</value>
+  </data>
+  <data name="AdvancedPreview.Notch" xml:space="preserve">
+    <value>Notch</value>
+  </data>
+  <data name="AdvancedPreview.BandPass" xml:space="preserve">
+    <value>Band-pass</value>
+  </data>
+  <data name="AdvancedPreview.FilterSummary" xml:space="preserve">
+    <value>{0} · {1:0.#} Hz</value>
+  </data>
+  <data name="AdvancedPreview.FilterSummaryOff" xml:space="preserve">
+    <value>{0} · {1:0.#} Hz · Off</value>
+  </data>
 </root>
