@@ -2,7 +2,7 @@ using WaveStudio.Audio;
 
 namespace WaveStudio.Desktop;
 
-internal sealed class ExternalRouteReadinessPanel : UserControl
+internal sealed partial class ExternalRouteReadinessPanel : UserControl
 {
     private readonly ExternalRouteReadinessService service;
     private readonly System.Windows.Forms.Timer debounce = new() { Interval = 180 };
@@ -34,9 +34,10 @@ internal sealed class ExternalRouteReadinessPanel : UserControl
     private bool stopped;
     private bool dualAvailable;
 
-    internal ExternalRouteReadinessPanel(ExternalRouteReadinessService service)
+    internal ExternalRouteReadinessPanel(ExternalRouteReadinessService service, PersonalRouteProbe? personalProbe = null)
     {
         this.service = service;
+        this.personalProbe = personalProbe ?? new NativeBusRouteReadinessService().CheckAsync;
         Dock = DockStyle.Fill;
         AutoScroll = true;
         AccessibleName = ExternalRouteText.Title;
@@ -73,7 +74,7 @@ internal sealed class ExternalRouteReadinessPanel : UserControl
         inventory.Columns.Add(ExternalRouteText.State, 100);
         inventory.Columns.Add(ExternalRouteText.Format, 210);
         foreach (var control in new Control[] { heading, NewLabel(ExternalRouteText.ProofPending), commands, single, dual,
-            selections, NewLabel(ExternalRouteText.LocalOnly), pair, driver, defaults, physical, browser, microphone,
+            selections, NewLabel(ExternalRouteText.LocalOnly), pair, driver, defaults, physical, browser, microphone, BuildPersonalSection(),
             NewLabel(ExternalRouteText.Inventory), inventory, NewLabel(ExternalRouteText.GuideTitle), guide,
             NewLabel(ExternalRouteText.BootEvidence) })
             layout.Controls.Add(control);
@@ -86,24 +87,34 @@ internal sealed class ExternalRouteReadinessPanel : UserControl
         BindModes();
         SetModeLabels();
         SetWaiting();
+        UpdatePersonalSection();
     }
 
     internal void SetActive(bool visible)
     {
         if (stopped || active == visible) return;
-        active = visible;
-        if (visible) InvalidateInventory();
-        else
+        if (visible)
         {
-            debounce.Stop();
-            request?.Cancel();
+            active = true;
+            InvalidateInventory();
+            return;
         }
+        InvalidatePersonalSelection();
+        active = false;
+        debounce.Stop();
+        request?.Cancel();
+        UpdatePersonalSection();
     }
 
     internal void InvalidateInventory()
     {
         if (stopped) return;
-        ++generation;
+        InvalidatePersonalSelection();
+        RefreshInventory();
+    }
+
+    private void RefreshInventory()
+    {
         pending = true;
         request?.Cancel();
         if (active)
@@ -117,12 +128,14 @@ internal sealed class ExternalRouteReadinessPanel : UserControl
     {
         if (!stopped)
         {
+            InvalidatePersonalSelection();
             stopped = true;
             debounce.Stop();
             refresh.Enabled = false;
             request?.Cancel();
+            UpdatePersonalSection();
         }
-        return query;
+        return Task.WhenAll(query, personalOperation);
     }
 
     protected override void Dispose(bool disposing)
@@ -188,6 +201,8 @@ internal sealed class ExternalRouteReadinessPanel : UserControl
 
     private void ShowResult(RouteReadiness report)
     {
+        personalSelectionConfirmed = selection.Mode == RouteMode.Single && report.Browser == RouteCheck.Confirmed;
+        UpdatePersonalSection();
         consultation.Text = report.Inventory.Complete
             ? StudioStrings.Format("ExternalRouteReadinessPanel.01T", ExternalRouteText.Consulted, DateTime.Now) : ExternalRouteText.QueryIssue;
         ShowStatus(single, ExternalRouteText.Availability(report.SingleCable));
@@ -256,6 +271,7 @@ internal sealed class ExternalRouteReadinessPanel : UserControl
         if (binding || stopped || mode.SelectedIndex < 0) return;
         var changed = mode.SelectedIndex == 0 ? RouteMode.Single : RouteMode.Dual;
         if (changed == selection.Mode) return;
+        InvalidatePersonalSelection();
         selection = new(changed, Headset: selection.Headset, Microphone: selection.Microphone);
         binding = true;
         try
@@ -264,12 +280,14 @@ internal sealed class ExternalRouteReadinessPanel : UserControl
             SetModeLabels();
         }
         finally { binding = false; }
-        InvalidateInventory();
+        UpdatePersonalSection();
+        RefreshInventory();
     }
 
     private void SelectPort(int slot, Option? option)
     {
         if (binding || stopped || option is null) return;
+        InvalidatePersonalSelection();
         selection = slot switch
         {
             0 => selection with { BrowserRender = option.Id },
@@ -279,7 +297,7 @@ internal sealed class ExternalRouteReadinessPanel : UserControl
             4 => selection with { Headset = option.Id },
             _ => selection with { Microphone = option.Id }
         };
-        InvalidateInventory();
+        RefreshInventory();
     }
 
     private void BindPorts(IReadOnlyList<RoutePort> endpoints)
@@ -302,6 +320,7 @@ internal sealed class ExternalRouteReadinessPanel : UserControl
         int width = Math.Max(230, ClientSize.Width - layout.Padding.Horizontal - SystemInformation.VerticalScrollBarWidth);
         foreach (var label in layout.Controls.OfType<Label>())
             if (label.MaximumSize.Width != width) label.MaximumSize = new Size(width, 0);
+        if (personalStatusLabel.MaximumSize.Width != width) personalStatusLabel.MaximumSize = new Size(width, 0);
         if (inventory.Columns.Count == 4)
         {
             inventory.Columns[0].Width = width * 38 / 100;

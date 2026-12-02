@@ -10,6 +10,17 @@ internal sealed class TransportActivityGuard
     public static TransportActivityGuard Shared { get; } = new();
     private int owner;
     private long lastOwnedBusGeneration;
+    private long allocatedOwnedBusGeneration;
+
+    internal long AllocateOwnedBusGeneration()
+    {
+        while (true)
+        {
+            long previous = Volatile.Read(ref allocatedOwnedBusGeneration);
+            long next = checked(Math.Max(previous, Volatile.Read(ref lastOwnedBusGeneration)) + 1);
+            if (Interlocked.CompareExchange(ref allocatedOwnedBusGeneration, next, previous) == previous) return next;
+        }
+    }
     public IDisposable? TryAcquire(AudioActivity activity)
     {
         if (activity is not (AudioActivity.ShortDiagnostic or AudioActivity.IsolatedTransport or AudioActivity.NativePreparation)) throw new ArgumentOutOfRangeException(nameof(activity));
@@ -25,13 +36,13 @@ internal sealed class TransportActivityGuard
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(generation);
         var lease = TryAcquire(activity);
         if (lease is null) return null;
-        if (generation <= lastOwnedBusGeneration)
+        if (generation <= Volatile.Read(ref lastOwnedBusGeneration))
         {
             lease.Dispose();
             return null;
         }
         // Um preparo sem entrega pode ser repetido enquanto a geração continuar atual.
-        if (activity == AudioActivity.IsolatedTransport) lastOwnedBusGeneration = generation;
+        if (activity == AudioActivity.IsolatedTransport) Volatile.Write(ref lastOwnedBusGeneration, generation);
         return new(this, generation, lease);
     }
 
