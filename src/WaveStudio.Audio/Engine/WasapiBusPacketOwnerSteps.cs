@@ -47,7 +47,7 @@ internal sealed class WasapiBusCaptureOwnerStep : IWasapiBusOwner
     }
 
     public static WasapiBusCaptureOwnerStep Attach(IWasapiBoundStreamClient client, WasapiCaptureBlockAdapter adapter,
-        TransportEndpoint endpoint, PcmFloatFormat format)
+        TransportEndpoint endpoint, PcmFloatFormat format, Action? checkPreparationBoundary = null)
     {
         RequireMta();
         ArgumentNullException.ThrowIfNull(client);
@@ -57,7 +57,7 @@ internal sealed class WasapiBusCaptureOwnerStep : IWasapiBusOwner
             adapter.Endpoint != endpoint || adapter.Format != format || client.PreparedFormat != adapter.NativeFormat)
             throw new ArgumentException("Cliente, adaptador, endpoint e formato de captura precisam coincidir.");
 
-        var binding = WasapiBusNativeBinding<IWasapiCapturePackets>.Open(client, static ready => ready.OpenCapture());
+        var binding = WasapiBusNativeBinding<IWasapiCapturePackets>.Open(client, static ready => ready.OpenCapture(), checkPreparationBoundary);
         try { return new(binding.Packets, adapter, endpoint, format, binding); }
         catch { binding.Dispose(); throw; }
     }
@@ -217,7 +217,7 @@ internal sealed class WasapiBusRenderOwnerStep : IWasapiBusOwner
     }
 
     public static WasapiBusRenderOwnerStep Attach(IWasapiBoundStreamClient client, WasapiRenderBlockAdapter adapter,
-        TransportEndpoint endpoint, PcmFloatFormat format, WasapiPcm native)
+        TransportEndpoint endpoint, PcmFloatFormat format, WasapiPcm native, Action? checkPreparationBoundary = null)
     {
         RequireMta();
         ArgumentNullException.ThrowIfNull(client);
@@ -229,7 +229,7 @@ internal sealed class WasapiBusRenderOwnerStep : IWasapiBusOwner
             adapter.Format != format || native.FloatFormat != format || adapter.NativeFormat != native || client.PreparedFormat != native)
             throw new ArgumentException("Cliente, adaptador, endpoint e formato de render precisam coincidir.");
 
-        var binding = WasapiBusNativeBinding<IWasapiRenderPackets>.Open(client, static ready => ready.OpenRender());
+        var binding = WasapiBusNativeBinding<IWasapiRenderPackets>.Open(client, static ready => ready.OpenRender(), checkPreparationBoundary);
         try { return new(binding.Packets, adapter, endpoint, format, native, binding); }
         catch { binding.Dispose(); throw; }
     }
