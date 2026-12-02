@@ -49,6 +49,53 @@ public sealed class AdvancedGraphicEqualizerTests
         }
     }
 
+
+    [Theory]
+    [InlineData(44100)]
+    [InlineData(48000)]
+    public void AllBoostedAdvancedBandsRetainAnAudiblePcm16SignalWithHeadroom(int sampleRate)
+    {
+        var settings = new GraphicEqualizerSettings(true, Enumerable.Repeat(15d, 31), 0, GraphicEqualizerMode.Advanced);
+        using var clip = new BoundedTestAudio(new NAudio.Wave.WaveFormat(sampleRate, 16, 1));
+        var samples = new byte[sampleRate * sizeof(short)];
+        for (int i = 0; i < sampleRate; i++)
+        {
+            var sample = (short)(30000 * Math.Sin(Math.Tau * 1000 * i / sampleRate));
+            BinaryPrimitives.WriteInt16LittleEndian(samples.AsSpan(i * sizeof(short)), sample);
+        }
+        clip.Append(samples);
+        var provider = clip.CreatePlayback(1, () => true, settings);
+        Assert.Equal(samples.Length, provider.Read(samples));
+        int peak = 0;
+        for (int i = samples.Length / 2; i < samples.Length; i += sizeof(short))
+            peak = Math.Max(peak, Math.Abs((int)BinaryPrimitives.ReadInt16LittleEndian(samples.AsSpan(i))));
+        Assert.InRange(peak, 1000, 30000);
+        Assert.Equal(0, provider.LimitedSamples);
+        Assert.InRange(settings.HeadroomDb, 25, 40);
+    }
+
+
+    [Fact]
+    public void AdvancedPlaybackStillLimitsOutOfRangeSamplesAndSanitizesNonFiniteInput()
+    {
+        using var clip = new BoundedTestAudio(NAudio.Wave.WaveFormat.CreateIeeeFloatWaveFormat(48000, 1));
+        var settings = new GraphicEqualizerSettings(true, Enumerable.Repeat(15d, 31), 0, GraphicEqualizerMode.Advanced);
+        var samples = new byte[4096 * sizeof(float)];
+        BinaryPrimitives.WriteSingleLittleEndian(samples, float.NaN);
+        for (int i = 1; i < samples.Length / sizeof(float); i++)
+        {
+            float sample = (float)(8 * Math.Sin(Math.Tau * 1000 * i / 48000));
+            BinaryPrimitives.WriteSingleLittleEndian(samples.AsSpan(i * sizeof(float)), sample);
+        }
+        clip.Append(samples);
+        var provider = clip.CreatePlayback(1, () => true, settings);
+
+        Assert.Equal(samples.Length, provider.Read(samples));
+        Assert.Equal(1, provider.SanitizedSamples);
+        Assert.True(provider.LimitedSamples > 0);
+        Assert.InRange(Peak(samples), 0, 1);
+    }
+
     [Fact]
     public async Task V3LoadsAndV4RoundTripKeepsBothDraftsAndNamedProfiles()
     {
@@ -119,6 +166,7 @@ public sealed class AdvancedGraphicEqualizerTests
         Assert.False(equalizer.Activate.Checked);
         Assert.Empty(backend.Calls);
         equalizer.Activate.Checked = true;
+        equalizer.ResetButton.PerformClick();
         equalizer.AdvancedBands[17].Value = -15;
 
         panel.RecordButton.PerformClick();
@@ -144,7 +192,7 @@ public sealed class AdvancedGraphicEqualizerTests
         var original = new byte[signal.Length];
         Assert.Equal(original.Length, backend.Source!.Read(original));
         Assert.Equal(1, backend.Capture.Starts);
-        Assert.InRange(Peak(processed) / Peak(original), .015f, .07f);
+        Assert.InRange(Peak(processed) / Peak(original), .16f, .20f);
         backend.Playback.RequestStop();
         await PreferencesUiTests.PumpUntilAsync(() => equalizer.ModeList.Enabled);
         equalizer.ModeList.SelectedIndex = 0;
