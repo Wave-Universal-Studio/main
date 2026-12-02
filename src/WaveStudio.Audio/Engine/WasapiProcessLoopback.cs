@@ -28,7 +28,7 @@ internal enum ProcessLoopbackStatus
 }
 
 internal readonly record struct ProcessLoopbackProbeResult(
-    ProcessLoopbackStatus Status, int? HResult, int BufferCapacityFrames);
+    ProcessLoopbackStatus Status, int? HResult);
 
 internal readonly record struct ProcessLoopbackCaptureResult(ProcessLoopbackStatus Status, int? HResult);
 
@@ -41,7 +41,7 @@ internal interface IProcessLoopbackTargetLease : IDisposable
 internal interface IProcessLoopbackClient : IDisposable
 {
     WaitHandle CaptureReady { get; }
-    int Prepare();
+    void Prepare();
     IWasapiCapturePackets OpenPackets();
     void Start();
     void Stop();
@@ -100,11 +100,11 @@ internal sealed class WasapiProcessLoopback
         CancellationToken cancellation)
     {
         if (!IsSelectable(target.ProcessId) || target.StartTimeUtcTicks <= 0)
-            return Task.FromResult(new ProcessLoopbackProbeResult(ProcessLoopbackStatus.TargetUnavailable, null, 0));
+            return Task.FromResult(new ProcessLoopbackProbeResult(ProcessLoopbackStatus.TargetUnavailable, null));
         if (cancellation.IsCancellationRequested)
-            return Task.FromResult(new ProcessLoopbackProbeResult(ProcessLoopbackStatus.Cancelled, null, 0));
+            return Task.FromResult(new ProcessLoopbackProbeResult(ProcessLoopbackStatus.Cancelled, null));
         if (Interlocked.CompareExchange(ref gate.Active, 1, 0) != 0)
-            return Task.FromResult(new ProcessLoopbackProbeResult(ProcessLoopbackStatus.Busy, null, 0));
+            return Task.FromResult(new ProcessLoopbackProbeResult(ProcessLoopbackStatus.Busy, null));
 
         var completion = new TaskCompletionSource<ProcessLoopbackProbeResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         try
@@ -136,7 +136,6 @@ internal sealed class WasapiProcessLoopback
         var scope = new WasapiResourceScope();
         IProcessLoopbackClient? client = null;
         bool startAttempted = false;
-        int capacity = 0;
         ProcessLoopbackStatus stage = ProcessLoopbackStatus.TargetUnavailable;
         ProcessLoopbackProbeResult result;
         try
@@ -153,17 +152,15 @@ internal sealed class WasapiProcessLoopback
             RequireCurrentTarget(process, target, cancellation);
 
             stage = ProcessLoopbackStatus.PreparationFailed;
-            capacity = client.Prepare();
-            if (capacity is <= 0 or > MaximumBufferFrames)
-                throw new InvalidOperationException("Capacidade do buffer WASAPI por processo fora do limite.");
+            client.Prepare();
             RequireCurrentTarget(process, target, cancellation);
             var packets = scope.Add(client.OpenPackets());
             RequireCurrentTarget(process, target, cancellation);
             if (onPacket is null)
-                result = new(ProcessLoopbackStatus.Ready, null, capacity);
+                result = new(ProcessLoopbackStatus.Ready, null);
             else
             {
-                byte[] staging = new byte[capacity * Format.BlockAlign];
+                byte[] staging = new byte[MaximumBufferFrames * Format.BlockAlign];
                 WaitHandle[] waitHandles = [cancellation.WaitHandle, process.Exited, client.CaptureReady];
                 RequireCurrentTarget(process, target, cancellation);
                 stage = ProcessLoopbackStatus.StartFailed;
@@ -172,31 +169,32 @@ internal sealed class WasapiProcessLoopback
 
                 stage = ProcessLoopbackStatus.CaptureFailed;
                 CapturePackets(packets, process, target, waitHandles, staging, onPacket, cancellation);
-                result = new(ProcessLoopbackStatus.Stopped, null, capacity);
+                result = new(ProcessLoopbackStatus.Stopped, null);
             }
         }
         catch (Exception error)
         {
-            result = new(ClassifyFailure(stage, error, cancellation), ReadHResult(error), capacity);
+            var status = ClassifyFailure(stage, error, cancellation);
+            result = new(status, ReadHResult(error, stage == ProcessLoopbackStatus.ActivationFailed));
         }
 
-
-        if (result.Status == ProcessLoopbackStatus.CleanupFailed)
-        {
-            WasapiResourceScope.Retain(scope);
-            return result;
-        }
+        // Stop ainda é tentado após falha de ReleaseBuffer. Sem a devolução confirmada, mantém a posse.
         if (startAttempted)
         {
             try { client!.Stop(); }
             catch (Exception error)
             {
-                WasapiResourceScope.Retain(scope);
-                return new(ProcessLoopbackStatus.CleanupFailed, ReadHResult(error), capacity);
+                int? releaseHResult = result.Status == ProcessLoopbackStatus.CleanupFailed ? result.HResult : null;
+                result = new(ProcessLoopbackStatus.CleanupFailed, releaseHResult ?? ReadHResult(error));
             }
         }
+        if (result.Status == ProcessLoopbackStatus.CleanupFailed)
+        {
+            WasapiResourceScope.Retain(scope);
+            return result;
+        }
         scope.Dispose();
-        return scope.Released ? result : new(ProcessLoopbackStatus.CleanupFailed, null, capacity);
+        return scope.Released ? result : new(ProcessLoopbackStatus.CleanupFailed, null);
     }
 
     private static void CapturePackets(IWasapiCapturePackets packets, IProcessLoopbackTargetLease process,
@@ -270,11 +268,13 @@ internal sealed class WasapiProcessLoopback
             throw new TargetUnavailableException();
     }
 
-    private static int? ReadHResult(Exception error) => error switch
+    private static int? ReadHResult(Exception error, bool activationFailed = false) => error switch
     {
         WasapiCallException call => call.Result,
         PacketReleaseException { InnerException: { } inner } => ReadHResult(inner),
         COMException com => com.HResult,
+        _ when activationFailed && error is not (TargetUnavailableException or OperationCanceledException or
+            PlatformNotSupportedException or EntryPointNotFoundException or DllNotFoundException) => error.HResult,
         _ => null
     };
 
@@ -288,7 +288,7 @@ internal sealed class WasapiProcessLoopback
             OperationCanceledException when cancellation.IsCancellationRequested => ProcessLoopbackStatus.Cancelled,
             PlatformNotSupportedException or EntryPointNotFoundException or DllNotFoundException
                 when stage == ProcessLoopbackStatus.ActivationFailed => ProcessLoopbackStatus.Unsupported,
-            COMException when stage == ProcessLoopbackStatus.ActivationFailed &&
+            _ when stage == ProcessLoopbackStatus.ActivationFailed &&
                 error.HResult is unchecked((int)0x80004001) or unchecked((int)0x80004002) or unchecked((int)0x80070032)
                 => ProcessLoopbackStatus.Unsupported,
             COMException { HResult: UnsupportedFormat } when stage == ProcessLoopbackStatus.PreparationFailed
