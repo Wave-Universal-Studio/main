@@ -18,13 +18,18 @@ internal sealed class WasapiBusNativeBinding<TPackets> : IDisposable where TPack
         Packets = packets;
     }
 
-    public static WasapiBusNativeBinding<TPackets> Open(IWasapiBoundStreamClient client, Func<IWasapiBoundStreamClient, TPackets> openPackets)
+    public static WasapiBusNativeBinding<TPackets> Open(IWasapiBoundStreamClient client,
+        Func<IWasapiBoundStreamClient, TPackets> openPackets, Action? checkPreparationBoundary = null)
     {
         var scope = new WasapiResourceScope();
         try
         {
             scope.Add(client.BorrowBusServices());
-            var clock = scope.Add(client.OpenClock() ?? throw new InvalidOperationException("Serviço de clock WASAPI ausente."));
+            checkPreparationBoundary?.Invoke();
+            var clock = scope.Add(client.OpenClock() ?? throw (checkPreparationBoundary is null
+                ? new InvalidOperationException("Serviço de clock WASAPI ausente.")
+                : new OwnedBusPreparationException(OwnedBusPreparationFailure.ClockUnavailable)));
+            checkPreparationBoundary?.Invoke();
             var packets = scope.Add(openPackets(client) ?? throw new InvalidOperationException("Serviço de pacotes WASAPI ausente."));
             return new(client, scope, clock, packets);
         }

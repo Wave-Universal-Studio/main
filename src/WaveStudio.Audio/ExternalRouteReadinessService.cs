@@ -18,23 +18,33 @@ internal sealed record RouteReadiness(RouteInventory Inventory, long Generation,
 
 internal sealed class ExternalRouteReadinessService(
     Func<CancellationToken, Task<RouteInventory>> inventorySource,
-    Func<TransportEndpoint, CancellationToken, Task<WasapiEndpointInfo>> formatProbe)
+    Func<TransportEndpoint, CancellationToken, Task<WasapiEndpointInfo>> formatProbe,
+    Func<CancellationToken, Task<RouteInventory>>? identityInventorySource = null)
 {
     private static readonly StringComparer Ids = StringComparer.OrdinalIgnoreCase;
 
-    internal ExternalRouteReadinessService() : this(NativeRouteInventory.QueryAsync, WasapiEndpointProbe.QueryAsync) { }
+    internal ExternalRouteReadinessService() : this(NativeRouteInventory.QueryAsync, WasapiEndpointProbe.QueryAsync,
+        NativeRouteInventory.QueryIdentityAsync) { }
 
-    internal async Task<RouteReadiness> QueryAsync(RouteSelections selection, long generation, CancellationToken token)
+    internal async Task<RouteInventory> QueryInventoryAsync(CancellationToken token, bool identityOnly = false)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(generation);
         token.ThrowIfCancellationRequested();
+        var read = identityOnly ? identityInventorySource ?? inventorySource : inventorySource;
         RouteInventory inventory;
-        try { inventory = await inventorySource(token).ConfigureAwait(false); }
+        try { inventory = await read(token).ConfigureAwait(false); }
         catch (Exception error) when (AudioError.IsDeviceAccessError(error))
         {
             inventory = new([], [], null, Complete: false);
         }
         token.ThrowIfCancellationRequested();
+        return inventory;
+    }
+
+    internal async Task<RouteReadiness> QueryAsync(RouteSelections selection, long generation, CancellationToken token,
+        Action<WasapiEndpointInfo>? observeFormat = null)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(generation);
+        var inventory = await QueryInventoryAsync(token).ConfigureAwait(false);
         bool single = selection.Mode == RouteMode.Single;
         var singlePorts = FindPair(inventory, RouteEndpointKind.Single);
         var aPorts = FindPair(inventory, RouteEndpointKind.CableA);
@@ -141,6 +151,7 @@ internal sealed class ExternalRouteReadinessService(
             catch (Exception error) when (AudioError.IsDeviceAccessError(error)) { result = (null, RouteCheck.Unavailable); }
             token.ThrowIfCancellationRequested();
             formats.Add(port.Device.Id, result);
+            if (result.Info is { } confirmed) observeFormat?.Invoke(confirmed);
             return result;
         }
     }

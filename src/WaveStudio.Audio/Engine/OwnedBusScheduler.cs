@@ -124,6 +124,28 @@ internal sealed partial class OwnedBusScheduler : IDisposable
         }
     }
 
+    // A frequência consultada em repouso confirma acesso ao serviço. O avanço só é admitido durante Tick.
+    internal void VerifyPreparedClocks(Action checkBoundary)
+    {
+        CheckOwner();
+        foreach (var source in captures)
+        {
+            checkBoundary();
+            RequireClock(source.Owner.ReadNativeClock());
+        }
+        foreach (var output in renders)
+        {
+            checkBoundary();
+            RequireClock(output.Owner.ReadNativeClock());
+        }
+
+        static void RequireClock(NativeClockSample sample)
+        {
+            if (sample.Quality == NativeClockQuality.Unavailable || sample.Frequency == 0)
+                throw new OwnedBusPreparationException(OwnedBusPreparationFailure.ClockUnavailable);
+        }
+    }
+
     // O corte segue a ordem dos slots de captura e depois dos de render.
     // A primeira leitura válida só estabelece as âncoras, sem adquirir buffers.
     public bool Tick(long block, OwnedBusDeliveryDeadline? deadline = null)

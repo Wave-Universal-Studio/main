@@ -11,9 +11,12 @@ internal static class NativeRouteInventory
     private const uint PresentServiceWithoutCreation = 0x10000142;
 
     internal static Task<RouteInventory> QueryAsync(CancellationToken token) =>
-        Task.Run(() => Read(token), token);
+        Task.Run(() => Read(token, readMixFormat: true), token);
 
-    private static RouteInventory Read(CancellationToken token)
+    internal static Task<RouteInventory> QueryIdentityAsync(CancellationToken token) =>
+        Task.Run(() => Read(token, readMixFormat: false), token);
+
+    private static RouteInventory Read(CancellationToken token, bool readMixFormat)
     {
         using var enumerator = new MMDeviceEnumerator();
         var ports = new List<RoutePort>();
@@ -34,7 +37,7 @@ internal static class NativeRouteInventory
                 {
                     token.ThrowIfCancellationRequested();
                     using var endpoint = collection[index];
-                    var device = CoreAudioDeviceService.ReadDevice(endpoint, direction, multimedia, communications);
+                    var device = CoreAudioDeviceService.ReadDevice(endpoint, direction, multimedia, communications, readMixFormat);
                     ports.Add(ReadPort(enumerator, endpoint, device));
                 }
             }

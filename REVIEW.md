@@ -482,3 +482,7 @@ A revisão estática independente confirmou que a correção de drift fica no di
 A revisão confirmou que o evento é registrado antes de Start, permanece válido até a liberação COM e dá prioridade à parada. O diagnóstico preserva a rejeição de `DATA_DISCONTINUITY` e guarda a fase e o horário local de liberação do último pacote aceito. As janelas móveis calculadas pelo diagnóstico ficam identificadas como tais, pois podem atravessar fases provisórias que reiniciam a referência do controlador.
 
 A revisão do OBS independente encontrou a possibilidade de uma consulta durante o encerramento contar como evidência de áudio e de uma consulta iniciada com autorização anterior abortar a fase após a transição. O runner passou a exigir cobertura dentro da janela QPC ativa e descartar consultas que atravessam a mudança de fase de isolamento. O fluxo combinado usa a mesma fronteira QPC para excluir amostras de preparação e encerramento. A evidência de restauração pendente é conservada quando o cancelamento do apphost impede a conferência final.
+
+## 01/12/2026 — revisão F5-I2D
+
+A revisão independente apontou prazo sem resposta com COM pendente, consumo da geração de entrega no preparo e risco de confirmação com topologia obsoleta. O retorno passou a sinalizar trabalho pendente e conservar sua conclusão, o interlock passou a separar o preparo do consumo de geração e a verificação final compara os pinos selecionados, adaptadores, conexões e padrões. As provas automatizadas preservam o escopo de capacidades em repouso e a quarentena quando a liberação falha.

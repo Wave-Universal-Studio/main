@@ -6,6 +6,12 @@
 
 A ponte e os tickets são invalidados antes de Stop. Todos os clientes cujo Start foi tentado recebem Stop em ordem inversa. Uma falha de parada ou liberação retém os recursos em quarentena, com a MTA nativa sem atividade. Depois do encerramento confirmado, a recuperação exige solicitação explícita e geração superior, com novos clientes, âncoras e filas. O coordenador interno ainda requer calibração física da cadência e dos pacotes para uso contínuo.
 
+## F5-I2D — prontidão e preparação sem Start
+
+O `NativeBusRouteReadinessService` aplica a política de rota explícita cabo simples → Personal e reaproveita o veredito de topologia e formato da prontidão externa. A consulta de capacidade pode ativar um cliente WASAPI para ler formato. Com autorização de preparação, o mesmo `OwnedWasapiBusSession` inicializa e verifica serviços em repouso sob o interlock e encerra antes do caminho de PCM. O veredito de relógio em repouso indica acesso ao serviço e à frequência. A admissão temporal continua no scheduler.
+
+O preparo reserva exclusão de operação sem consumir a geração reservada à entrega. A confirmação final reaplica o inventário da rota e os papéis padrão. Um retorno pendente preserva o trabalho e a conclusão cooperativa da MTA. Enquanto o owner segura recursos, o interlock impede outra operação de assumir o transporte. A prontidão não concede autorização de Start nem roteia para Stream.
+
 ## F5-I2C4 — corte QPC com os serviços dos owners preparados
 
 `OwnedBusScheduler.CreatePrepared` reserva a geração e o guard na MTA proprietária antes de obter os serviços. A captura e o render conferem endpoint, geração e formato PCM negociado. Cada owner usa `GetService` para obter o clock e seu serviço de pacotes do mesmo cliente WASAPI. O scheduler lê `IAudioClock.GetPosition` de cada owner e depois usa `WasapiTime.Now100ns` como referência comum do corte. As posições continuam em unidades de cada dispositivo. HRESULT e frequência passam pelo adaptador existente antes da entrega de PCM. O corte usa área pré-alocada. A rota nativa recusa amostras e referência QPC injetadas. [Contrato de IAudioClock.GetPosition](https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudioclock-getposition).

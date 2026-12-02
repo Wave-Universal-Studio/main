@@ -15,17 +15,17 @@ internal sealed partial class OwnedBusScheduler
     internal static OwnedBusScheduler CreateForLifecycle(long generation, PcmFloatFormat format, BoundedBusPcmTransport bridge,
         ReadOnlySpan<PreparedBusCaptureSlot> inputs, ReadOnlySpan<PreparedBusRenderSlot> outputs,
         TransportActivityGuard guard, TransportActivityGuard.OwnedBusLease lifecycleLease,
-        CancellationToken cancellation, Func<long>? readReferenceTime)
+        CancellationToken cancellation, Func<long>? readReferenceTime, Action? checkPreparationBoundary = null)
     {
         if (!lifecycleLease.Authorizes(guard, generation))
             throw new InvalidOperationException("O ciclo de vida precisa reservar a geração antes de preparar os clientes.");
-        return CreatePreparedCore(generation, format, bridge, inputs, outputs, guard, cancellation, readReferenceTime, lifecycleLease);
+        return CreatePreparedCore(generation, format, bridge, inputs, outputs, guard, cancellation, readReferenceTime, lifecycleLease, checkPreparationBoundary);
     }
 
     private static OwnedBusScheduler CreatePreparedCore(long generation, PcmFloatFormat format, BoundedBusPcmTransport bridge,
         ReadOnlySpan<PreparedBusCaptureSlot> inputs, ReadOnlySpan<PreparedBusRenderSlot> outputs,
         TransportActivityGuard guard, CancellationToken cancellation, Func<long>? readReferenceTime,
-        TransportActivityGuard.OwnedBusLease? lifecycleLease)
+        TransportActivityGuard.OwnedBusLease? lifecycleLease, Action? checkPreparationBoundary = null)
     {
         RequireMta();
         ArgumentNullException.ThrowIfNull(format);
@@ -54,16 +54,18 @@ internal sealed partial class OwnedBusScheduler
             for (int i = 0; i < inputs.Length; i++)
             {
                 cancellation.ThrowIfCancellationRequested();
+                checkPreparationBoundary?.Invoke();
                 var input = inputs[i];
                 captures[i] = new(input.Source, WasapiBusCaptureOwnerStep.Attach(input.Client, input.Adapter,
-                    input.Source.Endpoint, input.Source.Format));
+                    input.Source.Endpoint, input.Source.Format, checkPreparationBoundary));
             }
             for (int i = 0; i < outputs.Length; i++)
             {
                 cancellation.ThrowIfCancellationRequested();
+                checkPreparationBoundary?.Invoke();
                 var output = outputs[i];
                 renders[i] = new(output.Endpoint, output.Bus, WasapiBusRenderOwnerStep.Attach(output.Client, output.Adapter,
-                    output.Endpoint, format, output.Client.PreparedFormat));
+                    output.Endpoint, format, output.Client.PreparedFormat, checkPreparationBoundary));
             }
             return new(generation, format, sources, bridge, captures, renders, guard, cancellation, lease,
                 readReferenceTime ?? WasapiTime.Now100ns, lifecycleLease is not null);

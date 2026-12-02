@@ -9,16 +9,25 @@ internal sealed record OwnedWasapiBusResult(long Generation, int OwnerThreadId, 
     bool DurationReached, bool Canceled, bool ResourcesRetained, Exception? Failure,
     IReadOnlyList<Exception> CleanupFailures, OwnedBusClockFailure ClockFailure, NativeClockReason NativeClockFailure);
 
-// Somente a MTA consulta e registra o prazo de uma geração já iniciada.
+internal enum OwnedBusPreparationFailure { Stale, Deadline, InterlockDenied, ClockUnavailable }
+internal sealed class OwnedBusPreparationException(OwnedBusPreparationFailure reason) : InvalidOperationException(reason.ToString())
+{
+    public OwnedBusPreparationFailure Reason { get; } = reason;
+}
+
+// O prazo ativo pertence à MTA. Na preparação, o serviço e a MTA observam a mesma expiração.
 internal sealed class OwnedBusDeliveryDeadline(TimeSpan duration)
 {
     private readonly long started = Stopwatch.GetTimestamp();
     public TimeSpan Remaining => duration - Stopwatch.GetElapsedTime(started);
-    public bool Reached { get; private set; }
+    private int reached;
+    public bool Reached => Volatile.Read(ref reached) != 0;
+
+    internal void MarkExpired() => Volatile.Write(ref reached, 1);
 
     public bool HasExpired()
     {
-        if (Remaining <= TimeSpan.Zero) Reached = true;
+        if (Remaining <= TimeSpan.Zero) MarkExpired();
         return Reached;
     }
 }
@@ -38,10 +47,26 @@ internal static class OwnedWasapiBusSession
     internal static Task<OwnedWasapiBusResult> RunAsync(long generation, PcmFloatFormat format,
         ReadOnlySpan<WasapiBusCaptureRoute> captures, ReadOnlySpan<WasapiBusRenderRoute> renders,
         TimeSpan maximumDuration, TransportActivityGuard guard, CancellationToken cancellation,
-        Func<TransportEndpoint, IWasapiPreparationDevice> open, Func<long>? readReferenceTime = null)
+        Func<TransportEndpoint, IWasapiPreparationDevice> open, Func<long>? readReferenceTime = null) =>
+        ExecuteAsync(generation, format, captures, renders, maximumDuration, guard, cancellation, open, readReferenceTime, null);
+
+    internal static Task<OwnedWasapiBusResult> PrepareAsync(long generation, PcmFloatFormat format,
+        ReadOnlySpan<WasapiBusCaptureRoute> captures, ReadOnlySpan<WasapiBusRenderRoute> renders,
+        TransportActivityGuard guard, CancellationToken cancellation, Func<TransportEndpoint, IWasapiPreparationDevice> open,
+        Action checkPreparationBoundary)
+    {
+        ArgumentNullException.ThrowIfNull(checkPreparationBoundary);
+        return ExecuteAsync(generation, format, captures, renders, TimeSpan.Zero, guard, cancellation, open, null,
+            checkPreparationBoundary);
+    }
+
+    private static Task<OwnedWasapiBusResult> ExecuteAsync(long generation, PcmFloatFormat format,
+        ReadOnlySpan<WasapiBusCaptureRoute> captures, ReadOnlySpan<WasapiBusRenderRoute> renders,
+        TimeSpan maximumDuration, TransportActivityGuard guard, CancellationToken cancellation,
+        Func<TransportEndpoint, IWasapiPreparationDevice> open, Func<long>? readReferenceTime, Action? checkPreparationBoundary)
     {
         ValidateRoutes(generation, format, captures, renders);
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(maximumDuration, TimeSpan.Zero);
+        if (checkPreparationBoundary is null) ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(maximumDuration, TimeSpan.Zero);
         ArgumentNullException.ThrowIfNull(guard);
         ArgumentNullException.ThrowIfNull(open);
 
@@ -53,7 +78,7 @@ internal static class OwnedWasapiBusSession
             try
             {
                 var result = Run(generation, format, captureRoutes, renderRoutes, maximumDuration, guard, cancellation,
-                    open, readReferenceTime, out bool nativeResourcesRetained);
+                    open, readReferenceTime, checkPreparationBoundary, out bool nativeResourcesRetained);
                 completion.SetResult(result);
                 // A quarentena conserva a MTA e os objetos nativos. Não há nova tentativa implícita de Stop ou de ReleaseBuffer.
                 if (nativeResourcesRetained) Thread.Sleep(Timeout.Infinite);
@@ -67,7 +92,8 @@ internal static class OwnedWasapiBusSession
 
     private static OwnedWasapiBusResult Run(long generation, PcmFloatFormat format, WasapiBusCaptureRoute[] captureRoutes,
         WasapiBusRenderRoute[] renderRoutes, TimeSpan maximumDuration, TransportActivityGuard guard, CancellationToken cancellation,
-        Func<TransportEndpoint, IWasapiPreparationDevice> open, Func<long>? readReferenceTime, out bool nativeResourcesRetained)
+        Func<TransportEndpoint, IWasapiPreparationDevice> open, Func<long>? readReferenceTime, Action? checkPreparationBoundary,
+        out bool nativeResourcesRetained)
     {
         var sources = Array.ConvertAll(captureRoutes, static route => route.Source);
         using var bridge = new BoundedBusPcmTransport(generation, format, sources);
@@ -81,13 +107,25 @@ internal static class OwnedWasapiBusSession
         bool canceled = false, durationReached = false, retained = false;
         long processed = 0;
 
-        try
+        void CheckBoundary()
         {
             cancellation.ThrowIfCancellationRequested();
-            var stopSignal = cancellation.WaitHandle;
-            lease = guard.TryAcquireOwnedBus(generation)
-                ?? throw new InvalidOperationException("Atividade ocupada ou geração WASAPI já utilizada.");
-            foreach (var stream in startOrder) stream.Prepare(open, cancellation);
+            checkPreparationBoundary?.Invoke();
+        }
+
+        try
+        {
+            CheckBoundary();
+            var stopSignal = checkPreparationBoundary is null ? cancellation.WaitHandle : null;
+            lease = checkPreparationBoundary is null ? guard.TryAcquireOwnedBus(generation) :
+                guard.TryAcquireOwnedBusVerification(generation);
+            if (lease is null)
+            {
+                if (checkPreparationBoundary is not null)
+                    throw new OwnedBusPreparationException(OwnedBusPreparationFailure.InterlockDenied);
+                throw new InvalidOperationException("Atividade ocupada ou geração WASAPI já utilizada.");
+            }
+            foreach (var stream in startOrder) stream.Prepare(open, CheckBoundary);
 
             var captures = new PreparedBusCaptureSlot[captureStreams.Length];
             var renders = new PreparedBusRenderSlot[renderStreams.Length];
@@ -103,44 +141,53 @@ internal static class OwnedWasapiBusSession
                 renders[i] = new(route.Endpoint, route.Bus, renderStreams[i].Client, new(bridge, format, route.NativeFormat));
             }
             scheduler = OwnedBusScheduler.CreateForLifecycle(generation, format, bridge, captures, renders, guard,
-                lease, cancellation, readReferenceTime);
+                lease, cancellation, readReferenceTime, checkPreparationBoundary);
 
-            for (int i = 0; i < renders.Length; i++)
+            if (checkPreparationBoundary is not null)
             {
-                cancellation.ThrowIfCancellationRequested();
-                if (renderStreams[i].Client.ReadPadding() != 0)
-                    throw new InvalidOperationException("O buffer de render precisa estar vazio antes do preenchimento inicial.");
-                scheduler.PrimeOutputSilence(i, renderStreams[i].Capacity);
+                scheduler.VerifyPreparedClocks(CheckBoundary);
+                foreach (var stream in startOrder) stream.Revalidate(CheckBoundary);
+                CheckBoundary();
             }
-            // Revalida a topologia inteira antes do primeiro Start e sempre inicia destinos antes das fontes.
-            foreach (var stream in startOrder) stream.Revalidate(cancellation);
-            foreach (var stream in startOrder) stream.Start(cancellation);
-
-            var deadline = new OwnedBusDeliveryDeadline(maximumDuration);
-            long nextBlock = 0;
-            while (true)
+            else
             {
-                cancellation.ThrowIfCancellationRequested();
-                TimeSpan remaining = deadline.Remaining;
-                if (remaining <= TimeSpan.Zero) break;
-
-                // O trecho final de duração inferior a um bloco só espera. O arredondamento evita uma espera de zero milissegundos.
-                bool finalWait = remaining <= BlockInterval;
-                int waitMilliseconds = finalWait ? (int)Math.Ceiling(remaining.TotalMilliseconds) : BusMixSession.BlockMilliseconds;
-                stopSignal.WaitOne(waitMilliseconds);
-                cancellation.ThrowIfCancellationRequested();
-                if (finalWait || deadline.HasExpired()) continue;
-
-                // Um passo por espera. Se o owner atrasar, não tenta recuperar o atraso em rajada.
-                if (!scheduler.Tick(nextBlock++, deadline))
+                for (int i = 0; i < renders.Length; i++)
                 {
                     cancellation.ThrowIfCancellationRequested();
-                    if (deadline.Reached) break;
-                    throw new InvalidOperationException("O scheduler recusou o bloco WASAPI da geração ativa.");
+                    if (renderStreams[i].Client.ReadPadding() != 0)
+                        throw new InvalidOperationException("O buffer de render precisa estar vazio antes do preenchimento inicial.");
+                    scheduler.PrimeOutputSilence(i, renderStreams[i].Capacity);
                 }
-                if (scheduler.ClockAdmitted) processed++;
+                // Revalida a topologia inteira antes do primeiro Start e sempre inicia destinos antes das fontes.
+                foreach (var stream in startOrder) stream.Revalidate(CheckBoundary);
+                foreach (var stream in startOrder) stream.Start(cancellation);
+
+                var deadline = new OwnedBusDeliveryDeadline(maximumDuration);
+                long nextBlock = 0;
+                while (true)
+                {
+                    cancellation.ThrowIfCancellationRequested();
+                    TimeSpan remaining = deadline.Remaining;
+                    if (remaining <= TimeSpan.Zero) break;
+
+                    // O trecho final de duração inferior a um bloco só espera. O arredondamento evita uma espera de zero milissegundos.
+                    bool finalWait = remaining <= BlockInterval;
+                    int waitMilliseconds = finalWait ? (int)Math.Ceiling(remaining.TotalMilliseconds) : BusMixSession.BlockMilliseconds;
+                    stopSignal!.WaitOne(waitMilliseconds);
+                    cancellation.ThrowIfCancellationRequested();
+                    if (finalWait || deadline.HasExpired()) continue;
+
+                    // Um passo por espera. Se o owner atrasar, não tenta recuperar o atraso em rajada.
+                    if (!scheduler.Tick(nextBlock++, deadline))
+                    {
+                        cancellation.ThrowIfCancellationRequested();
+                        if (deadline.Reached) break;
+                        throw new InvalidOperationException("O scheduler recusou o bloco WASAPI da geração ativa.");
+                    }
+                    if (scheduler.ClockAdmitted) processed++;
+                }
+                durationReached = true;
             }
-            durationReached = true;
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { canceled = true; }
         catch (Exception error)
@@ -221,36 +268,41 @@ internal static class OwnedWasapiBusSession
         internal IWasapiBoundStreamClient Client { get; private set; } = null!;
         internal bool HasNativeDevice => device is NativeWasapiPreparationDevice || Client is IWasapiNativeBoundStreamClient;
 
-        internal void Prepare(Func<TransportEndpoint, IWasapiPreparationDevice> open, CancellationToken cancellation)
+        internal void Prepare(Func<TransportEndpoint, IWasapiPreparationDevice> open, Action checkBoundary)
         {
-            cancellation.ThrowIfCancellationRequested();
+            checkBoundary();
             device = resources.Add(open(endpoint) ?? throw new InvalidOperationException("Dispositivo WASAPI ausente."));
+            checkBoundary();
             device.ValidateIdentity(endpoint);
-            cancellation.ThrowIfCancellationRequested();
+            checkBoundary();
             var prepared = resources.Add(device.Activate() ?? throw new InvalidOperationException("Cliente WASAPI ausente."));
             if (prepared is not IWasapiBoundStreamClient client || client.Endpoint != endpoint)
                 throw new InvalidOperationException("Cliente WASAPI não corresponde ao endpoint solicitado.");
             Client = client;
-            cancellation.ThrowIfCancellationRequested();
+            checkBoundary();
             if (client.ReadMixFormat() != expected)
                 throw new InvalidOperationException("Formato WASAPI divergiu do formato autorizado.");
+            checkBoundary();
             client.RequireExactSupport();
+            checkBoundary();
             (long period, long minimum) = client.ReadPeriods();
             if (period <= 0 || minimum <= 0) throw new InvalidOperationException("Período WASAPI inválido.");
+            checkBoundary();
             device.ValidateIdentity(endpoint);
-            cancellation.ThrowIfCancellationRequested();
+            checkBoundary();
             client.Initialize();
-            cancellation.ThrowIfCancellationRequested();
+            checkBoundary();
             (uint capacity, long latency) = client.ReadBufferInfo();
             if (capacity < (uint)(expected.SampleRate / 100) || capacity > MaximumBufferFrames || latency < 0)
                 throw new InvalidOperationException("Capacidade ou latência WASAPI fora do orçamento dos blocos.");
             Capacity = capacity;
         }
 
-        internal void Revalidate(CancellationToken cancellation)
+        internal void Revalidate(Action checkBoundary)
         {
-            cancellation.ThrowIfCancellationRequested();
+            checkBoundary();
             device!.ValidateIdentity(endpoint);
+            checkBoundary();
             Client.RevalidateFormat(expected);
         }
 

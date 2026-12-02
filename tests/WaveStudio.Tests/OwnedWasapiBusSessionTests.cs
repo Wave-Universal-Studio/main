@@ -6,7 +6,7 @@ using Xunit;
 
 namespace WaveStudio.Tests;
 
-public sealed class OwnedWasapiBusSessionTests
+public sealed partial class OwnedWasapiBusSessionTests
 {
     private static readonly PcmFloatFormat Format = new(48000, 1);
     private static readonly WasapiPcm Pcm = new(1, 48000, 1, 16, 16, 2, 96000, 0, WasapiPcm.PcmSubFormat, null);
@@ -257,6 +257,12 @@ public sealed class OwnedWasapiBusSessionTests
         internal int ClockGroup { get; set; }
         internal int Sample { get; set; } = 4096;
         internal bool DivergentFormat { get; set; }
+        internal WasapiPcm NativeFormat { get; init; } = Pcm;
+        internal string? MissingClock { get; init; }
+        internal ulong ClockFrequency { get; init; } = 48000;
+        internal string? FailedRelease { get; init; }
+        internal Action<string> OnClockOpen { get; init; } = _ => { };
+        internal Action<string> OnActivate { get; init; } = _ => { };
         internal int CaptureFailure { get; init; }
         internal Func<string, int> OnRevalidate { get; init; } = _ => 0;
         internal Action<string, int> OnClockRead { get; init; } = (_, _) => { };
@@ -291,6 +297,7 @@ public sealed class OwnedWasapiBusSessionTests
         public IWasapiPreparationClient Activate()
         {
             rig.Record(endpoint.Id + ":activate");
+            rig.OnActivate(endpoint.Id);
             return new Client(rig, endpoint);
         }
         public void Dispose() => rig.Record(endpoint.Id + ":dispose-device");
@@ -305,24 +312,36 @@ public sealed class OwnedWasapiBusSessionTests
         public WasapiPcm ReadMixFormat()
         {
             rig.Record(endpoint.Id + ":format");
-            return rig.DivergentFormat ? Pcm with { Tag = 65534, ExtraBytes = 22, ChannelMask = 0 } : Pcm;
+            return rig.DivergentFormat ? Pcm with { Tag = 65534, ExtraBytes = 22, ChannelMask = 0 } : rig.NativeFormat;
         }
         public void RequireExactSupport() => rig.Record(endpoint.Id + ":support");
         public (long, long) ReadPeriods() => (100_000, 30_000);
-        public void Initialize() { rig.Record(endpoint.Id + ":initialize"); PreparedFormat = Pcm; }
+        public void Initialize() { rig.Record(endpoint.Id + ":initialize"); PreparedFormat = rig.NativeFormat; }
         public (uint, long) ReadBufferInfo() => (Capacity, 0);
-        public IWasapiPreparationClock OpenClock() => new Clock(rig, endpoint.Id);
+        public IWasapiPreparationClock OpenClock()
+        {
+            rig.OnClockOpen(endpoint.Id);
+            return rig.MissingClock == endpoint.Id ? null! : new Clock(rig, endpoint.Id);
+        }
         public int Start() { rig.Record(endpoint.Id + ":start"); return rig.OnStart(endpoint.Id); }
         public int Stop() { rig.Record(endpoint.Id + ":stop"); return rig.OnStop(endpoint.Id); }
         public void RevalidateFormat(WasapiPcm expected)
         {
-            Assert.Equal(Pcm, expected);
+            Assert.Equal(rig.NativeFormat, expected);
             rig.Record(endpoint.Id + ":revalidate");
             WasapiCallException.RequireSuccess(rig.OnRevalidate(endpoint.Id), "IAudioClient.IsFormatSupported(revalidate)");
         }
         public uint ReadPadding() => 0;
-        public IWasapiCapturePackets OpenCapture() => new Capture(rig, endpoint.Id);
-        public IWasapiRenderPackets OpenRender() => new Render(rig, endpoint.Id);
+        public IWasapiCapturePackets OpenCapture()
+        {
+            rig.Record(endpoint.Id + ":open-packets");
+            return new Capture(rig, endpoint.Id);
+        }
+        public IWasapiRenderPackets OpenRender()
+        {
+            rig.Record(endpoint.Id + ":open-packets");
+            return new Render(rig, endpoint.Id);
+        }
         public IDisposable BorrowBusServices() { Assert.False(borrowed); borrowed = true; return new Borrow(this); }
         public void Dispose() { Assert.False(borrowed); rig.Record(endpoint.Id + ":dispose-client"); }
 
@@ -339,9 +358,13 @@ public sealed class OwnedWasapiBusSessionTests
             rig.Record(id + ":clock-read");
             if (id == "game") rig.ClockGroup++;
             rig.OnClockRead(id, rig.ClockGroup);
-            return new(0, 48000, 0, (ulong)(1000 + rig.ClockGroup * 480), (ulong)(rig.ReadReference() - 1));
+            return new(0, rig.ClockFrequency, 0, (ulong)(1000 + rig.ClockGroup * 480), (ulong)(rig.ReadReference() - 1));
         }
-        public void Dispose() => rig.Record(id + ":dispose-clock");
+        public void Dispose()
+        {
+            rig.Record(id + ":dispose-clock");
+            if (rig.FailedRelease == id) throw new InvalidOperationException("Falha de liberação injetada.");
+        }
     }
 
     private sealed class Capture(Rig rig, string id) : IWasapiCapturePackets

@@ -1,18 +1,22 @@
 # Wave Studio — próxima entrega
 
-**Checkpoint vigente: 30/11/2026.** Tarefa proposta para execução dentro da delegação técnica do proprietário: **F5-I2D-NATIVE-ROUTE-READINESS — prontidão segura do caminho nativo e fronteira com desktop.** Estado: **A INICIAR / revisão inicial necessária**; nenhuma implementação ou reivindicação ativa criada por este documento. Consultar Issue #2, branches/PRs e comentários antes de assumir; se alguém já iniciou, não duplicar. Esforço Extra High quando configurável.
+**Checkpoint vigente em 01/12/2026.** A **F5-I2D-NATIVE-ROUTE-READINESS** entrega prontidão consultiva e preparação explícita sem áudio para o cabo simples e Personal. Consultar [Issue #2](https://github.com/Wave-Universal-Studio/main/issues/2), branches e PRs antes da próxima entrega. Esforço Extra High quando configurável.
+
+## Próxima entrega da Fase 5
+
+Integrar o diagnóstico de prontidão ao fluxo do desktop que seleciona os endpoints. Vincular a validade da consulta à seleção vigente e apresentar separadamente compatibilidade, preparação confirmada, prazo/cancelamento pendente e quarentena. Usar os recursos pt-BR, en-US e es-ES existentes. Qualquer execução de PCM continua sujeita ao gate próprio de Start, admissão temporal, recuperação e isolamento. Manter Stream externo e fontes sensíveis inativos até validar mix-minus e o destino físico. Tratar segunda saída e Windows 11 como evidências condicionadas ao ambiente.
 
 ## Faixa local prioritária — F2/F3 (01/12/2026)
 
 O [roteiro de fechamento F2/F3](docs/F2_F3_COMPLETION.md) registra os aceites funcionais de recuperação, reprodução, captação e dos dois fluxos externos. O ensaio nominal SILENT de 120 s e a acústica com três respostas passaram. Preservar esses resultados. A captura orientada por evento, a página de seleção direta e o runner independente do OBS dão caminhos verificáveis para as medições condicionadas na [matriz física](docs/PHYSICAL_VALIDATION.md#pendências-por-fase). Avançar na F5-I2D em paralelo às dependências de ambiente e confirmar consentimento e isolamento apenas para novos ensaios indispensáveis.
 
-## Base verificada e escopo já entregue
+## Base histórica da F5-I2D e escopo já entregue
 
 Base funcional [PR #20](https://github.com/Wave-Universal-Studio/main/pull/20), `a5acc1640adba53e016153e8ed20369764ebe2ce`; checkpoint documental `2eab98204a467a1201cc22c475d2787dc2326e9c`. [CI Windows x64](https://github.com/Wave-Universal-Studio/main/actions/runs/45905029239): **1.026 testes comuns aprovados Debug e 1.026 Release**, zero falhas, oito Explicit excluídos por configuração, builds sem avisos/erros. Conferir HEAD real antes de iniciar; os commits documentais posteriores não são novas validações.
 
 F5-I1 até I2C2 (PCM, matriz Personal/Stream, ponte, adapters, owners, scheduler), I2C3 (admissão temporal/recuperação por geração), I2C4 (clocks nativos nos clientes preparados, PR #19/993 testes) e ciclo de vida de PR #20 estão integrados. Não reimplementar esses marcos. OwnedWasapiBusSession.RunAsync prepara/inicia/para uma geração na MTA; renders SILENT iniciam antes da captura; bridge/tickets invalidados antes de Stop; Release incerto mantém guard/quarentena. A integração do coordenador tem evidência com substitutos de COM, não operação contínua física homologada. O desktop continua no caminho anterior.
 
-## Objetivo e limite do incremento
+## Especificação histórica da F5-I2D
 
 1. Ler AGENTS, CHAT_CONTINUITY, CLAUDE, AI_COLLABORATION, REQUIREMENTS, plano mestre, PROJECT_STATUS, REVIEW, arquitetura, planos de motor/backend/teste e PHYSICAL_VALIDATION. Inspecionar OwnedWasapiBusSession, OwnedBusScheduler, OwnedBusClockAdmission, WasapiBusNativeBinding, passos de owner e seus testes, e caminho desktop atual. Confirmar lacuna de produção antes de criar código. Registrar arquitetura e critérios de prontidão da rota (estado de endpoint, identidade/geração, formato/clock, origem, destino, permissão e interlock), reutilizando contratos existentes. Se a revisão mostrar que parte já existe, restringir a mudança à lacuna demonstrada.
 2. Implementar um incremento pequeno de produção que valide/prepara a solicitação explícita de uma rota nativa e exponha estado/diagnóstico de prontidão reutilizável pelo desktop, mantendo execução física desligada por padrão; conectar ao coordenador existente por contratos/fakes, não criar uma segunda pipeline nem apenas DTOs isolados. A revisão pode dividir esse incremento se houver dependência técnica concreta. Não habilitar botão que simule áudio real; qualquer UI nova apenas status verdadeiro, localizada nas três culturas.
