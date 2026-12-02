@@ -8,6 +8,12 @@ Criado em 18/11/2026 na transição do WaveStudio P1. O histórico integral de c
 
 **Este bloco tem precedência sobre orientações históricas deste guia.** O repositório oficial é público, `Wave-Universal-Studio/main`, branch `main`. Este documento é o ponto central de passagem para ChatGPT, Codex e outros agentes de IA: contém a missão, as decisões, os limites, o índice de especificações e o histórico preservado. Não depende de acesso a um chat específico. A existência deste arquivo não implica que um agente consiga executar tarefas, acessar o PC ou selecionar um nível de esforço.
 
+### Retomada do motor após `9b56482`
+
+A autorização por geração agora é consultada durante os cortes de relógio e na entrega. O pacote volta com `SILENT` se o observador revogar, lançar exceção ou cruzar o prazo/cancelamento antes de devolver o buffer. Falha de devolução mantém quarentena. O processador contínuo foi ligado ao encoder Personal e verificado com substitutos, incluindo o teste de que Stream conserva seus valores. A UI de prévia mantém os ajustes do esquema 5.
+
+A abertura contínua no desktop depende de uma fonte com isolamento demonstrável. A enumeração de sessões do cabo simples não atribui frames já agregados. A alternativa por árvore de processos tem um requisito de build acima do Windows local. Manter os aceites F2/F3 e seguir a fronteira documentada. [Próxima entrega](NEXT_TASK.md).
+
 ### Entregas desktop e retomada — 01/12/2026
 
 A [PR #26](https://github.com/Wave-Universal-Studio/main/pull/26) integrou a prontidão Personal à aba **Roteamento**. Compatibilidade e preparação sem áudio têm ações distintas, e o painel mantém a exclusão enquanto houver recursos pendentes. A [CI Windows x64](https://github.com/Wave-Universal-Studio/main/actions/runs/46791574282) confirmou 1.090 testes comuns por configuração.

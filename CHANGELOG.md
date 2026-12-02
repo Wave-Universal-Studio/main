@@ -2,6 +2,12 @@
 
 ## Em desenvolvimento
 
+### Revogação de entrega Personal e efeitos no motor
+
+- O owner reconfere a autorização da geração até a devolução de cada buffer. Prazo ou cancelamento durante a última consulta ainda impedem a entrega de PCM.
+- O adaptador Personal aplica EQ de 10 ou 31 bandas ou EQ paramétrico, compressor e limitador com transição de 5 ms. A publicação dos parâmetros acontece fora do owner. A ligação foi validada com pacotes simulados.
+- O teste de transporte SILENT espera evidência dos dois relógios no backend simulado, preservando a duração e as tolerâncias das provas nativas.
+
 ### 2026-12-01 — preferências da prévia avançada
 
 - O teste de microfone guarda os ajustes de EQ paramétrico, compressor e limitador entre aberturas. A migração preserva os dois modos gráficos e seus perfis. A reprodução continua sob comando explícito.

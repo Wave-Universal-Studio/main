@@ -1,6 +1,12 @@
 # Status do Wave Studio
 
-Atualizado em 01/12/2026.
+Atualizado em 02/12/2026.
+
+## Continuidade do motor F5/F6
+
+A MTA verifica a autorização da geração antes da aquisição e da entrega de cada pacote. Se o observador falhar ou a autorização, o prazo ou o cancelamento mudarem antes da entrega, o render adquirido volta com `SILENT`. A geração termina e os owners confirmam a parada/liberação ou preservam a quarentena. O teste intermitente de relógio SILENT foi reproduzido com atraso apenas no substituto da captura e estabilizado por evidência dos dois owners.
+
+O encoder Personal aceita uma cadeia DSP de uso exclusivo por geração. EQ gráfico de 10 ou 31 bandas, EQ paramétrico, compressor e limitador usam snapshots preparados fora do owner e transição de 5 ms. A integração com o ciclo WASAPI foi verificada com substitutos e preserva Stream. A fonte com isolamento comprovável e a ativação contínua no desktop ainda são a próxima fronteira. [Próxima entrega](NEXT_TASK.md).
 
 ## Fase 6 — ajustes e efeitos no teste de microfone
 
