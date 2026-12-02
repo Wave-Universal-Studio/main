@@ -6,8 +6,14 @@ namespace WaveStudio.Audio.Engine;
 internal sealed partial class NativeWasapiPreparationDevice
 {
     // Consulta de controle, sem IAudioClient, buffers de áudio ou alteração de preferências.
-    internal static List<ActiveRenderSession> ReadActiveRenderSessions(string[] cableRenders, CancellationToken token,
-        bool onlyCable = false)
+    internal static List<ActiveEndpointSession> ReadActiveRenderSessions(string[] cableRenders, CancellationToken token,
+        bool onlyCable = false) => ReadActiveEndpointSessions(0, cableRenders, token, onlyCable);
+
+    internal static List<ActiveEndpointSession> ReadActiveCaptureSessions(string exactCapture, CancellationToken token) =>
+        ReadActiveEndpointSessions(1, [exactCapture], token, onlySelected: false);
+
+    private static List<ActiveEndpointSession> ReadActiveEndpointSessions(int direction, string[] requiredIds, CancellationToken token,
+        bool onlySelected)
     {
         token.ThrowIfCancellationRequested();
         int result = CoInitializeEx(0, 0);
@@ -18,27 +24,27 @@ internal sealed partial class NativeWasapiPreparationDevice
             var iid = typeof(IPreparationEnumerator).GUID;
             int hr = CoCreateInstance(in clsid, 0, 1, in iid, out nint pointer);
             using var enumerator = NativeReference<IPreparationEnumerator>.Adopt(hr, pointer, "CoCreateInstance");
-            var sessions = new List<ActiveRenderSession>();
-            if (onlyCable)
+            var sessions = new List<ActiveEndpointSession>();
+            if (onlySelected)
             {
-                foreach (string id in cableRenders)
+                foreach (string id in requiredIds)
                 {
                     token.ThrowIfCancellationRequested();
                     hr = enumerator.Value.GetDevice(id, out pointer);
                     using var endpoint = NativeReference<IPreparationDevice>.Adopt(hr, pointer, "IMMDeviceEnumerator.GetDevice");
                     WasapiCallException.RequireSuccess(endpoint.Value.GetState(out uint state), "IMMDevice.GetState");
                     WasapiCallException.RequireSuccess(((IPreparationEndpoint)endpoint.Value).GetDataFlow(out int flow), "IMMEndpoint.GetDataFlow");
-                    if (state != 1 || flow != 0 || ReadEndpointId(endpoint.Value) != id)
+                    if (state != 1 || flow != direction || ReadEndpointId(endpoint.Value) != id)
                         throw new InvalidOperationException("Pino de reprodução do cabo indisponível.");
                     ReadSessions(endpoint.Value, id, sessions, token);
                 }
                 return sessions;
             }
-            hr = enumerator.Value.EnumAudioEndpoints(0, 1, out pointer); // eRender e DEVICE_STATE_ACTIVE.
+            hr = enumerator.Value.EnumAudioEndpoints(direction, 1, out pointer); // DEVICE_STATE_ACTIVE.
             using var endpoints = NativeReference<IRenderEndpointCollection>.Adopt(hr, pointer, "IMMDeviceEnumerator.EnumAudioEndpoints");
             WasapiCallException.RequireSuccess(endpoints.Value.GetCount(out uint count), "IMMDeviceCollection.GetCount");
 
-            var remaining = new HashSet<string>(cableRenders, StringComparer.Ordinal);
+            var remaining = new HashSet<string>(requiredIds, StringComparer.Ordinal);
             for (uint index = 0; index < count; index++)
             {
                 token.ThrowIfCancellationRequested();
@@ -48,7 +54,7 @@ internal sealed partial class NativeWasapiPreparationDevice
                 remaining.Remove(id);
                 ReadSessions(endpoint.Value, id, sessions, token);
             }
-            if (remaining.Count != 0) throw new InvalidOperationException("Pino de reprodução do cabo indisponível.");
+            if (remaining.Count != 0) throw new InvalidOperationException("Pino de áudio do cabo indisponível.");
             return sessions;
         }
         finally { CoUninitialize(); }
@@ -65,7 +71,7 @@ internal sealed partial class NativeWasapiPreparationDevice
         finally { Marshal.FreeCoTaskMem(pointer); }
     }
 
-    private static void ReadSessions(IPreparationDevice endpoint, string id, List<ActiveRenderSession> result,
+    private static void ReadSessions(IPreparationDevice endpoint, string id, List<ActiveEndpointSession> result,
         CancellationToken token)
     {
         var iid = typeof(IRenderSessionManager).GUID;
@@ -81,7 +87,7 @@ internal sealed partial class NativeWasapiPreparationDevice
             using var session = NativeReference<IRenderSessionControl>.Adopt(hr, pointer, "IAudioSessionEnumerator.GetSession");
             WasapiCallException.RequireSuccess(session.Value.GetState(out int state), "IAudioSessionControl.GetState");
             if (state is 0 or 2) continue; // AudioSessionStateInactive e AudioSessionStateExpired.
-            if (state != 1) throw new InvalidOperationException("Estado de sessão de reprodução desconhecido.");
+            if (state != 1) throw new InvalidOperationException("Estado de sessão de áudio desconhecido.");
             hr = session.Value.IsSystemSoundsSession();
             if (hr is not (0 or 1)) throw new WasapiCallException("IAudioSessionControl2.IsSystemSoundsSession", hr);
             bool systemSounds = hr == 0;
