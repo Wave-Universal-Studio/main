@@ -251,6 +251,102 @@ public sealed class SingleCableAcceptanceTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => batch.CheckQuietAsync(batch.QuietTopology, Original(), true, () => true));
     }
 
+    [Fact]
+    public async Task IndependentMicrophoneRequiresFreshQuietAndExactObsRestoration()
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var original = new ExternalSelection("obs/scene/source", null, true, true, Disabled: true);
+        await using var batch = new SingleCableAcceptance(Graph(), original, stop.Token, new());
+        Assert.Throws<InvalidOperationException>(() => batch.Begin(ExternalFlow.Browser, batch.BrowserTopology,
+            batch.BrowserSelections, true, () => true));
+        Assert.Throws<InvalidOperationException>(() => batch.Begin(ExternalFlow.Microphone, batch.MicrophoneTopology,
+            batch.MicrophoneSelections, true, () => true));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => batch.CheckQuietAsync(batch.QuietTopology,
+            batch.MicrophoneSelections, true, () => true));
+
+        var quiet = await ObserveQuiet(batch, "quiet", original: new(default, original));
+        Assert.True(quiet.Passed, quiet.Failure);
+        Assert.True(batch.MicrophoneTopology.Generation > batch.QuietTopology.Generation);
+        Assert.True((await RunFlow(batch, ExternalFlow.Microphone, stop.Token)).Passed);
+
+        var applied = batch.Restoration(batch.MicrophoneSelections);
+        Assert.Equal(ExternalRestoreState.NotApplicable, applied.Browser);
+        Assert.Equal(ExternalRestoreState.Restore, applied.Consumer);
+        Assert.False(batch.FinishRestoration(new(default, original with { Disabled = false })).Complete);
+        Assert.True(batch.FinishRestoration(new(default, original)).Complete);
+        Assert.Equal(SingleCableState.Complete, batch.State);
+    }
+
+    [Fact]
+    public async Task IndependentMicrophoneCannotAdvanceAfterProducerInterruptsQuiet()
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var original = Original().Consumer;
+        await using var batch = new SingleCableAcceptance(Graph(), original, stop.Token, new());
+        var quiet = await ObserveQuiet(batch, "producer", original: new(default, original));
+        Assert.False(quiet.Passed);
+        Assert.Equal("Quiet/ActiveProducer", quiet.Failure);
+        Assert.Throws<InvalidOperationException>(() => batch.Begin(ExternalFlow.Microphone, batch.MicrophoneTopology,
+            batch.MicrophoneSelections, true, () => true));
+        Assert.Equal(SingleCableState.Failed, batch.State);
+    }
+
+    [Theory]
+    [InlineData("exact", true)]
+    [InlineData("absent", false)]
+    [InlineData("wrong-pin", false)]
+    [InlineData("duplicate", false)]
+    [InlineData("another-consumer", false)]
+    [InlineData("another-mic-capture", false)]
+    [InlineData("unknown", false)]
+    public void IndependentMicrophoneRequiresOneExactObsCapture(string sample, bool expected)
+    {
+        ActiveEndpointSession[] sessions = sample switch
+        {
+            "exact" => [new("cabo-capture", 42), new("microfone", 70)],
+            "absent" => [],
+            "wrong-pin" => [new("microfone", 42)],
+            "duplicate" => [new("cabo-capture", 42), new("cabo-capture", 42)],
+            "another-consumer" => [new("cabo-capture", 42), new("cabo-capture", 60)],
+            "another-mic-capture" => [new("cabo-capture", 42), new("microfone", 60)],
+            _ => [new("cabo-capture", 42), new("outra-captura", null)]
+        };
+        Assert.Equal(expected, NativeCableIsolation.OnlyExpectedObsCapture(sessions, 42, "cabo-capture", "microfone", 70));
+    }
+
+    [Fact]
+    public void IndependentMicrophoneRejectsObsMonitoringAndWrongCableRender()
+    {
+        var cable = new NativeCableIsolation(["cabo-render", "outro-render"], ["cabo-render", "outro-render", "cabo-capture"]);
+        Assert.True(cable.OnlyExpectedMicrophoneRender([new("cabo-render", 70), new("headset", 91)], 42, 70, "cabo-render"));
+        Assert.False(cable.OnlyExpectedMicrophoneRender([new("headset", 42)], 42, 70, "cabo-render"));
+        Assert.False(cable.OnlyExpectedMicrophoneRender([new("headset", 70)], 42, 70, "cabo-render"));
+        Assert.False(cable.OnlyExpectedMicrophoneRender([new("outro-render", 70)], 42, 70, "cabo-render"));
+        Assert.False(cable.OnlyExpectedMicrophoneRender([new("cabo-render", 70)], 42, null, "cabo-render"));
+    }
+
+    [Fact]
+    public void IndependentMicrophoneRequiresRecentObsSampleCompletedDuringAudio()
+    {
+        long second = System.Diagnostics.Stopwatch.Frequency;
+        long phaseStarted = second;
+        long phaseEnded = 6 * second;
+        long recent = phaseEnded - second / 20;
+        Assert.True(NativeSingleCableProofTests.IsFreshIsolationSample(phaseStarted, phaseEnded, recent, phaseEnded));
+        Assert.False(NativeSingleCableProofTests.IsFreshIsolationSample(phaseStarted, phaseEnded, phaseStarted, phaseEnded));
+        Assert.False(NativeSingleCableProofTests.IsFreshIsolationSample(phaseStarted, phaseEnded, recent, phaseEnded + 1));
+        Assert.False(NativeSingleCableProofTests.IsFreshIsolationSample(phaseStarted, phaseEnded, recent, recent - 1));
+    }
+
+    [Fact]
+    public void IndependentQuietDoesNotStartWithAnyObsCaptureOrOccupiedCableOrMicrophone()
+    {
+        Assert.True(NativeCableIsolation.IsQuietCaptureUnoccupied([new("outra", 70)], 42, "cabo", "microfone"));
+        Assert.False(NativeCableIsolation.IsQuietCaptureUnoccupied([new("outra", 42)], 42, "cabo", "microfone"));
+        Assert.False(NativeCableIsolation.IsQuietCaptureUnoccupied([new("cabo", 70)], 42, "cabo", "microfone"));
+        Assert.False(NativeCableIsolation.IsQuietCaptureUnoccupied([new("microfone", 70)], 42, "cabo", "microfone"));
+    }
+
     private static async Task<ExternalRouteReport> RunFlow(SingleCableAcceptance batch, ExternalFlow flow,
         CancellationToken token, CancellationTokenSource? cancel = null, string? fault = null)
     {
