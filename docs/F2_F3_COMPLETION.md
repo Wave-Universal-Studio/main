@@ -16,6 +16,8 @@ Realizar leitura e testes comuns primeiro. Agrupar pedidos ao operador: confirma
 
 ## Fase 2 — Motor DSP
 
+**Atualização de 01/12/2026 — aceite funcional do proprietário:** o proprietário confirmou que a recuperação após desconexão/reconexão funciona em uso real e já foi verificada manualmente diversas vezes. Classificar como funcionalmente aprovada pelo proprietário, não como falha ou funcionalidade ausente. Não solicitar nova desconexão/reconexão de rotina nem bloquear o avanço independente das fases por esta evidência. O teste instrumentado de duas gerações permanece uma evidência técnica distinta, ainda não conclusiva; conservar o histórico e os critérios normativos, sem declarar o teste aprovado ou inventar métricas. Priorizar análise automatizada e evidências existentes; uma nova ação física somente se houver regressão concreta ou necessidade técnica indispensável, com autorização específica.
+
 Base funcional PR #20 / a5acc1640adba53e016153e8ed20369764ebe2ce: 1.026 testes comuns Debug e Release cada; oito Explicit excluídos. Evidência histórica, não teste do HEAD futuro. Preserve provas PCM16/float32, mono/estéreo, FIR, resampling, voz audível previamente confirmada e outras aprovações no escopo original. Não repetir indiscriminadamente.
 
 | Pendência | Ação e gate |
