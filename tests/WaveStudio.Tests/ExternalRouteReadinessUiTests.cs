@@ -27,7 +27,7 @@ public sealed class ExternalRouteReadinessUiTests
         Assert.Contains(ExternalRouteText.ProofPending, PreferencesUiTests.Descendants(panel).OfType<Label>().Select(x => x.Text));
         Assert.Contains(PreferencesUiTests.Descendants(panel).OfType<Label>(), x => x.Text.Contains(ExternalRouteText.DualNotDetected));
         Assert.Contains(PreferencesUiTests.Descendants(panel).OfType<Label>(), x => x.Text.Contains(ExternalRouteText.SeparateCode10));
-        var instructions = Assert.Single(PreferencesUiTests.Descendants(panel).OfType<TextBox>().Where(x => x.Multiline));
+        var instructions = Assert.Single(PreferencesUiTests.Descendants(panel).OfType<TextBox>(), x => x.Multiline);
         Assert.True(instructions.ReadOnly);
         Assert.Contains("quietude", instructions.Text);
         Assert.Contains("https://obsproject.com/", instructions.Text);
@@ -110,7 +110,7 @@ public sealed class ExternalRouteReadinessUiTests
         await PreferencesUiTests.PumpUntilAsync(() => mode.Items.Contains(ExternalRouteText.DualMode));
         mode.SelectedIndex = 1;
         await PreferencesUiTests.PumpUntilAsync(() => Choices(panel, ExternalRouteText.MicCapture).Items.Count == 2);
-        var guide = Assert.Single(PreferencesUiTests.Descendants(panel).OfType<TextBox>().Where(x => x.Multiline));
+        var guide = Assert.Single(PreferencesUiTests.Descendants(panel).OfType<TextBox>(), x => x.Multiline);
         Assert.Contains("cabo A → DSP → headset", guide.Text);
         Assert.Contains("cabo B → fonte do OBS", guide.Text);
         Assert.Equal(0, Choices(panel, ExternalRouteText.BrowserCapture).SelectedIndex);
