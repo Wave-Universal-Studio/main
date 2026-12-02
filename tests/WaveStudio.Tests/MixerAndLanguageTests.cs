@@ -46,6 +46,7 @@ public sealed class MixerAndLanguageTests
         v2Object["schemaVersion"] = 2;
         v2Object.Remove("language");
         v2Object.Remove("equalizerPreview");
+        v2Object.Remove("advancedEffects");
         var v2 = SettingsJson.Decode(Encoding.UTF8.GetBytes(v2Object.ToJsonString()));
         Assert.Equal("pt-BR", v2.Language);
         var saved = SettingsJson.Decode(SettingsJson.Encode(v1 with { Language = StudioLanguage.FollowWindows }));

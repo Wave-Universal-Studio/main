@@ -134,9 +134,9 @@ public sealed class AdvancedGraphicEqualizerTests
 
         Assert.True((await store.SaveAsync(next, TestContext.Current.CancellationToken)).Success);
         Assert.Equal(version3, File.ReadAllBytes(directory.FilePath + ".bak"));
-        byte[] version4 = File.ReadAllBytes(directory.FilePath);
-        var restored = SettingsJson.Decode(version4);
-        Assert.Equal(4, restored.SchemaVersion);
+        byte[] currentVersion = File.ReadAllBytes(directory.FilePath);
+        var restored = SettingsJson.Decode(currentVersion);
+        Assert.Equal(StudioSettings.CurrentVersion, restored.SchemaVersion);
         Assert.Equal(GraphicEqualizerMode.Advanced, restored.EqualizerPreview.Mode);
         Assert.Equal(-5, restored.Equalizer.Current.GainsDb[5]);
         Assert.Equal(-9, restored.Equalizer.Profiles.Single().Values.GainsDb[5]);
@@ -144,7 +144,7 @@ public sealed class AdvancedGraphicEqualizerTests
         Assert.Equal(-4, restored.EqualizerPreview.Advanced.Current.GainsDb[30]);
         Assert.Equal(7, restored.EqualizerPreview.Advanced.Profiles.Single().Values.GainsDb[30]);
         Assert.Equal(advanced.SelectedProfileId, restored.EqualizerPreview.Advanced.SelectedProfileId);
-        var misplaced = JsonNode.Parse(version4)!.AsObject();
+        var misplaced = JsonNode.Parse(currentVersion)!.AsObject();
         misplaced["equalizer"] = misplaced["equalizerPreview"]!["advanced"]!.DeepClone();
         Assert.Throws<InvalidDataException>(() => SettingsJson.Decode(Encoding.UTF8.GetBytes(misplaced.ToJsonString())));
     }

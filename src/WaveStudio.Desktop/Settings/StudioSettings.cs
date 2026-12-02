@@ -29,7 +29,7 @@ internal sealed record EndpointPreference([property: JsonRequired] string Endpoi
 
 internal sealed record StudioSettings
 {
-    public const int CurrentVersion = 4;
+    public const int CurrentVersion = 5;
     public int SchemaVersion { get; init; } = CurrentVersion;
     [JsonRequired] public string Language { get; init; } = StudioLanguage.PortugueseBrazil;
     public SelectionPreference Playback { get; init; } = new();
@@ -38,6 +38,7 @@ internal sealed record StudioSettings
     public EndpointPreference[] Endpoints { get; init; } = [];
     [JsonRequired] public EqualizerPreferences Equalizer { get; init; } = new();
     [JsonRequired] public EqualizerPreviewPreferences EqualizerPreview { get; init; } = new();
+    [JsonRequired] public AdvancedEffectsPreferences AdvancedEffects { get; init; } = new();
 
     public StudioSettings WithEndpoint(EndpointPreference preference) => this with
     {
@@ -60,7 +61,8 @@ internal static class SettingsJson
         Converters =
         {
             new JsonStringEnumConverter<EndpointDirection>(allowIntegerValues: false),
-            new JsonStringEnumConverter<GraphicEqualizerMode>(JsonNamingPolicy.CamelCase, allowIntegerValues: false)
+            new JsonStringEnumConverter<GraphicEqualizerMode>(JsonNamingPolicy.CamelCase, allowIntegerValues: false),
+            new JsonStringEnumConverter<ParametricFilterType>(JsonNamingPolicy.CamelCase, allowIntegerValues: false)
         }
     };
     private static readonly JsonSerializerOptions LegacyWindowOptions = new(Options) { RespectRequiredConstructorParameters = false };
@@ -75,15 +77,17 @@ internal static class SettingsJson
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("schemaVersion", out var version)
             || version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out int number))
             throw new InvalidDataException(StudioStrings.Get("StudioSettings.AConfiguracaoPrecisaInformarSchemaVersion"));
-        if (number is not (1 or 2 or 3 or StudioSettings.CurrentVersion)) throw new NotSupportedException(StudioStrings.Get("StudioSettings.VersaoDeConfiguracaoIncompativelArquivo"));
+        if (number is not (1 or 2 or 3 or 4 or StudioSettings.CurrentVersion)) throw new NotSupportedException(StudioStrings.Get("StudioSettings.VersaoDeConfiguracaoIncompativelArquivo"));
         CheckDuplicateProperties(root);
         if (number < StudioSettings.CurrentVersion)
         {
             if (number < 3 && root.TryGetProperty("language", out _))
                 throw new InvalidDataException(StudioStrings.Get("Language.InvalidPreference"));
             if (number == 1 && root.TryGetProperty("equalizer", out _)) throw new InvalidDataException(StudioStrings.Get("StudioSettings.CamposDeEQExigemA"));
-            if (root.TryGetProperty("equalizerPreview", out _))
+            if (number < 4 && root.TryGetProperty("equalizerPreview", out _))
                 throw new InvalidDataException(StudioStrings.Get("EqualizerPreferences.IncompatibleMode"));
+            if (root.TryGetProperty("advancedEffects", out _))
+                throw new InvalidDataException(StudioStrings.Get("StudioSettings.InvalidAdvancedEffects"));
             // Migra em memória. SettingsStore conserva o arquivo original até a primeira gravação válida.
             using var migrated = new MemoryStream();
             using (var writer = new Utf8JsonWriter(migrated))
@@ -106,12 +110,19 @@ internal static class SettingsJson
                     JsonSerializer.Serialize(writer, new EqualizerPreferences(), Options);
                 }
                 if (number < 3) writer.WriteString("language", StudioLanguage.PortugueseBrazil);
-                writer.WritePropertyName("equalizerPreview");
-                JsonSerializer.Serialize(writer, new EqualizerPreviewPreferences(), Options);
+                if (number < 4)
+                {
+                    writer.WritePropertyName("equalizerPreview");
+                    JsonSerializer.Serialize(writer, new EqualizerPreviewPreferences(), Options);
+                }
+                writer.WritePropertyName("advancedEffects");
+                JsonSerializer.Serialize(writer, new AdvancedEffectsPreferences(), Options);
                 writer.WriteEndObject();
             }
             payload = migrated.ToArray();
         }
+        else ValidateAdvancedEffectsShape(root);
+
         var settings = JsonSerializer.Deserialize<StudioSettings>(payload.Span, Options)
             ?? throw new InvalidDataException(StudioStrings.Get("StudioSettings.ConfiguracaoVazia"));
         Validate(settings);
@@ -132,6 +143,7 @@ internal static class SettingsJson
         if (settings.Equalizer is null) throw new InvalidDataException(StudioStrings.Get("StudioSettings.AjustesDoEqualizadorAusentes"));
         if (settings.Equalizer.Mode != GraphicEqualizerMode.Basic || settings.EqualizerPreview is null)
             throw new InvalidDataException(StudioStrings.Get("EqualizerPreferences.IncompatibleMode"));
+        if (settings.AdvancedEffects is null) throw new InvalidDataException(StudioStrings.Get("StudioSettings.InvalidAdvancedEffects"));
         if (!StudioLanguage.IsValidPreference(settings.Language))
             throw new InvalidDataException(StudioStrings.Get("Language.InvalidPreference"));
         ValidateSelection(settings.Playback);
@@ -148,6 +160,22 @@ internal static class SettingsJson
             endpoint.Values.Validate();
         }
         settings.Window?.Validate();
+    }
+
+    private static void ValidateAdvancedEffectsShape(JsonElement root)
+    {
+        // A v5 grava todos os campos. Campos omitidos não devem assumir os defaults dos construtores DSP.
+        if (!root.TryGetProperty("advancedEffects", out var effects) || effects.ValueKind != JsonValueKind.Object ||
+            !effects.TryGetProperty("filters", out var filters) || filters.ValueKind != JsonValueKind.Array ||
+            filters.GetArrayLength() > ParametricEqualizerSettings.MaxFilters ||
+            filters.EnumerateArray().Any(filter => !HasFields(filter, "type", "frequencyHz", "gainDb", "q", "enabled")) ||
+            !effects.TryGetProperty("compressor", out var compressor) ||
+            !HasFields(compressor, "enabled", "thresholdDb", "ratio", "attackMs", "releaseMs") ||
+            !effects.TryGetProperty("limiter", out var limiter) || !HasFields(limiter, "enabled", "ceilingDb", "releaseMs"))
+            throw new InvalidDataException(StudioStrings.Get("StudioSettings.InvalidAdvancedEffects"));
+
+        static bool HasFields(JsonElement element, params string[] fields) =>
+            element.ValueKind == JsonValueKind.Object && fields.All(field => element.TryGetProperty(field, out _));
     }
 
     private static void ValidateSelection(SelectionPreference selection)

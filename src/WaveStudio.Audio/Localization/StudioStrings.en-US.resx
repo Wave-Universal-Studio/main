@@ -1619,4 +1619,10 @@ Output: {2}{3}</value>
   <data name="AdvancedPreview.ResponseClipped" xml:space="preserve">
     <value>The chart displays {0:+0;-0;0} to {1:+0;-0;0} dB.</value>
   </data>
+  <data name="StudioSettings.InvalidAdvancedEffects" xml:space="preserve">
+    <value>Missing or incompatible advanced effects settings.</value>
+  </data>
+  <data name="AdvancedPreview.SettingsSaved" xml:space="preserve">
+    <value>Advanced effects settings saved on this computer.</value>
+  </data>
 </root>
