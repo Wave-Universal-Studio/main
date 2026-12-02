@@ -58,6 +58,11 @@ public sealed class MicrophoneTestSession : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(settings);
         return Submit((target, value, requested) => target.Play(value, digitalLevel, clock.Elapsed, requested, settings));
     }
+    internal Task PlayWithEffectsAsync(float digitalLevel, PreviewEffectsSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return Submit((target, value, requested) => target.Play(value, digitalLevel, clock.Elapsed, requested, effects: settings));
+    }
     public Task StopAsync() => Submit((target, _, _) => target.Stop(), cancel: true);
     public Task ClearAsync() => Submit((target, _, _) => target.Clear(), cancel: true);
 

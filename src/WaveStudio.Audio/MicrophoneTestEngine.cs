@@ -13,7 +13,7 @@ internal sealed class MicrophoneTestEngine(IMicrophoneTestBackend backend, Func<
     private ITestPlayback? playback;
     private BoundedTestAudio? clip;
     private BoundedTestAudio.ClipProvider? playbackSource;
-    private long limitedSamples, sanitizedSamples;
+    private long limitedSamples, sanitizedSamples, limiterFrames;
     private string? playbackMode;
     private string? captureId;
     private string? playbackId;
@@ -34,7 +34,7 @@ internal sealed class MicrophoneTestEngine(IMicrophoneTestBackend backend, Func<
         clip is not null && GraphicEqualizerSettings.SupportsRate(clip.Format.SampleRate), playbackMode,
         playbackSource?.LimitedSamples ?? limitedSamples, playbackSource?.SanitizedSamples ?? sanitizedSamples,
         Busy && stopRequested, false, primaryError is null ? null : Describe(primaryError),
-        cleanupError is null ? null : Describe(cleanupError));
+        cleanupError is null ? null : Describe(cleanupError)) { LimiterFrames = playbackSource?.LimiterFrames ?? limiterFrames };
 
     internal void Select(string? input, string? output, long revision)
     {
@@ -70,7 +70,8 @@ internal sealed class MicrophoneTestEngine(IMicrophoneTestBackend backend, Func<
         catch (Exception error) { Fail(error, true); }
     }
 
-    internal void Play(long revision, float level, TimeSpan now, Func<bool>? requested = null, GraphicEqualizerSettings? equalizer = null)
+    internal void Play(long revision, float level, TimeSpan now, Func<bool>? requested = null,
+        GraphicEqualizerSettings? equalizer = null, PreviewEffectsSettings? effects = null)
     {
         long epoch = Volatile.Read(ref deliveryEpoch);
         bool Current() => Valid(revision) && epoch == Volatile.Read(ref deliveryEpoch) && (requested?.Invoke() ?? true);
@@ -81,9 +82,11 @@ internal sealed class MicrophoneTestEngine(IMicrophoneTestBackend backend, Func<
         epoch = Interlocked.Increment(ref deliveryEpoch);
         try
         {
-            playbackSource = clip.CreatePlayback(level, Current, equalizer);
-            limitedSamples = sanitizedSamples = 0;
-            playbackMode = equalizer?.Enabled == true ? StudioStrings.Get("MicrophoneTestEngine.ProcessadoComEQ") : StudioStrings.Get("MicrophoneTestEngine.OriginalSemEQ");
+            playbackSource = clip.CreatePlayback(level, Current, equalizer, effects);
+            limitedSamples = sanitizedSamples = limiterFrames = 0;
+            playbackMode = effects?.Enabled == true ? StudioStrings.Get("AdvancedPreview.Processed") :
+                equalizer?.Enabled == true ? StudioStrings.Get("MicrophoneTestEngine.ProcessadoComEQ") :
+                StudioStrings.Get("MicrophoneTestEngine.OriginalSemEQ");
             playback = backend.OpenPlayback(playbackId, playbackSource);
             if (!Current()) { ReleasePlayback(); ResetPlayback(); Finish(); return; }
             startedAt = now;
@@ -199,7 +202,7 @@ internal sealed class MicrophoneTestEngine(IMicrophoneTestBackend backend, Func<
         try { if (captureStarted) capture?.RequestStop(); } catch (Exception error) { ReportControlFailure(error); }
         try { if (playbackStarted) playback?.RequestStop(); } catch (Exception error) { ReportControlFailure(error); }
     }
-    private void DropClip() { clip?.Dispose(); clip = null; playbackSource = null; playbackMode = null; limitedSamples = sanitizedSamples = 0; elapsed = TimeSpan.Zero; }
+    private void DropClip() { clip?.Dispose(); clip = null; ResetPlayback(); elapsed = TimeSpan.Zero; }
     private void ReleaseCapture()
     {
         var released = capture; capture = null; captureStarted = false;
@@ -211,6 +214,7 @@ internal sealed class MicrophoneTestEngine(IMicrophoneTestBackend backend, Func<
         DisposeDiagnosticResource(released);
         limitedSamples = playbackSource?.LimitedSamples ?? limitedSamples;
         sanitizedSamples = playbackSource?.SanitizedSamples ?? sanitizedSamples;
+        limiterFrames = playbackSource?.LimiterFrames ?? limiterFrames;
         playbackSource = null;
     }
     private void DisposeDiagnosticResource(IDisposable? resource)
@@ -223,7 +227,7 @@ internal sealed class MicrophoneTestEngine(IMicrophoneTestBackend backend, Func<
             WasapiResourceScope.Retain(resource);
         }
     }
-    private void ResetPlayback() { playbackSource = null; playbackMode = null; limitedSamples = sanitizedSamples = 0; }
+    private void ResetPlayback() { playbackSource = null; playbackMode = null; limitedSamples = sanitizedSamples = limiterFrames = 0; }
     private void ResetFailure() { primaryError = cleanupError = null; stopRequested = discard = false; }
     internal void ReportControlFailure(Exception error)
     {

@@ -52,11 +52,12 @@ internal sealed class BoundedTestAudio : IDisposable
 
     public void Seal() { lock (sync) sealedBuffer = true; }
 
-    public ClipProvider CreatePlayback(float level, Func<bool> isCurrent, GraphicEqualizerSettings? equalizer = null)
+    public ClipProvider CreatePlayback(float level, Func<bool> isCurrent, GraphicEqualizerSettings? equalizer = null,
+        PreviewEffectsSettings? effects = null)
     {
         if (!float.IsFinite(level) || level is < 0 or > 1) throw new ArgumentOutOfRangeException(nameof(level));
         Seal();
-        return new ClipProvider(this, level, isCurrent, equalizer);
+        return new ClipProvider(this, level, isCurrent, equalizer, effects);
     }
 
     public void Dispose()
@@ -75,15 +76,23 @@ internal sealed class BoundedTestAudio : IDisposable
         private readonly float level;
         private readonly Func<bool> isCurrent;
         private readonly GraphicEqualizer? equalizer;
+        private readonly PreviewEffects? effects;
         private long limited;
         private int position;
         public long LimitedSamples => Volatile.Read(ref limited);
-        public long SanitizedSamples => equalizer?.SanitizedSamples ?? 0;
+        public long LimiterFrames => effects?.LimiterFrames ?? 0;
+        public long SanitizedSamples => equalizer?.SanitizedSamples ?? effects?.SanitizedSamples ?? 0;
         public WaveFormat WaveFormat => clip.Format;
-        public ClipProvider(BoundedTestAudio clip, float level, Func<bool> isCurrent, GraphicEqualizerSettings? settings)
+        public ClipProvider(BoundedTestAudio clip, float level, Func<bool> isCurrent, GraphicEqualizerSettings? settings,
+            PreviewEffectsSettings? advanced)
         {
             this.clip = clip; this.level = level; this.isCurrent = isCurrent;
             if (settings?.Enabled == true) equalizer = new(clip.Format.SampleRate, clip.Format.Channels, settings);
+            if (advanced?.Enabled == true)
+            {
+                if (equalizer is not null) throw new ArgumentException(StudioStrings.Get("AdvancedPreview.OneEqualizer"), nameof(advanced));
+                effects = new(clip.Format.SampleRate, clip.Format.Channels, advanced);
+            }
         }
         public int Read(Span<byte> buffer)
         {
@@ -92,7 +101,8 @@ internal sealed class BoundedTestAudio : IDisposable
             size -= size % WaveFormat.BlockAlign;
             var destination = buffer[..size];
             clip.samples.AsSpan(position, size).CopyTo(destination);
-            if (WaveFormat.Encoding == WaveFormatEncoding.IeeeFloat)
+            if (effects is not null) ApplyEffects(destination, effects);
+            else if (WaveFormat.Encoding == WaveFormatEncoding.IeeeFloat)
             {
                 for (int i = 0; i < size; i += 4)
                 {
@@ -120,8 +130,38 @@ internal sealed class BoundedTestAudio : IDisposable
             if (!isCurrent()) { destination.Clear(); return 0; }
             return size;
         }
+
+        private void ApplyEffects(Span<byte> destination, PreviewEffects processor)
+        {
+            bool stereo = WaveFormat.Channels == 2;
+            bool floatingPoint = WaveFormat.Encoding == WaveFormatEncoding.IeeeFloat;
+            int sampleSize = floatingPoint ? sizeof(float) : sizeof(short);
+            int frameSize = WaveFormat.BlockAlign;
+            for (int offset = 0; offset < destination.Length; offset += frameSize)
+            {
+                var frame = destination.Slice(offset, frameSize);
+                float left = ReadSample(frame, floatingPoint);
+                float right = stereo ? ReadSample(frame[sampleSize..], floatingPoint) : 0;
+                processor.Process(ref left, ref right, stereo, level);
+                WriteSample(frame, left, floatingPoint);
+                if (stereo) WriteSample(frame[sampleSize..], right, floatingPoint);
+            }
+        }
+
+        private static float ReadSample(ReadOnlySpan<byte> data, bool floatingPoint) => floatingPoint
+            ? BinaryPrimitives.ReadSingleLittleEndian(data) : BinaryPrimitives.ReadInt16LittleEndian(data) / 32768f;
+
+        private void WriteSample(Span<byte> data, float sample, bool floatingPoint)
+        {
+            float value = Protect(sample);
+            if (floatingPoint) BinaryPrimitives.WriteSingleLittleEndian(data, value);
+            else BinaryPrimitives.WriteInt16LittleEndian(data,
+                (short)Math.Clamp((int)MathF.Round(value * 32768), short.MinValue, short.MaxValue));
+        }
+
         private float Protect(float value)
         {
+            if (!float.IsFinite(value)) { Interlocked.Increment(ref limited); return 0; }
             if (value is < -1 or > 1) { Interlocked.Increment(ref limited); return Math.Clamp(value, -1, 1); }
             return value;
         }

@@ -1514,4 +1514,16 @@ Salida: {2}{3}</value>
   <data name="AdvancedPreview.FilterSummaryOff" xml:space="preserve">
     <value>{0} · {1:0.#} Hz · Desactivado</value>
   </data>
+  <data name="AdvancedPreview.Play" xml:space="preserve">
+    <value>Escuchar con efectos avanzados</value>
+  </data>
+  <data name="AdvancedPreview.Processed" xml:space="preserve">
+    <value>Procesado con efectos avanzados</value>
+  </data>
+  <data name="AdvancedPreview.OneEqualizer" xml:space="preserve">
+    <value>Seleccione un ecualizador por reproducción.</value>
+  </data>
+  <data name="AdvancedPreview.LimiterFrames" xml:space="preserve">
+    <value>{0} tramas atenuadas por el limitador.</value>
+  </data>
 </root>
