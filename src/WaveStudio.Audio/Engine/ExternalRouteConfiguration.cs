@@ -7,10 +7,11 @@ internal readonly record struct ExternalSelection(string ClientId, string? Endpo
     public ExternalSelection SelectEndpoint(string endpointId) => this with { EndpointId = endpointId, Disabled = false };
 }
 internal readonly record struct ExternalSelections(ExternalSelection Browser, ExternalSelection Consumer);
-internal enum ExternalRestoreState { AlreadyRestored, Restore, Conflict, Unavailable }
+internal enum ExternalRestoreState { AlreadyRestored, Restore, Conflict, Unavailable, NotApplicable }
 internal readonly record struct ExternalRestoreReport(ExternalRestoreState Browser, ExternalRestoreState Consumer)
 {
-    public bool Complete => Browser == ExternalRestoreState.AlreadyRestored && Consumer == ExternalRestoreState.AlreadyRestored;
+    public bool Complete => Browser is ExternalRestoreState.AlreadyRestored or ExternalRestoreState.NotApplicable &&
+        Consumer == ExternalRestoreState.AlreadyRestored;
 }
 
 // Nenhuma API de escrita. Quem opera fornece as leituras antes, depois de aplicar e depois de restaurar.

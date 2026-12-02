@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using WaveStudio.Audio.Engine;
 using Xunit;
 
@@ -13,12 +12,12 @@ public sealed class BrowserRenderAdmissionTests
     {
         Assert.Equal(BrowserRenderStatus.Confirmed, Observe(new("entrada", 42), new("headset", 60)));
         Assert.Equal(BrowserRenderStatus.BrowserAbsent, Observe());
-        Assert.Equal(BrowserRenderStatus.BrowserOutsideSelectedPin, Observe(new ActiveRenderSession("headset", 42)));
+        Assert.Equal(BrowserRenderStatus.BrowserOutsideSelectedPin, Observe(new ActiveEndpointSession("headset", 42)));
         Assert.Equal(BrowserRenderStatus.BrowserOutsideSelectedPin, Observe(new("entrada", 42), new("entrada-16ch", 42)));
         Assert.Equal(BrowserRenderStatus.BrowserOutsideSelectedPin, Observe(new("entrada", 42), new("hdmi", 42)));
         Assert.Equal(BrowserRenderStatus.ConcurrentCableProducer, Observe(new("entrada", 42), new("entrada-16ch", 60)));
         Assert.Equal(BrowserRenderStatus.ConcurrentCableProducer, Observe(new("entrada", 42), new("entrada", null)));
-        Assert.Equal(BrowserRenderStatus.ConcurrentCableProducer, Observe(new ActiveRenderSession("entrada", 60)));
+        Assert.Equal(BrowserRenderStatus.ConcurrentCableProducer, Observe(new ActiveEndpointSession("entrada", 60)));
         Assert.Equal(BrowserRenderStatus.Unavailable, Observe(new("entrada", 42), new("headset", null)));
         Assert.Equal(BrowserRenderStatus.Unavailable, Observe(new("entrada", 42), new("headset", 43)));
         Assert.Equal(BrowserRenderStatus.ConcurrentCableProducer, Observe(new("entrada", 42), new("entrada-16ch", null, SystemSounds: true)));
@@ -63,7 +62,7 @@ public sealed class BrowserRenderAdmissionTests
     [Fact]
     public void BrowserAcceptanceRequiresFreshCompletedSampleAndTerminalConfirmation()
     {
-        long tick = Stopwatch.Frequency;
+        long tick = TimeSpan.TicksPerSecond;
         long start = 2 * tick, end = 4 * tick;
         var stale = new NativeSingleCableProofTests.BrowserSample(3 * tick, 3 * tick);
         var fresh = new NativeSingleCableProofTests.BrowserSample(end - tick / 4, end - tick / 8);
@@ -91,6 +90,6 @@ public sealed class BrowserRenderAdmissionTests
         Assert.False(NativeCableIsolation.OnlyExpectedProducer([new("entrada", 42, SystemSounds: true)], 42, "entrada"));
     }
 
-    private static BrowserRenderStatus Observe(params ActiveRenderSession[] sessions) =>
+    private static BrowserRenderStatus Observe(params ActiveEndpointSession[] sessions) =>
         Cable.EvaluateBrowserRender("entrada", pid => pid == 42 ? true : pid == 43 ? null : false, sessions);
 }

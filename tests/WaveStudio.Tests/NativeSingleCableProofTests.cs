@@ -5,7 +5,7 @@ using Xunit;
 
 namespace WaveStudio.Tests;
 
-public sealed class NativeSingleCableProofTests
+public sealed partial class NativeSingleCableProofTests
 {
     [Fact(Explicit = true)]
     [Trait("Category", "NativeBoundedSingleCable")]
@@ -187,7 +187,9 @@ public sealed class NativeSingleCableProofTests
                 }
                 if (browserFlow)
                 {
-                    browserLastSampleAge = LastBrowserSampleAge(phaseStarted, phaseEnded, browserSamples);
+                    var activeWindow = result.Transport.Cleanup;
+                    browserLastSampleAge = LastBrowserSampleAge(activeWindow.ObservationStarted100ns,
+                        activeWindow.ObservationEnded100ns, browserSamples);
                     if (result.Passed && !stop.IsCancellationRequested)
                         browserTerminal = await CheckBrowserAsync(stop.Token);
                     if (!BrowserRouteConfirmed(browserLastSampleAge, browserMonitorFailure, browserTerminal))
@@ -221,7 +223,7 @@ public sealed class NativeSingleCableProofTests
                     await Task.WhenAny(wait, samplingDone);
                     if (samplingDone.IsCompleted) return;
                     await wait;
-                    long started = Stopwatch.GetTimestamp();
+                    long started = WasapiTime.Now100ns();
                     var status = await CheckBrowserAsync(ct);
                     if (status != BrowserRenderStatus.Confirmed)
                     {
@@ -229,7 +231,7 @@ public sealed class NativeSingleCableProofTests
                         await stop.CancelAsync();
                         return;
                     }
-                    browserSamples.Add(new(started, Stopwatch.GetTimestamp()));
+                    browserSamples.Add(new(started, WasapiTime.Now100ns()));
                 }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
@@ -299,7 +301,7 @@ public sealed class NativeSingleCableProofTests
         {
             var sample = samples[i];
             if (sample.Started >= phaseStarted && sample.Finished >= sample.Started && sample.Finished <= phaseEnded)
-                return Stopwatch.GetElapsedTime(sample.Started, phaseEnded);
+                return TimeSpan.FromTicks(phaseEnded - sample.Started);
         }
         return null;
     }
@@ -324,7 +326,7 @@ public sealed class NativeSingleCableProofTests
     private static ExternalSelection Original(PrivateSelection saved, Process process, string temporary, bool allowDisabled = false)
     {
         Assert.Equal(saved.StartUtcTicks, process.StartTime.ToUniversalTime().Ticks);
-        Assert.Equal(temporary, saved.Temporary);
+        Assert.True(StringComparer.Ordinal.Equals(temporary, saved.Temporary), "O endpoint temporário diverge do snapshot.");
         Assert.False(string.IsNullOrWhiteSpace(saved.Context) || string.IsNullOrWhiteSpace(saved.Before));
         return ParseOriginalSelection(NativeExternalRouteProofTests.ProcessIdentity(process, saved.Context), saved.Before, allowDisabled);
     }
@@ -340,19 +342,20 @@ public sealed class NativeSingleCableProofTests
     private static async Task<NativeCableIsolation> VerifyIsolation(SingleCableTopology topology, ExternalSelections original, CancellationToken token)
     {
         var result = await Task.Run(() => NativeCableIsolation.Verify(topology), token);
-        Assert.DoesNotContain(result.EndpointIds, id => id == original.Browser.EndpointId || id == original.Consumer.EndpointId);
+        Assert.False(result.EndpointIds.Any(id => StringComparer.OrdinalIgnoreCase.Equals(id, original.Browser.EndpointId) ||
+            StringComparer.OrdinalIgnoreCase.Equals(id, original.Consumer.EndpointId)), "O snapshot original aponta para o cabo.");
         var current = await NativeExternalRouteProofTests.OriginalAvailability(original, token);
         Assert.True(current.Browser && current.Consumer);
         return result;
     }
 
-    private static async Task WatchQuietStopAsync(Process browser, Process obs, CancellationToken token, CancellationTokenSource stop)
+    private static async Task WatchQuietStopAsync(Process? browser, Process obs, CancellationToken token, CancellationTokenSource stop)
     {
         try
         {
             while (!token.IsCancellationRequested)
             {
-                if (browser.HasExited || obs.HasExited ||
+                if (browser?.HasExited == true || obs.HasExited ||
                     (Console.KeyAvailable && Console.ReadKey(intercept: true).Key == ConsoleKey.Escape))
                 {
                     await stop.CancelAsync();

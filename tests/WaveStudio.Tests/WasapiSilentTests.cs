@@ -21,6 +21,7 @@ public sealed class WasapiSilentTests
     {
         public string? FailStep;
         public Action<string>? OnStep;
+        public WaitHandle? CaptureReadyEvent;
         public Action<uint, uint>? OnRenderSubmitted;
         public Func<int, WasapiClockReading>? ReadClockOverride;
         public Func<uint>? PacketSizeOverride, RenderPaddingOverride;
@@ -65,6 +66,7 @@ public sealed class WasapiSilentTests
         }
         private sealed class Client(Role role, WasapiEndpointInfo info) : IWasapiStreamClient
         {
+            public WaitHandle? CaptureReadyEvent => role.CaptureReadyEvent;
             public WasapiPcm ReadMixFormat() { role.Step("Mix"); return info.Mix!; }
             public void RequireExactSupport() => role.Step("Support");
             public (long, long) ReadPeriods() { role.Step("Periods"); return (100000, 30000); }
@@ -172,6 +174,32 @@ public sealed class WasapiSilentTests
         }
     }
     private static TimeSpan Duration => TimeSpan.FromMilliseconds(350);
+    [Fact]
+    public async Task NativeCaptureUsesItsPacketReadySignalAndStopsWithoutAnotherSignal()
+    {
+        var route = WasapiContractTests.Route();
+        var calls = new Calls(route);
+        using var captureReady = new AutoResetEvent(false);
+        using var unrelatedRenderSignal = new AutoResetEvent(true);
+        calls.Input.CaptureReadyEvent = captureReady;
+        calls.Output.CaptureReadyEvent = unrelatedRenderSignal;
+        calls.Input.PacketLimit = 1;
+        calls.Input.OnStep = step =>
+        {
+            if (step == "ReleaseCapture") captureReady.Set();
+        };
+        calls.Output.PaddingAfterStart = calls.Output.Capacity;
+        await using var session = new WasapiSilentSession(route, new(), calls.Open);
+
+        var result = await session.RunAsync(Duration, TestContext.Current.CancellationToken);
+
+        Assert.Null(result.Failure);
+        Assert.Equal(1, result.Capture.PacketsAccepted);
+        Assert.False(captureReady.WaitOne(0));
+        Assert.True(unrelatedRenderSignal.WaitOne(0));
+        Assert.True(result.Capture.StopConfirmed && result.Capture.Released);
+    }
+
     [Fact]
     public async Task SilentTransportPrimesBeforeRenderThenStartsCaptureOnStableOwnersAndReleasesInOrder()
     {
@@ -299,6 +327,17 @@ public sealed class WasapiSilentTests
         var rejection = Assert.IsType<WasapiCapturePacketRejection>(result.Capture.PacketRejection);
         Assert.Equal(WasapiCapturePacketRejectionReason.UnexpectedDiscontinuity, rejection.Reason);
         Assert.Equal(second, rejection.Flags);
+        if ((first & 1) != 0)
+            Assert.Null(rejection.PreviousAccepted);
+        else
+        {
+            var preceding = Assert.IsType<WasapiCapturePacketBoundary>(rejection.PreviousAccepted);
+            Assert.Equal(0u, preceding.Position);
+            Assert.Equal(480u, preceding.Frames);
+            Assert.Equal(480u, rejection.Position);
+            Assert.True(preceding.Qpc100ns < rejection.Qpc100ns);
+            Assert.InRange(preceding.CheckedAt100ns, (long)preceding.Qpc100ns, rejection.CheckedAt100ns);
+        }
         Assert.Equal(new uint[] { 480, 0 }, calls.Input.CaptureReleases.ToArray());
         Assert.Equal((first & 1) != 0 ? 1 : 0, result.Capture.StartupDiscardedPackets);
         Assert.Equal((first & 1) != 0 ? 0 : 1, result.Capture.PacketsAccepted);

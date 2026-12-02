@@ -12,7 +12,7 @@ internal sealed record WasapiDriftObservationReport(long Origin100ns, long Coher
     long MaximumCutGap100ns, long HistoryLosses, long RollingWindows, long? FirstRollingCut100ns, long? LastRollingCut100ns,
     long ContinuousSegments, ulong LongestEligibleOverlap100ns, long RejectedLongWindows,
     long? MinimumQueuedFrames, long? MaximumQueuedFrames,
-    bool CorrectionSeen, WasapiDriftObservationWindow? LongestWindow)
+    bool CorrectionSeen, WasapiDriftObservationWindow? LongestWindow, long DiagnosticRollingWindowsAtMost200Ppm)
 {
     public long RollingWindowSpan100ns => LastRollingCut100ns - FirstRollingCut100ns ?? 0;
     public bool RollingCoverageConfirmed => CoherentCuts >= 60 && RollingWindows >= 10 &&
@@ -21,6 +21,7 @@ internal sealed record WasapiDriftObservationReport(long Origin100ns, long Coher
         ? WasapiDriftObservationStatus.InsufficientEvidence
         : window.Interval.Minimum > 0 ? WasapiDriftObservationStatus.Positive :
             window.Interval.Maximum < 0 ? WasapiDriftObservationStatus.Negative : WasapiDriftObservationStatus.IncludesZero;
+    // Compara o intervalo longo ao mesmo limite numérico. A janela móvel do controlador tem duração própria.
     public bool WithinControllerWidth => RollingCoverageConfirmed &&
         LongestWindow is { Interval.Width: <= WasapiDriftControl.MaximumWidthPpm };
 
@@ -41,7 +42,7 @@ internal sealed class WasapiDriftObservation(int inputRate, int outputRate, Wasa
     private readonly long startedAt = origin;
     private (long Cut, WasapiDriftPair Pair)? anchor;
     private long lastEligibleCut, coherentCuts, lastCoherentCut = origin, maxCutGap, historyLosses;
-    private long rollingWindows, segments, rejected;
+    private long rollingWindows, rollingWithinControllerWidth, segments, rejected;
     private ulong longestEligibleOverlap;
     private long? firstRollingCut, lastRollingCut, minimumQueued, maximumQueued;
     private bool correctionSeen;
@@ -61,9 +62,10 @@ internal sealed class WasapiDriftObservation(int inputRate, int outputRate, Wasa
                 maximumQueued = Math.Max(maximumQueued ?? sample.QueuedFrames, sample.QueuedFrames);
             }
         }
-        if (sample.CorrectionInterval is not null)
+        if (sample.CorrectionInterval is { } intervalAtCut)
         {
             rollingWindows++;
+            if (intervalAtCut.Width <= WasapiDriftControl.MaximumWidthPpm) rollingWithinControllerWidth++;
             firstRollingCut ??= cut;
             lastRollingCut = cut;
         }
@@ -98,5 +100,5 @@ internal sealed class WasapiDriftObservation(int inputRate, int outputRate, Wasa
 
     public WasapiDriftObservationReport Snapshot() => new(startedAt, coherentCuts, lastCoherentCut, maxCutGap, historyLosses,
         rollingWindows, firstRollingCut, lastRollingCut, segments, longestEligibleOverlap, rejected,
-        minimumQueued, maximumQueued, correctionSeen, longest);
+        minimumQueued, maximumQueued, correctionSeen, longest, rollingWithinControllerWidth);
 }

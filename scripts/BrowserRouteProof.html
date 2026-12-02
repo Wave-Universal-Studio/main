@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; media-src blob:">
+    <title>Prova de roteamento do navegador</title>
+</head>
+<body>
+    <h1>Prova de roteamento do navegador</h1>
+    <p>Escolha CABLE Input (VB-Audio Virtual Cable), sem 16ch. Inicie o tom após a conferência do silêncio no cabo. Mantenha-o até a verificação final da rota.</p>
+    <button id="choose">Selecionar cabo nesta página</button>
+    <button id="silence" disabled>Ativar silêncio digital</button>
+    <button id="tone" disabled>Tocar tom por até 20 segundos</button>
+    <button id="restore" disabled>Parar e restaurar a saída da página</button>
+    <p id="status" role="status">Parado.</p>
+    <audio id="audio"></audio>
+    <script>
+        const audio = document.getElementById('audio');
+        const status = document.getElementById('status');
+        const choose = document.getElementById('choose');
+        const silence = document.getElementById('silence');
+        const tone = document.getElementById('tone');
+        const restore = document.getElementById('restore');
+        const expectedLabel = 'cable input (vb-audio virtual cable)';
+        const supported = typeof navigator.mediaDevices?.selectAudioOutput === 'function' &&
+            typeof audio.setSinkId === 'function';
+        let selected = '';
+        let revision = 0;
+        let busy = false;
+        let source;
+        let timer;
+
+        function updateControls() {
+            const ready = supported && !busy && selected !== '' && audio.sinkId === selected;
+            choose.disabled = !supported || busy || ready;
+            silence.disabled = !ready;
+            tone.disabled = !ready;
+            restore.disabled = !supported || busy || audio.sinkId === '';
+        }
+
+        function stopAudio() {
+            clearTimeout(timer);
+            audio.pause();
+            audio.removeAttribute('src');
+            if (source) URL.revokeObjectURL(source);
+            source = undefined;
+        }
+
+        function makeWave(seconds, amplitude) {
+            const sampleRate = 48000;
+            const frames = seconds * sampleRate;
+            const bytes = new ArrayBuffer(44 + 2 * frames);
+            const header = new DataView(bytes);
+            ['RIFF', 'WAVEfmt ', 'data'].forEach((label, part) => {
+                const offset = [0, 8, 36][part];
+                for (let index = 0; index < label.length; index++)
+                    header.setUint8(offset + index, label.charCodeAt(index));
+            });
+            header.setUint32(4, bytes.byteLength - 8, true);
+            header.setUint32(16, 16, true);
+            header.setUint16(20, 1, true);
+            header.setUint16(22, 1, true);
+            header.setUint32(24, sampleRate, true);
+            header.setUint32(28, 2 * sampleRate, true);
+            header.setUint16(32, 2, true);
+            header.setUint16(34, 16, true);
+            header.setUint32(40, 2 * frames, true);
+            if (amplitude > 0) {
+                for (let frame = 0; frame < frames; frame++)
+                    header.setInt16(44 + 2 * frame, Math.round(amplitude * 32767 * Math.sin(2 * Math.PI * frame / 48)), true);
+            }
+            return new Blob([bytes], { type: 'audio/wav' });
+        }
+
+        async function reset(message) {
+            revision++;
+            selected = '';
+            stopAudio();
+            busy = true;
+            updateControls();
+            try {
+                if (audio.sinkId !== '') await audio.setSinkId('');
+                status.textContent = message;
+            } catch {
+                status.textContent = 'Áudio parado. Feche a página para encerrar a seleção local.';
+            } finally {
+                busy = false;
+                updateControls();
+            }
+        }
+
+        choose.onclick = async () => {
+            if (!supported || busy) return;
+            const selection = ++revision;
+            busy = true;
+            updateControls();
+            try {
+                const device = await navigator.mediaDevices.selectAudioOutput();
+                if (revision !== selection || device.kind !== 'audiooutput' ||
+                    device.label.trim().toLowerCase() !== expectedLabel ||
+                    !device.deviceId || ['default', 'communications'].includes(device.deviceId)) {
+                    status.textContent = 'Nenhuma saída foi ativada. Selecione apenas CABLE Input, sem 16ch.';
+                    return;
+                }
+                await audio.setSinkId(device.deviceId);
+                if (revision !== selection || audio.sinkId !== device.deviceId) throw new Error();
+                selected = device.deviceId;
+                status.textContent = 'Cabo selecionado nesta página. Comece com silêncio digital.';
+            } catch {
+                await reset('Não foi possível selecionar a saída nesta página.');
+            } finally {
+                busy = false;
+                updateControls();
+            }
+        };
+
+        async function play(quiet) {
+            if (busy || selected === '' || audio.sinkId !== selected) return;
+            const playback = ++revision;
+            stopAudio();
+            source = URL.createObjectURL(makeWave(quiet ? 1 : 20, quiet ? 0 : 0.02));
+            audio.loop = quiet;
+            audio.src = source;
+            try {
+                await audio.play();
+                if (revision !== playback) return;
+                status.textContent = quiet ? 'Silêncio digital ativo.' : 'Tom de prova ativo.';
+                timer = setTimeout(() => reset('Tempo de prova encerrado.'), quiet ? 180000 : 20000);
+            } catch {
+                if (revision === playback) await reset('A reprodução local não pôde iniciar.');
+            }
+        }
+
+        silence.onclick = () => play(true);
+        tone.onclick = () => play(false);
+        restore.onclick = () => reset('Áudio parado e saída da página restaurada.');
+        navigator.mediaDevices?.addEventListener('devicechange', () => {
+            if (selected) reset('Os dispositivos de áudio mudaram. A reprodução foi interrompida.');
+            else if (busy) revision++;
+        });
+        audio.addEventListener('ended', () => reset('Tempo de prova encerrado.'));
+        if (!supported) status.textContent = 'Este navegador não oferece seleção direta da saída nesta página.';
+        updateControls();
+    </script>
+</body>
+</html>

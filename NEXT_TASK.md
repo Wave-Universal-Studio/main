@@ -4,7 +4,7 @@
 
 ## Faixa local prioritária — F2/F3 (01/12/2026)
 
-A sessão Windows local assumiu o [roteiro de fechamento F2/F3](docs/F2_F3_COMPLETION.md) com [escopo registrado na PR #21](https://github.com/Wave-Universal-Studio/main/pull/21#issuecomment-7319979027). A [PR #22](https://github.com/Wave-Universal-Studio/main/pull/22) integrou o primeiro incremento em `2d0d6c0` com 1.039 testes comuns Debug e Release. A retomada com o FIFINE livre aprovou 120 s de transporte nominal SILENT e três respostas acústicas no mesmo ensaio. Permanecem a estimativa conclusiva de drift, a recuperação do transporte em duas gerações após perda do dispositivo e a aceitação externa instrumentada. Usar a [matriz física atualizada](docs/PHYSICAL_VALIDATION.md#pendências-por-fase), preservar os ensaios aprovados e confirmar consentimento e isolamento para os novos. F5-I2D abaixo permanece a proposta independente de desenvolvimento remoto.
+O [roteiro de fechamento F2/F3](docs/F2_F3_COMPLETION.md) registra os aceites funcionais de recuperação, reprodução, captação e dos dois fluxos externos. O ensaio nominal SILENT de 120 s e a acústica com três respostas passaram. Preservar esses resultados. A captura orientada por evento, a página de seleção direta e o runner independente do OBS dão caminhos verificáveis para as medições condicionadas na [matriz física](docs/PHYSICAL_VALIDATION.md#pendências-por-fase). Avançar na F5-I2D em paralelo às dependências de ambiente e confirmar consentimento e isolamento apenas para novos ensaios indispensáveis.
 
 ## Base verificada e escopo já entregue
 

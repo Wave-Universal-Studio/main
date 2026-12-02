@@ -5,7 +5,7 @@ namespace WaveStudio.Audio.Engine;
 
 internal readonly record struct SingleCablePin(string Id, EndpointDirection Direction, bool NamedCandidate, PnpAudioAdapter Adapter);
 internal enum BrowserRenderStatus { Confirmed, BrowserAbsent, BrowserOutsideSelectedPin, ConcurrentCableProducer, Unavailable }
-internal readonly record struct ActiveRenderSession(string EndpointId, uint? Pid, bool SystemSounds = false);
+internal readonly record struct ActiveEndpointSession(string EndpointId, uint? Pid, bool SystemSounds = false);
 
 // As duas entradas de reprodução descritas no manual podem alimentar o mesmo driver.
 internal sealed record NativeCableIsolation(string[] RenderIds, string[] EndpointIds)
@@ -66,13 +66,13 @@ internal sealed record NativeCableIsolation(string[] RenderIds, string[] Endpoin
         return new(render.Order(ids).ToArray(), all.Order(ids).ToArray());
     }
 
-    public bool HasNoForeignProducer(int? allowedPid = null, string? ownRenderId = null)
+    public bool HasNoForeignProducer(int? allowedPid = null, string? ownRenderId = null, CancellationToken token = default)
     {
-        var sessions = NativeWasapiPreparationDevice.ReadActiveRenderSessions(RenderIds, default, onlyCable: true);
+        var sessions = NativeWasapiPreparationDevice.ReadActiveRenderSessions(RenderIds, token, onlyCable: true);
         return OnlyExpectedProducer(sessions, (uint?)allowedPid, ownRenderId);
     }
 
-    internal static bool OnlyExpectedProducer(IEnumerable<ActiveRenderSession> sessions, uint? allowedPid, string? ownRenderId) =>
+    internal static bool OnlyExpectedProducer(IEnumerable<ActiveEndpointSession> sessions, uint? allowedPid, string? ownRenderId) =>
         sessions.All(session => allowedPid.HasValue && session.Pid == allowedPid && !session.SystemSounds &&
             StringComparer.Ordinal.Equals(session.EndpointId, ownRenderId));
 
@@ -93,7 +93,7 @@ internal sealed record NativeCableIsolation(string[] RenderIds, string[] Endpoin
     }
 
     internal BrowserRenderStatus EvaluateBrowserRender(string selectedRender, Func<uint, bool?> belongsToBrowser,
-        IEnumerable<ActiveRenderSession> sessions)
+        IEnumerable<ActiveEndpointSession> sessions)
     {
         if (!RenderIds.Contains(selectedRender, StringComparer.Ordinal)) return BrowserRenderStatus.Unavailable;
         bool found = false;
@@ -108,5 +108,50 @@ internal sealed record NativeCableIsolation(string[] RenderIds, string[] Endpoin
             found |= own.Value;
         }
         return found ? BrowserRenderStatus.Confirmed : BrowserRenderStatus.BrowserAbsent;
+    }
+
+    internal bool HasIsolatedMicrophoneRoute(string selectedRender, string selectedCapture, string microphone, uint obsPid,
+        int? runnerPid, CancellationToken token)
+    {
+        var render = NativeWasapiPreparationDevice.ReadActiveRenderSessions(RenderIds, token);
+        return OnlyExpectedMicrophoneRender(render, obsPid, runnerPid, selectedRender) &&
+            OnlyExpectedObsCapture(NativeWasapiPreparationDevice.ReadActiveCaptureSessions(selectedCapture, token),
+                obsPid, selectedCapture, microphone, (uint?)runnerPid);
+    }
+
+    internal static bool IsQuietCaptureUnoccupied(IEnumerable<ActiveEndpointSession> sessions, uint obsPid,
+        string selectedCapture, string microphone) =>
+        sessions.All(session => !StringComparer.Ordinal.Equals(session.EndpointId, selectedCapture) &&
+            !StringComparer.Ordinal.Equals(session.EndpointId, microphone) &&
+            (session.SystemSounds || session.Pid is uint pid && pid != obsPid));
+
+    internal bool OnlyExpectedMicrophoneRender(IEnumerable<ActiveEndpointSession> sessions, uint obsPid, int? runnerPid,
+        string selectedRender) =>
+        sessions.All(session => RenderIds.Contains(session.EndpointId, StringComparer.Ordinal)
+            ? session.Pid is uint pid && pid == (uint?)runnerPid && !session.SystemSounds &&
+                StringComparer.Ordinal.Equals(session.EndpointId, selectedRender)
+            : session.SystemSounds || session.Pid is uint owner && owner != obsPid && owner != (uint?)runnerPid);
+
+    internal static bool OnlyExpectedObsCapture(IEnumerable<ActiveEndpointSession> sessions, uint obsPid, string selectedCapture,
+        string microphone, uint? runnerPid)
+    {
+        bool found = false;
+        foreach (var session in sessions)
+        {
+            bool selected = StringComparer.Ordinal.Equals(session.EndpointId, selectedCapture);
+            bool onMicrophone = StringComparer.Ordinal.Equals(session.EndpointId, microphone);
+            if (selected)
+            {
+                if (found || session.Pid != obsPid || session.SystemSounds) return false;
+                found = true;
+            }
+            else if (!session.SystemSounds && (session.Pid is null || session.Pid == obsPid))
+                return false;
+            else if (onMicrophone && (session.SystemSounds || session.Pid != runnerPid))
+                return false;
+            else if (!onMicrophone && session.Pid is uint producer && producer == runnerPid)
+                return false;
+        }
+        return found;
     }
 }

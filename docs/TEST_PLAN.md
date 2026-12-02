@@ -8,6 +8,10 @@ Os casos simulados verificam a reconsulta de `OwnerBusy` exclusivamente no diagn
 
 Os casos do cabo simples exercitam admissão do pino exato, sessões fora da saída selecionada, concorrência, identidade ambígua, parentesco de processos e leitura terminal recente. A CI não aciona hardware.
 
+Na retomada final, acrescentam-se casos de despertar do dreno pelo evento de captura, cancelamento sem sinal adicional, preservação da fronteira do último pacote aceito e distinção entre precisão da janela longa e das janelas móveis diagnósticas. Os casos do OBS independente exigem quietude, sessão do PID no pino exato e cobertura durante a janela ativa. Devem falhar com amostras esparsas, posteriores à parada ou fora da janela. O novo Explicit pode ser descoberto sem execução mediante o filtro em [EXTERNAL_ROUTE_PROOF](EXTERNAL_ROUTE_PROOF.md#instrumentação-separada-e-seleção-direta-de-saída).
+
+A página do navegador foi consultada em Chrome headless isolado. A detecção de recurso verificou a API disponível com a flag de processo. No teste com substitutos, o segundo pino e a saída padrão foram recusados, a escolha do cabo não iniciou reprodução, a forma de onda silenciosa teve somente zeros e o tom de 20 s obedeceu ao pico digital. O encerramento e a mudança de dispositivo limparam a seleção.
+
 No SHA final `128370e` da PR #22, o restore locked com auditoria completa e NU1900 como erro e os builds não incrementais Debug/Release x64 passaram. As regressões locais com Explicit desligado passaram em Debug, seed 20261114, 89,720 s, e em Release, seed 20261113, 59,843 s. Foram 1.039 aprovados, zero falhas e oito Explicit excluídos em cada configuração. A [CI Windows x64](https://github.com/Wave-Universal-Studio/main/actions/runs/46712038353) confirmou as mesmas contagens e zero avisos nos builds.
 
 ## Ciclo WASAPI e diagnósticos prolongado e acústico

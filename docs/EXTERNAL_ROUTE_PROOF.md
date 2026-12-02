@@ -92,6 +92,22 @@ tests/WaveStudio.Tests/bin/Release/net10.0-windows/WaveStudio.Tests.exe
 
 O JSON numérico `artifacts/f3-single-cable/single-cable-*.json` registra fases, formatos, estados, métricas de PCM/ganho/FIFO/Stop, CPU/RSS, resultado da quietude e restauração. O registro e o snapshot permanecem locais, sem voz, PCM ou IDs no relatório publicado. Reutilize o WAV de 1 kHz e 20 s do preparo com SHA-256 `85b92da40b6c079f2c82692d3f3204773bd1e406686dcba83af5d30638f78896`. Nenhuma prova é executada na preparação.
 
+## Instrumentação separada e seleção direta de saída
+
+O proprietário aprovou ambos os fluxos em uso manual. A prova combinada continua exigindo o navegador no render exato, a confirmação terminal, a restauração entre etapas e a sondagem de quietude antes de selecionar a fonte do OBS. Está preservada como evidência necessária para afirmar uma transição comprovada no mesmo cabo.
+
+Para a prova futura do navegador, abra [BrowserRouteProof.html](../scripts/BrowserRouteProof.html) em um perfil exclusivo de prova. A página usa `selectAudioOutput()` e `setSinkId()` para selecionar apenas a saída do elemento de áudio. Não pede acesso ao microfone. O Chrome instalado ofereceu a API com `--enable-features=SelectAudioOutput`; o recurso é experimental no Chromium e depende da versão. A consulta de capacidade local não abriu áudio. No teste autorizado, selecione CABLE Input sem 16ch, inicie silêncio digital e confirme o pino no Core Audio. Depois inicie o tom de pico digital 0,02 por até 20 s, reconfirme o produtor no pino após a troca de fonte e faça a confirmação pessoal no console. Mantenha o tom até a verificação terminal. A página interrompe a fonte na troca de dispositivos e restaura a própria seleção ao encerrar. Nenhum padrão do Windows é alterado por essa página. [API de saída](https://www.w3.org/TR/audio-output/) · [Estado no Chromium](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/third_party/blink/renderer/platform/runtime_enabled_features.json5#6328).
+
+Quando o navegador estiver bloqueado, a prova do microfone pode executar separadamente em OBS isolado, mediante as mesmas confirmações aplicáveis. Ela inicia com a seleção original da fonte, exige zero produtores no cabo e executa a sondagem de quietude de 3 s antes de alterar a fonte. Após a seleção temporária, exige a sessão ativa do processo de prova no pino exato de captura do cabo. A confirmação do medidor da fonte e a ausência de gravação, transmissão e monitoramento permanecem com o operador. A conclusão depende de métricas de ambos os patamares do DSP, ausência de outras sessões, amostra recente, conferência terminal, Stop/Release e seleção original restaurada. A prova separada cobre somente microfone → cabo → OBS e registra seu escopo.
+
+Para a prova separada, reutilize as chaves `WAVESTUDIO_SINGLE_CABLE_*` e o formato do snapshot original. Basta o objeto `Obs`. Use exclusivamente o filtro abaixo, com confirmação pessoal de Esc e Enter e consentimento específico nos dois momentos indicados pelo runner.
+
+```text
+WaveStudio.Tests.NativeSingleCableProofTests.AuthorizedOperatorRunsMicrophoneOnlyAfterQuietCable
+```
+
+O JSON agregado conserva os resultados da quietude, as verificações Core Audio na janela ativa, a confirmação do operador, as métricas de fluxo e a restauração. As consultas realizadas durante preparo e liberação ficam fora da janela de aceite. Se o apphost expirar e o relatório indicar restauração pendente, retorne a fonte do OBS à opção original registrada no snapshot antes de usar o perfil novamente. Os snapshots locais, IDs e amostras de voz ficam fora do relatório. OBS WebSocket permanece desativado durante este procedimento.
+
 ## F3-I2-SINGLE-CABLE-PROOF — bloqueio antes do áudio
 
 Em 19/11/2026, a preparação partiu de `22811d1`, funcionalmente equivalente a `ca6d7da`. Os hashes dos quatro binários Release x64 e do WAV de 1 kHz coincidiram com a evidência existente, que já identificava um único Explicit pelo filtro exato. Foram reaproveitados os builds, a descoberta e as regressões do Wave Studio. A consulta da máquina utilizou ferramentas locais em pasta ignorada, sem abrir fluxos de áudio.
