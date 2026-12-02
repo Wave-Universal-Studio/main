@@ -1,5 +1,11 @@
 # Wave Studio — revisão técnica
 
+## 02/12/2026 — fontes WASAPI e monitor Personal
+
+A revisão independente encontrou consulta prematura de `GetBufferSize` no dispositivo virtual, mapeamento incorreto de HRESULTs que o CLR transforma em exceções específicas e falta de tentativa de Stop após falha de ReleaseBuffer. A implementação revisada verifica a preparação sem aquela consulta, mantém a classificação pelo HRESULT e tenta Stop preservando a quarentena. A espera do desktop pode expirar e a MTA continua responsável por uma ativação nativa ainda em voo.
+
+Na alternativa do cabo dedicado, a revisão confirmou a separação de Personal e identificou que uma diferença sustentada de relógios pode esgotar a margem da fila nominal. A interface indica a fonte agregada, a permanência ao mudar de aba e o encerramento por perda de condições. Esse caminho conserva a interrupção ao atingir a margem. A compensação de drift em uso prolongado e a reprodução por processo permanecem frentes separadas.
+
 ## 12/11/2026 — Fase 1, Incremento 2
 
 Commit revisado: [44bc83a](https://github.com/Wave-Universal-Studio/main/commit/44bc83ae181498fdcdc9cadfe33fae09925c1c25).

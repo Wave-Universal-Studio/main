@@ -106,6 +106,13 @@ internal sealed class WasapiProcessLoopback
         if (Interlocked.CompareExchange(ref gate.Active, 1, 0) != 0)
             return Task.FromResult(new ProcessLoopbackProbeResult(ProcessLoopbackStatus.Busy, null));
 
+        var lease = gate == NativeGate ? TransportActivityGuard.Shared.TryAcquire(AudioActivity.IsolatedTransport) : null;
+        if (gate == NativeGate && lease is null)
+        {
+            Volatile.Write(ref gate.Active, 0);
+            return Task.FromResult(new ProcessLoopbackProbeResult(ProcessLoopbackStatus.Busy, null));
+        }
+
         var completion = new TaskCompletionSource<ProcessLoopbackProbeResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         try
         {
@@ -113,7 +120,10 @@ internal sealed class WasapiProcessLoopback
             {
                 var result = Run(target, onPacket, cancellation);
                 if (result.Status != ProcessLoopbackStatus.CleanupFailed)
+                {
+                    lease?.Dispose();
                     Volatile.Write(ref gate.Active, 0);
+                }
                 completion.SetResult(result);
                 // Uma devolução ou parada incerta retém também a MTA e a exclusão do recurso.
                 if (result.Status == ProcessLoopbackStatus.CleanupFailed && gate == NativeGate)
@@ -124,6 +134,7 @@ internal sealed class WasapiProcessLoopback
         }
         catch
         {
+            lease?.Dispose();
             Volatile.Write(ref gate.Active, 0);
             throw;
         }

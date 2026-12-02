@@ -1,5 +1,13 @@
 # Wave Studio — próxima entrega
 
+## Retomada de 02/12/2026
+
+O monitor experimental Personal está ligado ao desktop para a mistura explicitamente autorizada de um cabo dedicado. O loopback por processo já tem fonte de captura e verificação sem Start. Próxima fronteira de produção para processo: associar uma árvore autorizada ao render explícito, estabelecer cadência e relógio com a fonte virtual e prevenir reprodução duplicada pela saída original. A atualização do Windows não é uma dependência dos filtros e da alternativa agregada.
+
+Para prolongar a sessão agregada com clocks independentes, use o controlador de drift já presente, condicionado a evidência temporal independente, margem observada e revogação por geração. Verifique em testes sintéticos com clocks diferentes antes de propor prova local. Preserve a parada nominal por margem e as tolerâncias existentes. Mantenha isolamento de Stream e aceites F2/F3.
+
+### Checkpoint anterior da F5/F6
+
 **Checkpoint de continuidade F5/F6.** A F5-I2D está disponível no desktop para compatibilidade e preparo sem áudio. O motor protege a entrega por geração e o adaptador Personal já aceita ajustes e dinâmica em tempo real. A prévia local mantém seus perfis e preferências. Consultar [Issue #2](https://github.com/Wave-Universal-Studio/main/issues/2), branches e PRs antes da próxima entrega. Esforço Extra High quando configurável.
 
 ## Próxima entrega da Fase 5

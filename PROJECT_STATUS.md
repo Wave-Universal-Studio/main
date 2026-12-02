@@ -2,11 +2,17 @@
 
 Atualizado em 02/12/2026.
 
+## F5/F6 — fontes e monitor Personal
+
+O desktop verifica a fonte por processo preparando o cliente WASAPI para o PID escolhido, sem iniciar áudio. O backend de captura por árvore foi exercitado com substitutos, inclusive identidade, cancelamento e parada. A associação dessa fonte a um destino de reprodução requer relógio, cadência e controle de duplicação do áudio original.
+
+A alternativa para o Windows 10 usa o par dedicado do VB-CABLE simples já instalado e o headset selecionado. O usuário autoriza expressamente a mistura do cabo. A entrega nominal em Personal aplica EQ de 10 ou 31 bandas ou EQ paramétrico, compressor, limitador e bypass em tempo real. Os parâmetros vêm dos perfis persistidos. Perda de dispositivos, dos padrões verificados, de evidência de autorização, de relógios ou de margem da FIFO encerra a sessão. A transferência para Stream conserva a própria política. Validação automatizada com PCM sintético. A duração sob drift real continua condicionada ao ambiente.
+
 ## Continuidade do motor F5/F6
 
 A MTA verifica a autorização da geração antes da aquisição e da entrega de cada pacote. Se o observador falhar ou a autorização, o prazo ou o cancelamento mudarem antes da entrega, o render adquirido volta com `SILENT`. A geração termina e os owners confirmam a parada/liberação ou preservam a quarentena. O teste intermitente de relógio SILENT foi reproduzido com atraso apenas no substituto da captura e estabilizado por evidência dos dois owners.
 
-O encoder Personal aceita uma cadeia DSP de uso exclusivo por geração. EQ gráfico de 10 ou 31 bandas, EQ paramétrico, compressor e limitador usam snapshots preparados fora do owner e transição de 5 ms. A integração com o ciclo WASAPI foi verificada com substitutos e preserva Stream. A fonte com isolamento comprovável e a ativação contínua no desktop ainda são a próxima fronteira. [Próxima entrega](NEXT_TASK.md).
+O encoder Personal aceita uma cadeia DSP de uso exclusivo por geração. EQ gráfico de 10 ou 31 bandas, EQ paramétrico, compressor e limitador usam snapshots preparados fora do owner e transição de 5 ms. A integração com o ciclo WASAPI foi verificada com substitutos e preserva Stream. A ativação explícita da mistura do cabo já tem entrada própria no desktop. [Próxima entrega](NEXT_TASK.md).
 
 ## Fase 6 — ajustes e efeitos no teste de microfone
 

@@ -2,6 +2,12 @@
 
 A [validação integrada local de 24/11](PHYSICAL_VALIDATION.md) reúne a regressão Release no Windows real, o ensaio de leitura dos medidores, a pré-verificação do VB-CABLE e a matriz de testes físicos pendentes por fase.
 
+## Fonte por processo e rota Personal agregada
+
+Os substitutos WASAPI verificam ativação e formato da árvore escolhida, identidade por PID e criação, nenhuma chamada de Start na consulta, cancelamento, descarte da captura inválida, liberação antes de entregar amostras e retenção do owner diante de limpeza incerta. O ensaio agregado usa pares e seis padrões injetados. Alterar um pino alternativo para padrão invalida a geração. O relógio injetado verifica expiração irreversível da evidência. Os owners sintéticos entregam PCM processado por mais de cinco segundos simulados e devolvem com SILENT o buffer adquirido durante uma revogação.
+
+As provas Explicit de hardware conservam suas regras de consentimento. Essa regressão cobre o contrato dos substitutos. A compatibilidade nativa por build e a duração de monitoramento sob drift real são medidas próprias.
+
 ## Revogação por pacote e efeitos no barramento Personal
 
 Os testes injetam perda de isolamento e exceção do observador depois de adquirir um buffer, bem como cancelamento e expiração durante a última consulta antes de `ReleaseBuffer`. Verificam a devolução com `SILENT`, ausência de novas entregas, parada e conservação da quarentena se a liberação falhar. Uma geração nova recebe outra cadeia DSP. Os casos sintéticos medem transições, bypass, proteção de pico, parâmetros concorrentes, alocações e isolamento de Personal em relação a Stream.

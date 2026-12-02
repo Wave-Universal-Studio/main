@@ -2,6 +2,12 @@
 
 ## Em desenvolvimento
 
+### Fontes WASAPI e monitor Personal
+
+- Verifica no desktop se o Windows consegue preparar a fonte por processo para o PID selecionado. A captura da árvore possui API interna explícita e fica em repouso durante a verificação.
+- Monitora a mistura autorizada do cabo dedicado em Personal, com headset explícito, bypass inicial e efeitos atualizáveis pelos perfis do desktop.
+- Encerra a rota agregada após revogação, mudança de dispositivos, falha de relógio, descontinuidade ou margem insuficiente da FIFO nominal.
+
 ### Revogação de entrega Personal e efeitos no motor
 
 - O owner reconfere a autorização da geração até a devolução de cada buffer. Prazo ou cancelamento durante a última consulta ainda impedem a entrega de PCM.
