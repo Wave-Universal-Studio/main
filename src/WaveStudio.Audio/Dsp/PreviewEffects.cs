@@ -27,6 +27,12 @@ internal sealed class PreviewEffects
     {
         left = Sanitize(left);
         if (stereo) right = Sanitize(right);
+        ProcessSanitized(ref left, ref right, stereo, level);
+    }
+
+    // O chamador já protegeu a entrada. Uma etapa anterior da cadeia pode ter aplicado ganho.
+    internal void ProcessSanitized(ref float left, ref float right, bool stereo, float level)
+    {
         if (equalizer is not null)
         {
             left = equalizer.Process(left, 0);
@@ -40,7 +46,7 @@ internal sealed class PreviewEffects
 
     private float Sanitize(float sample)
     {
-        if (float.IsFinite(sample) && MathF.Abs(sample) <= 1e12f) return sample;
+        if (PreviewDsp.IsValidSample(sample)) return sample;
         Interlocked.Increment(ref sanitized);
         return 0;
     }
