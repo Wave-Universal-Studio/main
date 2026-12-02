@@ -58,7 +58,7 @@ internal sealed class NativeProcessLoopbackClient(AudioClient client) : IProcess
             .GetAwaiter().GetResult());
     }
 
-    public int Prepare()
+    public void Prepare()
     {
         // Formato PCM explícito do exemplo ApplicationLoopback da Microsoft. A NAudio 3.1 orienta
         // usar Loopback e EventCallback no dispositivo virtual, sem solicitar conversores do endpoint.
@@ -67,7 +67,7 @@ internal sealed class NativeProcessLoopbackClient(AudioClient client) : IProcess
             0, 0, format, Guid.Empty);
         ready = new EventWaitHandle(false, EventResetMode.AutoReset);
         client.SetEventHandle(ready.SafeWaitHandle.DangerousGetHandle());
-        return client.BufferSize;
+        // GetBufferSize pode ser inválido antes do primeiro evento de captura (crbug.com/411452039).
     }
 
     public IWasapiCapturePackets OpenPackets() => new NativeProcessLoopbackPackets(client.AudioCaptureClient);

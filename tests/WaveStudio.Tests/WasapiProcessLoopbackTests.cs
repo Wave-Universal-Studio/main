@@ -27,20 +27,20 @@ public sealed class WasapiProcessLoopbackTests
         Assert.Equal(44100, WasapiProcessLoopback.Format.SampleRate);
         Assert.Equal(16, WasapiProcessLoopback.Format.ContainerBits);
         Assert.Equal(2, WasapiProcessLoopback.Format.Channels);
-        Assert.Equal(32, result.BufferCapacityFrames);
         Assert.Equal(["prepare", "open", "dispose-packets", "dispose"], client.Calls);
         Assert.True(process.Disposed);
     }
 
     [Theory]
     [InlineData(unchecked((int)0x80004001), true)]
+    [InlineData(unchecked((int)0x80004002), true)]
     [InlineData(unchecked((int)0x80070032), true)]
     [InlineData(unchecked((int)0x80070057), false)]
     [InlineData(unchecked((int)0x88890010), false)]
     public async Task GetActualActivationFailure(int resultCode, bool unsupported)
     {
         var process = new FakeProcess(Target);
-        var loopback = new WasapiProcessLoopback(_ => process, _ => throw new COMException("Falha nativa.", resultCode));
+        var loopback = new WasapiProcessLoopback(_ => process, _ => throw Marshal.GetExceptionForHR(resultCode, new nint(-1))!);
         var result = await loopback.ProbeAsync(Target, Token);
 
         Assert.Equal(unsupported ? ProcessLoopbackStatus.Unsupported : ProcessLoopbackStatus.ActivationFailed, result.Status);
@@ -214,7 +214,7 @@ public sealed class WasapiProcessLoopbackTests
     {
         var process = new FakeProcess(Target);
         using var client = new FakeClient();
-        client.Packets.AnnouncedFrames = 33;
+        client.Packets.AnnouncedFrames = WasapiProcessLoopback.SampleRate + 1;
         client.Ready.Set();
         var loopback = new WasapiProcessLoopback(_ => process, _ => client);
 
@@ -272,7 +272,7 @@ public sealed class WasapiProcessLoopbackTests
 
         Assert.Equal(ProcessLoopbackStatus.CleanupFailed, result.Status);
         Assert.Equal(client.Packets.ReleaseResult, result.HResult);
-        Assert.Equal("release", client.Calls[^1]);
+        Assert.Equal(["prepare", "open", "start", "next", "get", "release", "stop"], client.Calls);
         Assert.Equal(ProcessLoopbackStatus.Busy, (await loopback.ProbeAsync(Target, Token)).Status);
     }
 
@@ -297,7 +297,7 @@ public sealed class WasapiProcessLoopbackTests
         public WaitHandle CaptureReady => Ready;
         public Action? OnStart { get; init; }
         public Action? OnPrepare { get; init; }
-        public int Prepare() { WriteCall("prepare"); OnPrepare?.Invoke(); return 32; }
+        public void Prepare() { WriteCall("prepare"); OnPrepare?.Invoke(); }
         public IWasapiCapturePackets OpenPackets() { WriteCall("open"); return Packets; }
         public void Start() { WriteCall("start"); OnStart?.Invoke(); }
         public void Stop() => WriteCall("stop");
