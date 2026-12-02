@@ -33,8 +33,11 @@ internal sealed class AdvancedPreviewPanel : UserControl
     private readonly CheckBox limiter = Toggle("EnableLimiter");
     private readonly NumericUpDown ceiling = Number("Ceiling", -24, 0, -1);
     private readonly NumericUpDown limiterRelease = Number("LimiterRelease", 1, 500, 80);
+    private readonly ParametricResponsePlot response = new();
+    private readonly Label responseText = new() { AutoSize = true, Dock = DockStyle.Top };
     private readonly FlowLayoutPanel filterEditor;
     private bool bindingFilter;
+    private int? recordedSampleRate;
 
     internal AdvancedPreviewPanel()
     {
@@ -50,7 +53,13 @@ internal sealed class AdvancedPreviewPanel : UserControl
             filters.Columns[0].Width = Math.Max(1, filters.ClientSize.Width - SystemInformation.VerticalScrollBarWidth);
 
         filterEditor = Flow(filterEnabled, Field(filterType), Field(frequency), Field(gain), Field(q));
-        var eq = Section("Equalizer", Flow(equalizer, Field(preamp)), filters, Flow(add, remove), filterEditor);
+        response.ClientSizeChanged += (_, _) =>
+        {
+            var maximum = new Size(Math.Max(1, response.ClientSize.Width), 0);
+            if (responseText.MaximumSize != maximum) responseText.MaximumSize = maximum;
+        };
+        var eq = Section("Equalizer", Flow(equalizer, Field(preamp)), filters, Flow(add, remove), filterEditor,
+            response, responseText);
         var dynamics = Section("Dynamics",
             Flow(compressor, Field(threshold), Field(ratio), Field(attack), Field(compressorRelease)),
             Flow(limiter, Field(ceiling), Field(limiterRelease)));
@@ -63,29 +72,42 @@ internal sealed class AdvancedPreviewPanel : UserControl
         filterType.SelectedIndexChanged += (_, _) => EditSelectedFilter();
         foreach (var number in new[] { frequency, gain, q })
             number.ValueChanged += (_, _) => EditSelectedFilter();
-        foreach (var toggle in new[] { equalizer, compressor, limiter })
+        equalizer.CheckedChanged += (_, _) => NotifyEqualizerChanged();
+        preamp.ValueChanged += (_, _) => NotifyEqualizerChanged();
+        foreach (var toggle in new[] { compressor, limiter })
             toggle.CheckedChanged += (_, _) => NotifySettingsChanged();
-        foreach (var number in new[] { preamp, threshold, ratio, attack, compressorRelease, ceiling, limiterRelease })
+        foreach (var number in new[] { threshold, ratio, attack, compressorRelease, ceiling, limiterRelease })
             number.ValueChanged += (_, _) => NotifySettingsChanged();
 
         LoadSelectedFilter();
+        UpdateResponse();
     }
 
     internal event EventHandler? SettingsChanged;
+
+    internal void SetRecordedSampleRate(int? rate)
+    {
+        if (recordedSampleRate == rate) return;
+        recordedSampleRate = rate;
+        UpdateResponse();
+    }
 
     internal bool HasEffects =>
         (equalizer.Checked && (preamp.Value != 0 ||
             filters.Items.Cast<ListViewItem>().Any(item => SettingsOf(item).IsActive))) ||
         (compressor.Checked && ratio.Value > 1) || limiter.Checked;
 
-    internal (ParametricEqualizerSettings Equalizer, CompressorSettings Compressor, LimiterSettings Limiter) Snapshot()
+    internal (ParametricEqualizerSettings Equalizer, CompressorSettings Compressor, LimiterSettings Limiter) Snapshot() =>
+        (SnapshotEqualizer(),
+            new(compressor.Checked, (double)threshold.Value, (double)ratio.Value, (double)attack.Value, (double)compressorRelease.Value),
+            new(limiter.Checked, (double)ceiling.Value, (double)limiterRelease.Value));
+
+    private ParametricEqualizerSettings SnapshotEqualizer()
     {
         var selected = SelectedFilter;
         var entries = filters.Items.Cast<ListViewItem>()
             .Select(item => item == selected ? ReadFilterEditor() : SettingsOf(item));
-        return (new(equalizer.Checked, entries, (double)preamp.Value),
-            new(compressor.Checked, (double)threshold.Value, (double)ratio.Value, (double)attack.Value, (double)compressorRelease.Value),
-            new(limiter.Checked, (double)ceiling.Value, (double)limiterRelease.Value));
+        return new(equalizer.Checked, entries, (double)preamp.Value);
     }
 
     private ListViewItem? SelectedFilter =>
@@ -101,7 +123,7 @@ internal sealed class AdvancedPreviewPanel : UserControl
         item.Selected = true;
         item.EnsureVisible();
         LoadSelectedFilter();
-        NotifySettingsChanged();
+        NotifyEqualizerChanged();
     }
 
     private void RemoveFilter()
@@ -113,7 +135,7 @@ internal sealed class AdvancedPreviewPanel : UserControl
         if (filters.Items.Count > 0)
             filters.Items[Math.Min(index, filters.Items.Count - 1)].Selected = true;
         LoadSelectedFilter();
-        NotifySettingsChanged();
+        NotifyEqualizerChanged();
     }
 
     private void LoadSelectedFilter()
@@ -150,7 +172,7 @@ internal sealed class AdvancedPreviewPanel : UserControl
         selected.Tag = settings;
         selected.Text = FilterSummary(settings);
         gain.Enabled = HasFilterGain;
-        NotifySettingsChanged();
+        NotifyEqualizerChanged();
     }
 
     private bool HasFilterGain => ParametricFilterSettings.HasGain(((FilterChoice)filterType.SelectedItem!).Type);
@@ -158,6 +180,18 @@ internal sealed class AdvancedPreviewPanel : UserControl
     private ParametricFilterSettings ReadFilterEditor() =>
         new(((FilterChoice)filterType.SelectedItem!).Type, (double)frequency.Value, (double)gain.Value,
             (double)q.Value, filterEnabled.Checked);
+
+    private void NotifyEqualizerChanged()
+    {
+        UpdateResponse();
+        NotifySettingsChanged();
+    }
+
+    private void UpdateResponse()
+    {
+        response.ShowResponse(SnapshotEqualizer(), recordedSampleRate);
+        responseText.Text = response.AccessibleDescription;
+    }
 
     private void NotifySettingsChanged() => SettingsChanged?.Invoke(this, EventArgs.Empty);
 

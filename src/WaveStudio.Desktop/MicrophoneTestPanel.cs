@@ -144,6 +144,7 @@ internal sealed class MicrophoneTestPanel : UserControl
             : inputFormat is not null && GraphicEqualizerSettings.SupportsRate(inputFormat.SampleRate);
         equalizer.SetAvailability(eqSupported, stopped || pending != 0 || busy);
         playEqualized.Enabled = play.Enabled && eqSupported && equalizer.Activate.Checked;
+        advanced.SetRecordedSampleRate(value.RecordedSampleRate);
         advanced.Enabled = !stopped && pending == 0 && !busy && eqSupported;
         playWithEffects.Enabled = play.Enabled && eqSupported && advanced.HasEffects;
         clear.Enabled = pending == 0 && !stopped && value.CanClear;
