@@ -12,6 +12,8 @@ O `NativeBusRouteReadinessService` aplica a política de rota explícita cabo si
 
 O preparo reserva exclusão de operação sem consumir a geração reservada à entrega. A confirmação final reaplica o inventário da rota e os papéis padrão. Um retorno pendente preserva o trabalho e a conclusão cooperativa da MTA. Enquanto o owner segura recursos, o interlock impede outra operação de assumir o transporte. A prontidão não concede autorização de Start nem roteia para Stream.
 
+A aba Roteamento apresenta a prontidão Personal junto da seleção do cabo simples. A revisão da seleção é invalidada antes de publicar mudanças, e a geração de entrega é alocada pelo interlock do motor. O painel cancela e acompanha a finalização mesmo depois de a seleção antiga perder validade. Uma falha de liberação continua sinalizada como quarentena até o encerramento. A preparação explícita usa os mesmos clientes não persistentes e termina sem Start.
+
 ## F5-I2C4 — corte QPC com os serviços dos owners preparados
 
 `OwnedBusScheduler.CreatePrepared` reserva a geração e o guard na MTA proprietária antes de obter os serviços. A captura e o render conferem endpoint, geração e formato PCM negociado. Cada owner usa `GetService` para obter o clock e seu serviço de pacotes do mesmo cliente WASAPI. O scheduler lê `IAudioClock.GetPosition` de cada owner e depois usa `WasapiTime.Now100ns` como referência comum do corte. As posições continuam em unidades de cada dispositivo. HRESULT e frequência passam pelo adaptador existente antes da entrega de PCM. O corte usa área pré-alocada. A rota nativa recusa amostras e referência QPC injetadas. [Contrato de IAudioClock.GetPosition](https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudioclock-getposition).

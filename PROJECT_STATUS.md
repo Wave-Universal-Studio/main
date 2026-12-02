@@ -2,6 +2,12 @@
 
 Atualizado em 01/12/2026.
 
+## Fase 5 — prontidão Personal no desktop
+
+Na aba **Roteamento**, a seleção do par ativo do cabo simples e da saída física habilita **Verificar compatibilidade** e **Preparar sem áudio**. A primeira consulta capacidade. A segunda autoriza explicitamente a preparação e só confirma o resultado após a liberação. A troca de seleção, atualização de dispositivos, saída da aba e fechamento invalidam a consulta. Prazo/cancelamento pendente conservam a exclusão, e a quarentena permanece visível após trocar a seleção.
+
+A integração do painel usa o serviço F5-I2D e recursos pt-BR, en-US e es-ES. Formatos, relógios em movimento, entrega PCM e demais barramentos têm critérios próprios. Os aceites físicos de F2/F3 permanecem registrados.
+
 ## F5-I2D — prontidão nativa da rota Personal
 
 O serviço verifica a rota explícita de captura do cabo simples para a saída física Personal. A consulta de compatibilidade lê a topologia e os formatos. A preparação autorizada reutiliza o coordenador MTA e o interlock para inicializar os clientes não persistentes, consultar os serviços de relógio em repouso, revalidar a rota e liberar os recursos. O serviço termina antes de preencher buffers ou iniciar streams. Preparar uma rota não consome a geração de entrega e o sinal do cabo continua agregado.

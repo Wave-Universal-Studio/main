@@ -1379,4 +1379,70 @@ Output: {2}{3}</value>
   <data name="MicrophoneTestPanel.StopRecording" xml:space="preserve">
     <value>S&amp;top recording</value>
   </data>
+  <data name="PersonalReadiness.Status" xml:space="preserve">
+    <value>Personal route</value>
+  </data>
+  <data name="PersonalReadiness.Check" xml:space="preserve">
+    <value>Check compatibility</value>
+  </data>
+  <data name="PersonalReadiness.Prepare" xml:space="preserve">
+    <value>Prepare without audio</value>
+  </data>
+  <data name="PersonalReadiness.Cancel" xml:space="preserve">
+    <value>Cancel check</value>
+  </data>
+  <data name="PersonalReadiness.SelectCable" xml:space="preserve">
+    <value>Select the active single-cable pair and the physical output.</value>
+  </data>
+  <data name="PersonalReadiness.SingleOnly" xml:space="preserve">
+    <value>Personal route preparation is available for the single cable.</value>
+  </data>
+  <data name="PersonalReadiness.ReadyToCheck" xml:space="preserve">
+    <value>Check compatibility or prepare the devices while idle.</value>
+  </data>
+  <data name="PersonalReadiness.Checking" xml:space="preserve">
+    <value>Checking the selected route.</value>
+  </data>
+  <data name="PersonalReadiness.Preparing" xml:space="preserve">
+    <value>Preparing the devices without starting streams.</value>
+  </data>
+  <data name="PersonalReadiness.Canceling" xml:space="preserve">
+    <value>Cancellation requested. Waiting for resources to be released.</value>
+  </data>
+  <data name="PersonalReadiness.InvalidRoute" xml:space="preserve">
+    <value>The selected route is unavailable or incompatible.</value>
+  </data>
+  <data name="PersonalReadiness.Compatible" xml:space="preserve">
+    <value>Compatibility confirmed for the current selection.</value>
+  </data>
+  <data name="PersonalReadiness.Prepared" xml:space="preserve">
+    <value>Preparation confirmed. Resources were released and the streams are still stopped.</value>
+  </data>
+  <data name="PersonalReadiness.Stale" xml:space="preserve">
+    <value>The route changed during the check. Verify the selection.</value>
+  </data>
+  <data name="PersonalReadiness.Canceled" xml:space="preserve">
+    <value>Check canceled.</value>
+  </data>
+  <data name="PersonalReadiness.Deadline" xml:space="preserve">
+    <value>The check timed out.</value>
+  </data>
+  <data name="PersonalReadiness.InterlockDenied" xml:space="preserve">
+    <value>The transport is busy. Wait for the current operation to finish.</value>
+  </data>
+  <data name="PersonalReadiness.ClockUnavailable" xml:space="preserve">
+    <value>The clock service could not be verified while idle.</value>
+  </data>
+  <data name="PersonalReadiness.PreparationFailed" xml:space="preserve">
+    <value>The route could not be checked or prepared.</value>
+  </data>
+  <data name="PersonalReadiness.CleanupUncertain" xml:space="preserve">
+    <value>Resource release could not be confirmed. The route stays blocked until Wave Studio closes.</value>
+  </data>
+  <data name="PersonalReadiness.DeadlinePending" xml:space="preserve">
+    <value>The deadline expired. Waiting for the native call to finish.</value>
+  </data>
+  <data name="PersonalReadiness.CancellationPending" xml:space="preserve">
+    <value>Cancellation received. Waiting for the native call to finish.</value>
+  </data>
 </root>

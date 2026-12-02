@@ -1,4 +1,5 @@
 using WaveStudio.Audio;
+using WaveStudio.Audio.Localization;
 using WaveStudio.Desktop;
 using Xunit;
 
@@ -30,7 +31,8 @@ public sealed class ExternalRouteReadinessUiTests
         Assert.True(instructions.ReadOnly);
         Assert.Contains("quietude", instructions.Text);
         Assert.Contains("https://obsproject.com/", instructions.Text);
-        Assert.Equal(ExternalRouteText.RefreshButton, Assert.Single(PreferencesUiTests.Descendants(panel).OfType<Button>()).Text);
+        Assert.Equal(4, PreferencesUiTests.Descendants(panel).OfType<Button>().Count());
+        Assert.Contains(PreferencesUiTests.Descendants(panel).OfType<Button>(), x => x.Text == ExternalRouteText.RefreshButton);
         Assert.All(PreferencesUiTests.Descendants(panel).OfType<ComboBox>(), x => Assert.False(string.IsNullOrWhiteSpace(x.AccessibleName)));
 
         using var newPanel = new ExternalRouteReadinessPanel(service);
@@ -92,7 +94,7 @@ public sealed class ExternalRouteReadinessUiTests
         pending.SetResult(ExternalRouteReadinessTests.Fixture());
         await stop;
         Assert.Empty(Choices(panel, ExternalRouteText.Headset).Items);
-        Assert.False(Assert.Single(PreferencesUiTests.Descendants(panel).OfType<Button>()).Enabled);
+        Assert.All(PreferencesUiTests.Descendants(panel).OfType<Button>(), button => Assert.False(button.Enabled));
     });
 
     [Fact]
@@ -112,6 +114,138 @@ public sealed class ExternalRouteReadinessUiTests
         Assert.Equal(0, Choices(panel, ExternalRouteText.BrowserCapture).SelectedIndex);
         await panel.StopAsync();
     });
+
+    [Fact]
+    public Task PersonalChecksUseTheExplicitCableAndOnlyPrepareOnItsOwnCommand() => PreferencesUiTests.OnSta(async () =>
+    {
+        var calls = new List<(NativeBusRouteRequest Route, bool Prepare)>();
+        using var panel = new ExternalRouteReadinessPanel(ExternalRouteReadinessTests.Service(ExternalRouteReadinessTests.Fixture()),
+            (route, current, _, _, prepare) =>
+            {
+                Assert.True(current(route.Generation));
+                calls.Add((route, prepare));
+                return Task.FromResult(new NativeBusReadiness(route.Generation,
+                    prepare ? NativeBusReadinessStatus.Prepared : NativeBusReadinessStatus.Compatible));
+            });
+        using var host = Show(panel);
+        var check = PersonalButton(panel, "Check");
+        var prepare = PersonalButton(panel, "Prepare");
+        Assert.False(check.Enabled);
+        Assert.False(prepare.Enabled);
+        await ShowValidPersonalSelection(panel);
+        Assert.Empty(calls);
+        check.PerformClick();
+        Assert.Contains(StudioStrings.Get("PersonalReadiness.Compatible"), PersonalStatus(panel).Text);
+        prepare.PerformClick();
+        Assert.Contains(StudioStrings.Get("PersonalReadiness.Prepared"), PersonalStatus(panel).Text);
+        Assert.Equal(new[] { false, true }, calls.Select(item => item.Prepare));
+        Assert.All(calls, item =>
+        {
+            Assert.Equal("single-extra", item.Route.CableRender);
+            Assert.Equal("single-out", item.Route.CableCapture);
+            Assert.Equal("headset", item.Route.Headset);
+        });
+        Assert.True(calls[1].Route.Generation > calls[0].Route.Generation);
+        await panel.StopAsync();
+    });
+
+    [Fact]
+    public Task SelectionInvalidationDiscardsStaleSuccessAndWaitsForTheOldOwner() => PreferencesUiTests.OnSta(async () =>
+    {
+        var finish = new TaskCompletionSource<NativeBusReadiness>(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationToken token = default;
+        Func<long, bool> isCurrent = _ => false;
+        long engineGeneration = 0;
+        using var panel = new ExternalRouteReadinessPanel(ExternalRouteReadinessTests.Service(ExternalRouteReadinessTests.Fixture()),
+            (route, current, _, ct, _) =>
+            {
+                token = ct;
+                isCurrent = current;
+                engineGeneration = route.Generation;
+                return Task.FromResult(new NativeBusReadiness(route.Generation, NativeBusReadinessStatus.DeadlinePending,
+                    Completion: finish.Task));
+            });
+        using var host = Show(panel);
+        await ShowValidPersonalSelection(panel);
+        var prepare = PersonalButton(panel, "Prepare");
+        prepare.PerformClick();
+        Assert.True(isCurrent(engineGeneration));
+        Assert.Contains(StudioStrings.Get("PersonalReadiness.DeadlinePending"), PersonalStatus(panel).Text);
+        panel.InvalidateInventory();
+        Assert.True(token.IsCancellationRequested);
+        Assert.False(isCurrent(engineGeneration));
+        Assert.False(prepare.Enabled);
+        finish.SetResult(new(engineGeneration, NativeBusReadinessStatus.Prepared));
+        await PreferencesUiTests.PumpUntilAsync(() => prepare.Enabled);
+        Assert.DoesNotContain(StudioStrings.Get("PersonalReadiness.Prepared"), PersonalStatus(panel).Text);
+        await panel.StopAsync();
+    });
+
+    [Fact]
+    public Task PersonalCancellationPreservesQuarantineAcrossInventoryRefresh() => PreferencesUiTests.OnSta(async () =>
+    {
+        var finish = new TaskCompletionSource<NativeBusReadiness>(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationToken token = default;
+        long engineGeneration = 0;
+        using var panel = new ExternalRouteReadinessPanel(ExternalRouteReadinessTests.Service(ExternalRouteReadinessTests.Fixture()),
+            (route, _, _, ct, _) =>
+            {
+                token = ct;
+                engineGeneration = route.Generation;
+                return Task.FromResult(new NativeBusReadiness(route.Generation, NativeBusReadinessStatus.CancellationPending,
+                    Completion: finish.Task));
+            });
+        using var host = Show(panel);
+        await ShowValidPersonalSelection(panel);
+        PersonalButton(panel, "Prepare").PerformClick();
+        PersonalButton(panel, "Cancel").PerformClick();
+        Assert.True(token.IsCancellationRequested);
+        Assert.False(PersonalButton(panel, "Prepare").Enabled);
+        finish.SetResult(new(engineGeneration, NativeBusReadinessStatus.CleanupUncertain));
+        await PreferencesUiTests.PumpUntilAsync(() => PersonalStatus(panel).Text.Contains(StudioStrings.Get("PersonalReadiness.CleanupUncertain")));
+        panel.InvalidateInventory();
+        Assert.Contains(StudioStrings.Get("PersonalReadiness.CleanupUncertain"), PersonalStatus(panel).Text);
+        Assert.False(PersonalButton(panel, "Check").Enabled);
+        await panel.StopAsync();
+    });
+
+    [Fact]
+    public Task ClosingCancelsPersonalAndAwaitsTheNativeCompletion() => PreferencesUiTests.OnSta(async () =>
+    {
+        var finish = new TaskCompletionSource<NativeBusReadiness>(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationToken token = default;
+        long engineGeneration = 0;
+        using var panel = new ExternalRouteReadinessPanel(ExternalRouteReadinessTests.Service(ExternalRouteReadinessTests.Fixture()),
+            (route, _, _, ct, _) =>
+            {
+                token = ct;
+                engineGeneration = route.Generation;
+                return Task.FromResult(new NativeBusReadiness(route.Generation, NativeBusReadinessStatus.DeadlinePending,
+                    Completion: finish.Task));
+            });
+        using var host = Show(panel);
+        await ShowValidPersonalSelection(panel);
+        PersonalButton(panel, "Prepare").PerformClick();
+        var stopping = panel.StopAsync();
+        Assert.True(token.IsCancellationRequested);
+        Assert.False(stopping.IsCompleted);
+        finish.SetResult(new(engineGeneration, NativeBusReadinessStatus.Canceled));
+        await stopping;
+        Assert.All(PreferencesUiTests.Descendants(panel).OfType<Button>(), button => Assert.False(button.Enabled));
+    });
+
+    private static async Task ShowValidPersonalSelection(ExternalRouteReadinessPanel panel)
+    {
+        panel.SetActive(true);
+        await PreferencesUiTests.PumpUntilAsync(() => Choices(panel, ExternalRouteText.Headset).Items.Count > 1);
+        SelectSingleCable(panel);
+        await PreferencesUiTests.PumpUntilAsync(() => PersonalButton(panel, "Check").Enabled);
+    }
+
+    private static Button PersonalButton(Control panel, string key) => PreferencesUiTests.Descendants(panel).OfType<Button>()
+        .Single(button => button.Text == StudioStrings.Get("PersonalReadiness." + key));
+
+    private static Label PersonalStatus(Control panel) => Status(panel, StudioStrings.Get("PersonalReadiness.Status"));
 
     private static Form Show(Control panel)
     {

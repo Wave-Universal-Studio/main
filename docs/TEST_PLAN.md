@@ -30,6 +30,8 @@ Os casos dirigidos exercitam compatibilidade, preparo explícito, conflito de se
 
 A consulta passiva também foi executada no Windows local com os três pinos selecionados e autorização de preparação desligada. O serviço retornou `Compatible` e `Confirmed`, sem conclusão pendente.
 
+Os testes STA da aba Roteamento verificam a seleção explícita, a distinção entre consulta e autorização de preparo, a invalidação antes de aceitar um resultado atrasado e a espera de encerramento durante trabalho nativo pendente. Também conferem que a mudança de seleção não elimina a indicação de quarentena.
+
 ## F5-I2C4 — clocks de clientes preparados
 
 Os testes dirigidos verificam a ordem de leitura dos clocks antes do QPC, o primeiro corte sem PCM, HRESULT negativo e incerto, falha de leitura, formato PCM, geração, recusa de tempo e pacotes injetados no caminho nativo, rollback de aquisição, liberação independente de owners e quarentena do guard. Os substitutos exercitam as interfaces e a MTA. O hardware não é inicializado nesta suíte.

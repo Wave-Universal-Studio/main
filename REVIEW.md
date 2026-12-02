@@ -486,3 +486,7 @@ A revisão do OBS independente encontrou a possibilidade de uma consulta durante
 ## 01/12/2026 — revisão F5-I2D
 
 A revisão independente apontou prazo sem resposta com COM pendente, consumo da geração de entrega no preparo e risco de confirmação com topologia obsoleta. O retorno passou a sinalizar trabalho pendente e conservar sua conclusão, o interlock passou a separar o preparo do consumo de geração e a verificação final compara os pinos selecionados, adaptadores, conexões e padrões. As provas automatizadas preservam o escopo de capacidades em repouso e a quarentena quando a liberação falha.
+
+## 01/12/2026 — integração da prontidão Personal ao desktop
+
+A revisão identificou uma janela entre mudar a seleção e invalidar a revisão do owner. O painel agora avança a revisão antes de alterar a seleção, ocultar a aba ou iniciar o encerramento. Os testes STA confirmam a autorização explícita, o descarte de resultados obsoletos, a manutenção da quarentena e a espera no fechamento. Os builds Windows x64 Debug e Release e os 36 testes dirigidos passaram sem falhas. As três traduções permanecem completas.

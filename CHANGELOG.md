@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### 2026-12-01 — prontidão Personal no desktop
+
+- A aba Roteamento verifica a compatibilidade e prepara a rota Personal sem áudio a partir da seleção atual. O painel distingue cancelamento, prazo pendente, liberação e quarentena.
+
 ### 2026-12-01 — prontidão nativa F5-I2D
 
 - A rota explícita de cabo simples para Personal pode verificar compatibilidade e preparar os serviços WASAPI com autorização, sem Start ou PCM.

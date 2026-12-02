@@ -1377,4 +1377,70 @@ Saída: {2}{3}</value>
   <data name="MicrophoneTestPanel.StopRecording" xml:space="preserve">
     <value>&amp;Parar</value>
   </data>
+  <data name="PersonalReadiness.Status" xml:space="preserve">
+    <value>Rota Personal</value>
+  </data>
+  <data name="PersonalReadiness.Check" xml:space="preserve">
+    <value>Verificar compatibilidade</value>
+  </data>
+  <data name="PersonalReadiness.Prepare" xml:space="preserve">
+    <value>Preparar sem áudio</value>
+  </data>
+  <data name="PersonalReadiness.Cancel" xml:space="preserve">
+    <value>Cancelar verificação</value>
+  </data>
+  <data name="PersonalReadiness.SelectCable" xml:space="preserve">
+    <value>Selecione o par ativo do cabo simples e a saída física.</value>
+  </data>
+  <data name="PersonalReadiness.SingleOnly" xml:space="preserve">
+    <value>A preparação Personal está disponível para o cabo simples.</value>
+  </data>
+  <data name="PersonalReadiness.ReadyToCheck" xml:space="preserve">
+    <value>Verifique a compatibilidade ou prepare os dispositivos em repouso.</value>
+  </data>
+  <data name="PersonalReadiness.Checking" xml:space="preserve">
+    <value>Verificando a rota selecionada.</value>
+  </data>
+  <data name="PersonalReadiness.Preparing" xml:space="preserve">
+    <value>Preparando os dispositivos sem iniciar streams.</value>
+  </data>
+  <data name="PersonalReadiness.Canceling" xml:space="preserve">
+    <value>Cancelamento solicitado. Aguardando a liberação dos recursos.</value>
+  </data>
+  <data name="PersonalReadiness.InvalidRoute" xml:space="preserve">
+    <value>A rota selecionada está indisponível ou incompatível.</value>
+  </data>
+  <data name="PersonalReadiness.Compatible" xml:space="preserve">
+    <value>Compatibilidade confirmada para a seleção atual.</value>
+  </data>
+  <data name="PersonalReadiness.Prepared" xml:space="preserve">
+    <value>Preparação confirmada. Os recursos foram liberados e os streams continuam parados.</value>
+  </data>
+  <data name="PersonalReadiness.Stale" xml:space="preserve">
+    <value>A rota mudou durante a verificação. Confira a seleção.</value>
+  </data>
+  <data name="PersonalReadiness.Canceled" xml:space="preserve">
+    <value>Verificação cancelada.</value>
+  </data>
+  <data name="PersonalReadiness.Deadline" xml:space="preserve">
+    <value>Prazo da verificação encerrado.</value>
+  </data>
+  <data name="PersonalReadiness.InterlockDenied" xml:space="preserve">
+    <value>O transporte está ocupado. Aguarde a operação atual terminar.</value>
+  </data>
+  <data name="PersonalReadiness.ClockUnavailable" xml:space="preserve">
+    <value>O serviço de relógio não pôde ser verificado em repouso.</value>
+  </data>
+  <data name="PersonalReadiness.PreparationFailed" xml:space="preserve">
+    <value>Falha ao verificar ou preparar a rota.</value>
+  </data>
+  <data name="PersonalReadiness.CleanupUncertain" xml:space="preserve">
+    <value>Liberação não confirmada. A rota permanece bloqueada até fechar o Wave Studio.</value>
+  </data>
+  <data name="PersonalReadiness.DeadlinePending" xml:space="preserve">
+    <value>Prazo encerrado. Aguardando a conclusão da chamada nativa.</value>
+  </data>
+  <data name="PersonalReadiness.CancellationPending" xml:space="preserve">
+    <value>Cancelamento recebido. Aguardando a conclusão da chamada nativa.</value>
+  </data>
 </root>
