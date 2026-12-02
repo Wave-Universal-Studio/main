@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using WaveStudio.Audio;
+using WaveStudio.Audio.Dsp;
 using WaveStudio.Audio.Engine;
 using Xunit;
 
@@ -420,6 +421,36 @@ public sealed partial class OwnedWasapiBusSessionTests
         Assert.Null(rig.Guard.TryAcquire(AudioActivity.ShortDiagnostic));
     }
 
+    [Fact]
+    public async Task LiveEffectsProcessOnlyTheAuthorizedPersonalOutput()
+    {
+        var effects = new LivePlaybackEffects(48000, 1);
+        effects.Publish(null, new(ParametricEqualizerSettings.Off, CompressorSettings.Off, new(true, -24)), bypass: false);
+        var rig = new Rig();
+
+        await Run(rig, 1, TestContext.Current.CancellationToken, personalEffects: effects);
+
+        Assert.Equal(2, rig.OutputSamples.Count);
+        Assert.InRange(rig.OutputPeaks[0], 1, (int)Math.Round(32768 * Math.Pow(10, -24 / 20d)));
+        Assert.Equal(4096, rig.OutputPeaks[1]);
+
+        int opened = rig.OpenedGenerations.Count;
+        var reuse = await Run(rig, 2, TestContext.Current.CancellationToken, personalEffects: effects);
+        Assert.IsType<ArgumentException>(reuse.Failure);
+        Assert.Equal(opened, rig.OpenedGenerations.Count);
+        Assert.False(reuse.ResourcesRetained);
+    }
+
+    [Fact]
+    public async Task EffectsWithMismatchedFormatFailBeforeOpeningEndpoints()
+    {
+        var effects = new LivePlaybackEffects(44100, 1);
+        var rig = new Rig();
+
+        await Assert.ThrowsAsync<ArgumentException>(() => Run(rig, 1, TestContext.Current.CancellationToken, personalEffects: effects));
+        Assert.Empty(rig.OpenedGenerations);
+    }
+
     private sealed class ManualTime : TimeProvider
     {
         private long ticks;
@@ -429,14 +460,14 @@ public sealed partial class OwnedWasapiBusSessionTests
     }
 
     private static Task<OwnedWasapiBusResult> Run(Rig rig, long generation, CancellationToken token,
-        TimeSpan? duration = null, Func<long, bool>? isAuthorized = null, TimeSpan? startup = null, TimeProvider? time = null)
+        TimeSpan? duration = null, Func<long, bool>? isAuthorized = null, TimeSpan? startup = null, TimeProvider? time = null, LivePlaybackEffects? personalEffects = null)
     {
         MixSource Source(string id) => new(new(id, EndpointDirection.Capture, generation), Format,
             MixSourceKind.Game, MixOrigin.Discrete, ChannelPolicy.Preserve, new(0.5f), new(0.5f));
         TransportEndpoint Output(string id) => new(id, EndpointDirection.Playback, generation);
         return OwnedWasapiBusSession.RunAsync(generation, Format,
             [new(Source("game"), Pcm), new(Source("mic"), Pcm)],
-            [new(Output("personal"), MixBus.Personal, Pcm), new(Output("stream"), MixBus.Stream, Pcm)],
+            [new(Output("personal"), MixBus.Personal, Pcm, personalEffects), new(Output("stream"), MixBus.Stream, Pcm)],
             duration ?? Duration, startup ?? Duration, isAuthorized ?? (_ => true), rig.Guard, token, rig.Open, rig.ReadReference, time);
     }
 
@@ -448,6 +479,7 @@ public sealed partial class OwnedWasapiBusSessionTests
         internal List<ApartmentState> Apartments { get; } = [];
         internal List<long> OpenedGenerations { get; } = [];
         internal List<int> OutputSamples { get; } = [];
+        internal List<int> OutputPeaks { get; } = [];
         internal int ClockGroup { get; set; }
         internal int Sample { get; set; } = 4096;
         internal bool DivergentFormat { get; set; }
@@ -606,6 +638,10 @@ public sealed partial class OwnedWasapiBusSessionTests
                 byte[] sample = new byte[2];
                 Marshal.Copy(pointer + ((int)framesWritten - 1) * 2, sample, 0, sample.Length);
                 rig.OutputSamples.Add(BinaryPrimitives.ReadInt16LittleEndian(sample));
+                int peak = 0;
+                for (int frame = 0; frame < framesWritten; frame++)
+                    peak = Math.Max(peak, Math.Abs((int)Marshal.ReadInt16(pointer, frame * sizeof(short))));
+                rig.OutputPeaks.Add(peak);
             }
             Marshal.FreeHGlobal(pointer);
             pointer = 0;

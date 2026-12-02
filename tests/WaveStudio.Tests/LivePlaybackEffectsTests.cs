@@ -84,6 +84,7 @@ public sealed class LivePlaybackEffectsTests
     public void CrossfadeSpansFiveMillisecondsAndUsesOneWeightPerFrame()
     {
         var effects = new LivePlaybackEffects(Rate, 2);
+        effects.Process([0f, 0f]);
         effects.Publish(GraphicPreamp(-12), null, bypass: false);
         var audio = StereoConstant(FadeFrames + 1, .8f, -.2f);
 
@@ -110,6 +111,7 @@ public sealed class LivePlaybackEffectsTests
     public async Task PublicationDuringFadePreservesTransitionAndAppliesTheNewestSnapshot()
     {
         var effects = new LivePlaybackEffects(Rate, 2);
+        effects.Process([0f, 0f]);
         effects.Publish(GraphicPreamp(-12), null, bypass: false);
         var audio = StereoConstant(2 * FadeFrames + 1, .8f, -.2f);
         effects.Process(audio.AsSpan(0, 2 * 120));
@@ -153,13 +155,16 @@ public sealed class LivePlaybackEffectsTests
         Assert.Throws<ArgumentException>(() => effects.Process(partial));
         Assert.Equal(new[] { .8f, -.2f, .6f }, partial);
         effects.Process(partial.AsSpan(0, 2));
-        Assert.Equal(new[] { .8f, -.2f, .6f }, partial);
+        Assert.InRange(partial[0], .20094f, .20096f);
+        Assert.Equal(-partial[0] / 4, partial[1], 6);
+        Assert.Equal(.6f, partial[2]);
     }
 
     [Fact]
     public void LimitsAnOverloadedReplacementBeforeMixingTheFade()
     {
         var effects = new LivePlaybackEffects(Rate, 2);
+        effects.Process([0f, 0f]);
         var equalizer = new ParametricEqualizerSettings(true,
             Enumerable.Repeat(new ParametricFilterSettings(ParametricFilterType.LowShelf, 1000, 15), 16));
         effects.Publish(null, new(equalizer, CompressorSettings.Off, LimiterSettings.Off), bypass: false);

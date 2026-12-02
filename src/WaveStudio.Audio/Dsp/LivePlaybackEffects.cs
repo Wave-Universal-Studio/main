@@ -7,7 +7,8 @@ internal sealed class LivePlaybackEffects
     private PreparedEffects? pending;
     private PreparedEffects active = PreparedEffects.Bypass;
     private PreparedEffects? destination;
-    private int fadeFrame;
+    private int fadeFrame, boundToRender;
+    private bool started;
 
     internal int SampleRate { get; }
     internal int Channels { get; }
@@ -20,6 +21,8 @@ internal sealed class LivePlaybackEffects
         Channels = channels;
         fadeFrames = (int)Math.Ceiling(sampleRate * .005);
     }
+
+    internal bool TryBindToRender() => Interlocked.CompareExchange(ref boundToRender, 1, 0) == 0;
 
     // Chamada de controle. O owner recebe somente cadeias completas; uma publicação nova substitui a pendente.
     internal void Publish(GraphicEqualizerSettings? graphic, PreviewEffectsSettings? advanced, bool bypass)
@@ -49,7 +52,13 @@ internal sealed class LivePlaybackEffects
             throw new ArgumentException(null, nameof(interleaved));
         if (interleaved.IsEmpty) return;
 
-        StartFadeIfPending();
+        if (!started)
+        {
+            // O primeiro pacote já respeita os efeitos selecionados antes de Start.
+            active = Interlocked.Exchange(ref pending, null) ?? PreparedEffects.Bypass;
+            started = true;
+        }
+        else StartFadeIfPending();
         bool stereo = channels == 2;
         for (int offset = 0; offset < interleaved.Length; offset += channels)
         {
