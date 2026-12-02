@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### 2026-12-01 — preferências da prévia avançada
+
+- O teste de microfone guarda os ajustes de EQ paramétrico, compressor e limitador entre aberturas. A migração preserva os dois modos gráficos e seus perfis. A reprodução continua sob comando explícito.
+
 ### 2026-12-01 — Fase 6 no teste de microfone
 
 - A prévia gráfica oferece 10 e 31 bandas com quatro presets e perfis independentes, incluindo migração das configurações anteriores.

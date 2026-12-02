@@ -10,7 +10,7 @@ A partida do motor já exige autorização da geração e dois prazos. O desktop
 
 ## Próxima integração da Fase 6
 
-O [teste de microfone](docs/EQ_PREVIEW.md) já aplica os efeitos em PCM. A curva do EQ paramétrico usa a taxa do clipe e explica a referência e os limites da escala. O próximo passo independente de hardware é persistir os ajustes paramétricos e de dinâmica, preservando os perfis gráficos. A integração contínua deve reutilizar os processadores com estado por rota e verificar orçamento de processamento, bypass e transição de parâmetros após a admissão do transporte Personal.
+O [teste de microfone](docs/EQ_PREVIEW.md) já aplica os efeitos em PCM. A curva do EQ paramétrico usa a taxa do clipe e explica a referência e os limites da escala. Os ajustes avançados são restaurados entre aberturas a partir do esquema 5. A próxima integração liga os efeitos ao transporte Personal depois da admissão da Fase 5. Reutilizar os processadores com estado por rota e verificar orçamento, bypass e transição de parâmetros. A sequência do [plano mestre](docs/PRODUCT_MASTER_PLAN.md) mantém o tratamento de microfone e seus destinos após essa fronteira.
 
 ## Faixa local prioritária — F2/F3 (01/12/2026)
 

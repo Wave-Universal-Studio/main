@@ -4,13 +4,13 @@
 
 1. Em **Testar microfone**, conclua a captura curta habitual. **Ouvir gravação** reproduz a amostra original no dispositivo de saída selecionado.
 2. No equalizador, selecione **Básico (10 bandas)** ou **Avançado (31 bandas)**, ative o EQ e ajuste as bandas ou aplique **Neutro**, **Graves reforçados**, **Brilho** ou **Clareza vocal**. Use **Ouvir com EQ** para comparar. Cada modo guarda seus próprios ajustes, rascunho e perfis. Aplicar um preset altera o rascunho atual.
-3. Abra **Configurar efeitos avançados** e configure o EQ paramétrico com até 16 filtros e preamp, o compressor estéreo vinculado e/ou o limitador. **Ouvir com efeitos avançados** aplica esses ajustes ao mesmo trecho. A ação mantém o EQ gráfico fora da cadeia paramétrica e permite comparar com o original sem recapturar. Os efeitos avançados começam desligados e os ajustes valem para a sessão atual.
+3. Abra **Configurar efeitos avançados** e configure o EQ paramétrico com até 16 filtros e preamp, o compressor estéreo vinculado e/ou o limitador. **Ouvir com efeitos avançados** aplica esses ajustes ao mesmo trecho. A ação mantém o EQ gráfico fora da cadeia paramétrica e permite comparar com o original sem recapturar. Os efeitos avançados começam desligados na primeira abertura e recuperam os últimos ajustes nas seguintes.
 
 Os efeitos usam snapshots fixos durante cada reprodução e aceitam PCM16 ou float32 mono/estéreo a 44,1 ou 48 kHz. O original permanece disponível nas outras taxas já aceitas pelo teste. A cadeia avançada aplica EQ paramétrico, compressor, nível digital, limitador de pico por amostra e proteção final do formato. A indicação do limitador conta frames atenuados separadamente dos picos tratados pela proteção final. O EQ de 31 bandas calcula a margem espectral na inicialização da prévia, fora da leitura de áudio.
 
 A curva em **Prévia avançada** mostra a resposta do EQ paramétrico de 10 Hz a 20 kHz conforme os filtros e o preamp. Usa a taxa do clipe quando compatível e identifica a referência de 48 kHz antes da gravação. A legenda informa a resposta plana, a faixa de ganhos amostrada e os casos fora da escala do gráfico (−36 a +24 dB). O cálculo usa os parâmetros na interface. Compressor, limitador e conteúdo da gravação ficam fora da curva.
 
-As preferências gráficas são persistidas no esquema 4. Configurações válidas dos esquemas 1 a 3 preservam o modo de 10 bandas e os perfis existentes na migração. O trecho continua temporário em memória e é descartado conforme o ciclo do teste de microfone. Efeitos de áudio contínuo dependem do transporte da Fase 5.
+O esquema 5 guarda ajustes gráficos, filtros paramétricos, compressor e limitador. Configurações válidas dos esquemas 1 a 4 preservam os modos gráficos e os perfis existentes na migração. A restauração disponibiliza as configurações para o próximo clique em **Ouvir com efeitos avançados**. O trecho continua temporário em memória e é descartado conforme o ciclo do teste de microfone. Efeitos de áudio contínuo dependem do transporte da Fase 5.
 
 ## Histórico da prévia de 14/11/2026
 

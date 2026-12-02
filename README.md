@@ -30,7 +30,7 @@ O projeto está em fase **Alpha**: parte dos controles já funciona, enquanto os
 | **Roteamento externo** | Diagnóstico de dispositivos e pareamento, verificação de compatibilidade e preparação explícita da rota Personal sem áudio. |
 | **Configurações** | Preferências persistentes, backup e restauração; interface em português brasileiro, inglês e espanhol, com opção Seguir Windows. |
 
-Em **Testar microfone**, capture um trecho curto e use **Ouvir gravação**, **Ouvir com EQ** ou **Ouvir com efeitos avançados** para comparar o original, o EQ gráfico e os efeitos paramétricos/de dinâmica. A prévia avançada mostra também a curva do EQ paramétrico calculada para a taxa da gravação. Os efeitos processam apenas o trecho temporário reproduzido pelo Wave Studio. Os medidores de sessões de aplicativos usam leituras instantâneas do Windows. [Guia da prévia](docs/EQ_PREVIEW.md).
+Em **Testar microfone**, capture um trecho curto e use **Ouvir gravação**, **Ouvir com EQ** ou **Ouvir com efeitos avançados** para comparar o original, o EQ gráfico e os efeitos paramétricos/de dinâmica. A prévia avançada mostra a curva do EQ paramétrico calculada para a taxa da gravação e restaura os ajustes da última abertura. Os efeitos processam apenas o trecho temporário reproduzido pelo Wave Studio após sua ação de ouvir. Os medidores de sessões de aplicativos usam leituras instantâneas do Windows. [Guia da prévia](docs/EQ_PREVIEW.md).
 
 ### Mesa de som e idioma
 
@@ -43,7 +43,7 @@ Em **Dispositivos**, selecione a saída. Na **Mesa de som**, ajuste cada aplicat
 **01/12/2026 — aceites funcionais das Fases 2 e 3 registrados. A validação instrumentada segue conforme o ambiente.**
 
 - **Base funcional:** [PR #19](https://github.com/Wave-Universal-Studio/main/pull/19), commit `a04ca42`, conecta clocks nativos ao scheduler; [PR #20](https://github.com/Wave-Universal-Studio/main/pull/20), commit `a5acc16`, integra preparação, Start, Stop, recuperação por geração e diagnósticos WASAPI. Último checkpoint documental: [`2eab982`](https://github.com/Wave-Universal-Studio/main/commit/2eab98204a467a1201cc22c475d2787dc2326e9c), de 26/11.
-- **Validação:** a CI Windows x64 da PR #26 confirmou **1.090 testes comuns por configuração**, Debug e Release. Os ensaios físicos têm evidências próprias. [CI da prontidão Personal](https://github.com/Wave-Universal-Studio/main/actions/runs/46791574282).
+- **Validação** — a CI Windows x64 da PR #27 aprovou **1.158 testes comuns por configuração**, Debug e Release. Os ensaios físicos têm evidências próprias. [CI dos efeitos da prévia e da partida WASAPI](https://github.com/Wave-Universal-Studio/main/actions/runs/46794671386).
 - **Barramentos Personal/Stream:** matriz PCM, ponte, adapters, owners MTA, scheduler, clocks e coordenador de ciclo de vida implementados. A partida exige autorização e prazo, com cobertura usando substitutos de COM. Ainda não é um recurso de áudio contínuo independente pronto no desktop.
 - **Prontidão F5-I2D:** em **Roteamento**, selecione o par do cabo simples e a saída física para verificar compatibilidade ou preparar a rota Personal sem iniciar streams. O painel indica conclusão, cancelamento pendente e recursos em quarentena.
 - **Hardware (Windows 10):** transporte nominal SILENT de 120 s aprovado em um ensaio, sem perdas nem falta de frames. Latência acústica aprovada com três sinais válidos, entre 55,577 e 62,153 ms até a captura. O proprietário confirmou a recuperação após reconexão, a reprodução e a captação.

@@ -502,3 +502,7 @@ Na regressão inicial da PR #27, a montagem ansiosa dos controles avançados coi
 ## 01/12/2026 — revisão da autorização de Start
 
 A revisão independente encontrou que a verificação do preparo não era passada para a abertura dos serviços de um transporte ativo. O coordenador agora verifica autorização e prazo nessa abertura, antes do preenchimento e em torno das partidas. Os clientes nativos usam o relógio monotônico do sistema. Os testes simulam revogação durante a ligação do clock e durante Start, além de expiração na preparação e no início do período ativo. Nenhuma opção de transporte contínuo foi adicionada à interface.
+
+## 01/12/2026 — persistência da prévia avançada
+
+A revisão confirmou que a migração para o esquema 5 preserva os perfis e rascunhos gráficos e mantém o original até uma gravação válida. A validação estrutural exige os campos dos filtros e da dinâmica antes do binding. Assim, um campo ausente, incluindo o estado de ativação, é rejeitado antes que o construtor aplique seu valor padrão. Os testes cobrem a migração, o backup, a restauração do snapshot com o editor recolhido, o clique explícito de reprodução e a gravação da última edição ao fechar.

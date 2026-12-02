@@ -6,6 +6,8 @@ A [validação integrada local de 24/11](PHYSICAL_VALIDATION.md) reúne a regres
 
 A cobertura automatizada compara frequências e PCM antes/depois dos filtros, verifica margem do EQ de 31 bandas em sinais sintéticos, preserva o caminho de 10 bandas e confirma bypass e integridade da gravação original. Inclui PCM16/float32, mono/estéreo, limites, medição do limitador, seleção da saída, Stop, instruções localizadas, presets, perfis e migração do esquema de configurações. Os testes da curva verificam resposta plana, a taxa real de 44,1 kHz diante de um catálogo de 48 kHz, a taxa incompatível de 96 kHz e o retorno à referência após limpar o clipe.
 
+A persistência avançada cobre migração do esquema 4, rascunhos gráficos, backup, campos obrigatórios, valores inválidos e recarga da última edição. O teste desktop reabre o formulário, confirma que o snapshot pode ser usado com o editor recolhido e exige um clique para iniciar a reprodução simulada.
+
 Os testes comuns usam dispositivos e dados substitutos. A [prévia local](EQ_PREVIEW.md) reaproveita a captura curta já existente. A instrumentação F2/F3 e as provas físicas futuras permanecem nas suas próprias condições de aceitação.
 
 ## Fechamento local F2/F3 em 01/12/2026
