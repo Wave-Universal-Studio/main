@@ -1,5 +1,3 @@
-using System.Diagnostics;
-
 namespace WaveStudio.Audio.Engine;
 
 internal readonly record struct WasapiBusCaptureRoute(MixSource Source, WasapiPcm NativeFormat);
@@ -9,17 +7,19 @@ internal sealed record OwnedWasapiBusResult(long Generation, int OwnerThreadId, 
     bool DurationReached, bool Canceled, bool ResourcesRetained, Exception? Failure,
     IReadOnlyList<Exception> CleanupFailures, OwnedBusClockFailure ClockFailure, NativeClockReason NativeClockFailure);
 
-internal enum OwnedBusPreparationFailure { Stale, Deadline, InterlockDenied, ClockUnavailable }
+internal enum OwnedBusPreparationFailure { Stale, Deadline, InterlockDenied, ClockUnavailable, AuthorizationDenied }
 internal sealed class OwnedBusPreparationException(OwnedBusPreparationFailure reason) : InvalidOperationException(reason.ToString())
 {
     public OwnedBusPreparationFailure Reason { get; } = reason;
 }
 
 // O prazo ativo pertence à MTA. Na preparação, o serviço e a MTA observam a mesma expiração.
-internal sealed class OwnedBusDeliveryDeadline(TimeSpan duration)
+internal sealed class OwnedBusDeliveryDeadline(TimeSpan duration, TimeProvider timeProvider)
 {
-    private readonly long started = Stopwatch.GetTimestamp();
-    public TimeSpan Remaining => duration - Stopwatch.GetElapsedTime(started);
+    public OwnedBusDeliveryDeadline(TimeSpan duration) : this(duration, TimeProvider.System) { }
+
+    private readonly long started = timeProvider.GetTimestamp();
+    public TimeSpan Remaining => duration - timeProvider.GetElapsedTime(started);
     private int reached;
     public bool Reached => Volatile.Read(ref reached) != 0;
 
@@ -38,17 +38,23 @@ internal static class OwnedWasapiBusSession
     private const uint MaximumBufferFrames = 4096;
     private static readonly TimeSpan BlockInterval = TimeSpan.FromMilliseconds(BusMixSession.BlockMilliseconds);
 
-    public static Task<OwnedWasapiBusResult> RunAsync(long generation, PcmFloatFormat format,
-        ReadOnlySpan<WasapiBusCaptureRoute> captures, ReadOnlySpan<WasapiBusRenderRoute> renders,
-        TimeSpan maximumDuration, CancellationToken cancellation = default) =>
-        RunAsync(generation, format, captures, renders, maximumDuration, TransportActivityGuard.Shared, cancellation,
-            NativeWasapiPreparationDevice.OpenNonPersistent);
-
+    // O chamador precisa vincular a autorização à geração e cancelar o transporte se o isolamento for revogado.
+    // A função roda na MTA e deve ler o estado vigente sem esperar pela UI.
     internal static Task<OwnedWasapiBusResult> RunAsync(long generation, PcmFloatFormat format,
         ReadOnlySpan<WasapiBusCaptureRoute> captures, ReadOnlySpan<WasapiBusRenderRoute> renders,
-        TimeSpan maximumDuration, TransportActivityGuard guard, CancellationToken cancellation,
-        Func<TransportEndpoint, IWasapiPreparationDevice> open, Func<long>? readReferenceTime = null) =>
-        ExecuteAsync(generation, format, captures, renders, maximumDuration, guard, cancellation, open, readReferenceTime, null);
+        TimeSpan maximumDuration, TimeSpan maximumStartup, Func<long, bool> isAuthorized,
+        TransportActivityGuard guard, CancellationToken cancellation,
+        Func<TransportEndpoint, IWasapiPreparationDevice> open, Func<long>? readReferenceTime = null,
+        TimeProvider? timeProvider = null)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(maximumDuration, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(maximumStartup, TimeSpan.Zero);
+        ArgumentNullException.ThrowIfNull(isAuthorized);
+        var start = new StartAuthorization(generation, maximumDuration, maximumStartup,
+            isAuthorized, timeProvider ?? TimeProvider.System);
+        return ExecuteAsync(generation, format, captures, renders, guard, cancellation, open, readReferenceTime,
+            checkPreparationBoundary: null, start);
+    }
 
     internal static Task<OwnedWasapiBusResult> PrepareAsync(long generation, PcmFloatFormat format,
         ReadOnlySpan<WasapiBusCaptureRoute> captures, ReadOnlySpan<WasapiBusRenderRoute> renders,
@@ -56,17 +62,17 @@ internal static class OwnedWasapiBusSession
         Action checkPreparationBoundary)
     {
         ArgumentNullException.ThrowIfNull(checkPreparationBoundary);
-        return ExecuteAsync(generation, format, captures, renders, TimeSpan.Zero, guard, cancellation, open, null,
-            checkPreparationBoundary);
+        return ExecuteAsync(generation, format, captures, renders, guard, cancellation, open, null,
+            checkPreparationBoundary, start: null);
     }
 
     private static Task<OwnedWasapiBusResult> ExecuteAsync(long generation, PcmFloatFormat format,
         ReadOnlySpan<WasapiBusCaptureRoute> captures, ReadOnlySpan<WasapiBusRenderRoute> renders,
-        TimeSpan maximumDuration, TransportActivityGuard guard, CancellationToken cancellation,
-        Func<TransportEndpoint, IWasapiPreparationDevice> open, Func<long>? readReferenceTime, Action? checkPreparationBoundary)
+        TransportActivityGuard guard, CancellationToken cancellation,
+        Func<TransportEndpoint, IWasapiPreparationDevice> open, Func<long>? readReferenceTime,
+        Action? checkPreparationBoundary, StartAuthorization? start)
     {
         ValidateRoutes(generation, format, captures, renders);
-        if (checkPreparationBoundary is null) ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(maximumDuration, TimeSpan.Zero);
         ArgumentNullException.ThrowIfNull(guard);
         ArgumentNullException.ThrowIfNull(open);
 
@@ -77,8 +83,8 @@ internal static class OwnedWasapiBusSession
         {
             try
             {
-                var result = Run(generation, format, captureRoutes, renderRoutes, maximumDuration, guard, cancellation,
-                    open, readReferenceTime, checkPreparationBoundary, out bool nativeResourcesRetained);
+                var result = Run(generation, format, captureRoutes, renderRoutes, guard, cancellation,
+                    open, readReferenceTime, checkPreparationBoundary, start, out bool nativeResourcesRetained);
                 completion.SetResult(result);
                 // A quarentena conserva a MTA e os objetos nativos. Não há nova tentativa implícita de Stop ou de ReleaseBuffer.
                 if (nativeResourcesRetained) Thread.Sleep(Timeout.Infinite);
@@ -91,9 +97,9 @@ internal static class OwnedWasapiBusSession
     }
 
     private static OwnedWasapiBusResult Run(long generation, PcmFloatFormat format, WasapiBusCaptureRoute[] captureRoutes,
-        WasapiBusRenderRoute[] renderRoutes, TimeSpan maximumDuration, TransportActivityGuard guard, CancellationToken cancellation,
+        WasapiBusRenderRoute[] renderRoutes, TransportActivityGuard guard, CancellationToken cancellation,
         Func<TransportEndpoint, IWasapiPreparationDevice> open, Func<long>? readReferenceTime, Action? checkPreparationBoundary,
-        out bool nativeResourcesRetained)
+        StartAuthorization? start, out bool nativeResourcesRetained)
     {
         var sources = Array.ConvertAll(captureRoutes, static route => route.Source);
         using var bridge = new BoundedBusPcmTransport(generation, format, sources);
@@ -111,6 +117,7 @@ internal static class OwnedWasapiBusSession
         {
             cancellation.ThrowIfCancellationRequested();
             checkPreparationBoundary?.Invoke();
+            start?.Check(cancellation);
         }
 
         try
@@ -125,7 +132,11 @@ internal static class OwnedWasapiBusSession
                     throw new OwnedBusPreparationException(OwnedBusPreparationFailure.InterlockDenied);
                 throw new InvalidOperationException("Atividade ocupada ou geração WASAPI já utilizada.");
             }
-            foreach (var stream in startOrder) stream.Prepare(open, CheckBoundary);
+            foreach (var stream in startOrder)
+            {
+                stream.Prepare(open, CheckBoundary);
+                start?.RequireSystemTimeForNative(stream);
+            }
 
             var captures = new PreparedBusCaptureSlot[captureStreams.Length];
             var renders = new PreparedBusRenderSlot[renderStreams.Length];
@@ -141,7 +152,7 @@ internal static class OwnedWasapiBusSession
                 renders[i] = new(route.Endpoint, route.Bus, renderStreams[i].Client, new(bridge, format, route.NativeFormat));
             }
             scheduler = OwnedBusScheduler.CreateForLifecycle(generation, format, bridge, captures, renders, guard,
-                lease, cancellation, readReferenceTime, checkPreparationBoundary);
+                lease, cancellation, readReferenceTime, CheckBoundary);
 
             if (checkPreparationBoundary is not null)
             {
@@ -151,18 +162,25 @@ internal static class OwnedWasapiBusSession
             }
             else
             {
+                foreach (var stream in startOrder) stream.Revalidate(CheckBoundary);
                 for (int i = 0; i < renders.Length; i++)
                 {
-                    cancellation.ThrowIfCancellationRequested();
+                    CheckBoundary();
                     if (renderStreams[i].Client.ReadPadding() != 0)
                         throw new InvalidOperationException("O buffer de render precisa estar vazio antes do preenchimento inicial.");
+                    CheckBoundary();
                     scheduler.PrimeOutputSilence(i, renderStreams[i].Capacity);
                 }
-                // Revalida a topologia inteira antes do primeiro Start e sempre inicia destinos antes das fontes.
+                // Reconfere a identidade e os formatos após o silêncio inicial. Os destinos iniciam antes das fontes.
                 foreach (var stream in startOrder) stream.Revalidate(CheckBoundary);
-                foreach (var stream in startOrder) stream.Start(cancellation);
-
-                var deadline = new OwnedBusDeliveryDeadline(maximumDuration);
+                CheckBoundary();
+                var deadline = start!.BeginDelivery();
+                foreach (var stream in startOrder)
+                {
+                    if (deadline.HasExpired()) break;
+                    stream.Start();
+                    CheckBoundary();
+                }
                 long nextBlock = 0;
                 while (true)
                 {
@@ -259,6 +277,29 @@ internal static class OwnedWasapiBusSession
         }
     }
 
+    private sealed class StartAuthorization(long generation, TimeSpan maximumDuration, TimeSpan maximumStartup,
+        Func<long, bool> isAuthorized, TimeProvider timeProvider)
+    {
+        private readonly OwnedBusDeliveryDeadline startup = new(maximumStartup, timeProvider);
+
+        internal void Check(CancellationToken cancellation)
+        {
+            if (startup.HasExpired()) throw new OwnedBusPreparationException(OwnedBusPreparationFailure.Deadline);
+            bool authorized = isAuthorized(generation);
+            cancellation.ThrowIfCancellationRequested();
+            if (startup.HasExpired()) throw new OwnedBusPreparationException(OwnedBusPreparationFailure.Deadline);
+            if (!authorized) throw new OwnedBusPreparationException(OwnedBusPreparationFailure.AuthorizationDenied);
+        }
+
+        internal void RequireSystemTimeForNative(Stream stream)
+        {
+            if (stream.HasNativeDevice && !ReferenceEquals(timeProvider, TimeProvider.System))
+                throw new ArgumentException("Os clientes do hardware exigem o relógio monotônico do sistema.", nameof(timeProvider));
+        }
+
+        internal OwnedBusDeliveryDeadline BeginDelivery() => new(maximumDuration, timeProvider);
+    }
+
     private sealed class Stream(TransportEndpoint endpoint, WasapiPcm expected)
     {
         private readonly WasapiResourceScope resources = new();
@@ -306,9 +347,8 @@ internal static class OwnedWasapiBusSession
             Client.RevalidateFormat(expected);
         }
 
-        internal void Start(CancellationToken cancellation)
+        internal void Start()
         {
-            cancellation.ThrowIfCancellationRequested();
             startAttempted = true;
             WasapiCallException.RequireSuccess(Client.Start(), "IAudioClient.Start");
         }
