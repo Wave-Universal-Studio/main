@@ -28,6 +28,8 @@ internal sealed partial class ExternalRouteReadinessPanel
         actions.Controls.AddRange([checkPersonal, preparePersonal, cancelPersonal]);
         section.Controls.Add(personalStatusLabel, 0, 0);
         section.Controls.Add(actions, 0, 1);
+        section.Controls.Add(BuildPersonalPlayback(), 0, 2);
+        section.Controls.Add(BuildProcessProbe(), 0, 3);
         checkPersonal.Click += (_, _) => BeginPersonalCheck(prepare: false);
         preparePersonal.Click += (_, _) => BeginPersonalCheck(prepare: true);
         cancelPersonal.Click += (_, _) => CancelPersonalCheck();
@@ -35,14 +37,16 @@ internal sealed partial class ExternalRouteReadinessPanel
     }
 
     private bool CanCheckPersonal => active && !stopped && personalSelectionConfirmed &&
-        personalRequest is null && !personalQuarantined;
+        personalRequest is null && liveCancellation is null && processProbeCancellation is null && !personalQuarantined;
 
-    private void InvalidatePersonalSelection()
+    private void InvalidatePersonalSelection(bool stopPlayback = true)
     {
         // O backend valida a revisão em outra thread. A geração de entrega vem do interlock do motor.
         Interlocked.Increment(ref generation);
         personalSelectionConfirmed = false;
         personalStatus = null;
+        if (stopPlayback) StopPersonalPlayback();
+        CancelProcessProbe();
         CancelPersonalCheck();
     }
 
@@ -124,6 +128,8 @@ internal sealed partial class ExternalRouteReadinessPanel
             selection.Mode != RouteMode.Single ? "SingleOnly" :
             personalSelectionConfirmed ? "ReadyToCheck" : "SelectCable";
         ShowStatus(personalStatusLabel, PersonalText(key));
+        UpdatePersonalPlayback();
+        UpdateProcessProbe();
     }
 
     private static Button NewPersonalButton(string key) => new()

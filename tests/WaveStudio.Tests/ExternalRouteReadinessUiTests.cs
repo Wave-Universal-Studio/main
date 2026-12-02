@@ -8,7 +8,7 @@ namespace WaveStudio.Tests;
 public sealed class ExternalRouteReadinessUiTests
 {
     [Fact]
-    public Task ShowsRealChoicesAndManualGuidanceWithoutOfferingAudioActions() => PreferencesUiTests.OnSta(async () =>
+    public Task ShowsRealChoicesAndKeepsLivePlaybackOffUntilEffectsAreLoaded() => PreferencesUiTests.OnSta(async () =>
     {
         var inventory = ExternalRouteReadinessTests.Fixture();
         int queries = 0;
@@ -31,7 +31,8 @@ public sealed class ExternalRouteReadinessUiTests
         Assert.True(instructions.ReadOnly);
         Assert.Contains("quietude", instructions.Text);
         Assert.Contains("https://obsproject.com/", instructions.Text);
-        Assert.Equal(4, PreferencesUiTests.Descendants(panel).OfType<Button>().Count());
+        Assert.False(PersonalButton(panel, "LiveStart").Enabled);
+        Assert.False(PersonalButton(panel, "LiveStop").Enabled);
         Assert.Contains(PreferencesUiTests.Descendants(panel).OfType<Button>(), x => x.Text == ExternalRouteText.RefreshButton);
         Assert.All(PreferencesUiTests.Descendants(panel).OfType<ComboBox>(), x => Assert.False(string.IsNullOrWhiteSpace(x.AccessibleName)));
 

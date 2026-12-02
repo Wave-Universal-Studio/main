@@ -96,10 +96,11 @@ internal sealed partial class ExternalRouteReadinessPanel : UserControl
         if (visible)
         {
             active = true;
-            InvalidateInventory();
+            InvalidatePersonalSelection(stopPlayback: false);
+            RefreshInventory();
             return;
         }
-        InvalidatePersonalSelection();
+        InvalidatePersonalSelection(stopPlayback: false);
         active = false;
         debounce.Stop();
         request?.Cancel();
@@ -135,7 +136,7 @@ internal sealed partial class ExternalRouteReadinessPanel : UserControl
             request?.Cancel();
             UpdatePersonalSection();
         }
-        return Task.WhenAll(query, personalOperation);
+        return Task.WhenAll(query, personalOperation, liveOperation, processProbeOperation);
     }
 
     protected override void Dispose(bool disposing)
@@ -144,6 +145,7 @@ internal sealed partial class ExternalRouteReadinessPanel : UserControl
         {
             _ = StopAsync();
             debounce.Dispose();
+            liveTimer.Dispose();
         }
         base.Dispose(disposing);
     }

@@ -188,7 +188,7 @@ internal sealed class NativeBusRouteReadinessService(
     private static RoutePort? FindUniquePort(RouteInventory inventory, string id) =>
         inventory.Endpoints.Where(port => Ids.Equals(port.Device.Id, id)).Take(2).ToArray() is [var port] ? port : null;
 
-    private static bool SamePort(RoutePort before, RoutePort? after, bool compareMixFormat) =>
+    internal static bool SamePort(RoutePort before, RoutePort? after, bool compareMixFormat) =>
         after is not null && before.Kind == after.Kind && before.Device.Direction == after.Device.Direction &&
         before.Device.State == after.Device.State && (!compareMixFormat || before.Device.MixFormat == after.Device.MixFormat) &&
         before.Adapter is { } previousAdapter && after.Adapter is { IsHealthy: true } currentAdapter &&

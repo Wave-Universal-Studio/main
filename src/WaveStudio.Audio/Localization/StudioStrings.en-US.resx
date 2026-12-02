@@ -1625,4 +1625,91 @@ Output: {2}{3}</value>
   <data name="AdvancedPreview.SettingsSaved" xml:space="preserve">
     <value>Advanced effects settings saved on this computer.</value>
   </data>
+  <data name="PersonalReadiness.LiveStart" xml:space="preserve">
+    <value>Start Personal</value>
+  </data>
+  <data name="PersonalReadiness.LiveStop" xml:space="preserve">
+    <value>Stop Personal</value>
+  </data>
+  <data name="PersonalReadiness.LiveBypass" xml:space="preserve">
+    <value>Bypass effects</value>
+  </data>
+  <data name="PersonalReadiness.LiveMode" xml:space="preserve">
+    <value>Personal route equalizer</value>
+  </data>
+  <data name="PersonalReadiness.LiveGraphic" xml:space="preserve">
+    <value>Current graphic EQ</value>
+  </data>
+  <data name="PersonalReadiness.LiveParametric" xml:space="preserve">
+    <value>Current parametric EQ</value>
+  </data>
+  <data name="PersonalReadiness.LiveExplanation" xml:space="preserve">
+    <value>Personal monitors the dedicated cable mix on the selected headset and stays active when you switch tabs. Adjust the effects in Microphone test.</value>
+  </data>
+  <data name="PersonalReadiness.LiveConsent" xml:space="preserve">
+    <value>Confirm that your headset is at a comfortable volume. Do you want to hear the entire dedicated cable mix? It may include microphone, chat, and system audio routed to the cable. Disable any return path from the headset to the cable. The session stays active when you switch tabs and stops if the clocks or buffer exceed their limits.</value>
+  </data>
+  <data name="PersonalReadiness.LiveReady" xml:space="preserve">
+    <value>Personal awaits your command.</value>
+  </data>
+  <data name="PersonalReadiness.LiveChecking" xml:space="preserve">
+    <value>Checking the dedicated cable and audio clocks.</value>
+  </data>
+  <data name="PersonalReadiness.LivePlaying" xml:space="preserve">
+    <value>Personal active. Aggregate source from the dedicated cable.</value>
+  </data>
+  <data name="PersonalReadiness.LiveStopping" xml:space="preserve">
+    <value>Stopping and releasing the Personal route.</value>
+  </data>
+  <data name="PersonalReadiness.LiveStopped" xml:space="preserve">
+    <value>Personal stopped.</value>
+  </data>
+  <data name="PersonalReadiness.LiveAuthorizationLost" xml:space="preserve">
+    <value>Route isolation or its verification changed. Personal stopped.</value>
+  </data>
+  <data name="PersonalReadiness.LiveInvalidRoute" xml:space="preserve">
+    <value>The selection did not confirm a dedicated cable and separate headset.</value>
+  </data>
+  <data name="PersonalReadiness.LiveTransportFailed" xml:space="preserve">
+    <value>Personal playback stopped. Check the devices and compatibility.</value>
+  </data>
+  <data name="PersonalReadiness.LiveCleanupUncertain" xml:space="preserve">
+    <value>Native shutdown is unconfirmed. The route remains locked.</value>
+  </data>
+  <data name="PersonalReadiness.ProcessExplanation" xml:space="preserve">
+    <value>Find the PID in the Task Manager Details tab. The check prepares the audio source without starting capture or playback.</value>
+  </data>
+  <data name="PersonalReadiness.ProcessPid" xml:space="preserve">
+    <value>App PID</value>
+  </data>
+  <data name="PersonalReadiness.ProcessCheck" xml:space="preserve">
+    <value>Check process audio source</value>
+  </data>
+  <data name="PersonalReadiness.ProcessIdle" xml:space="preserve">
+    <value>Process audio source has yet to be checked.</value>
+  </data>
+  <data name="PersonalReadiness.ProcessChecking" xml:space="preserve">
+    <value>Preparing the source without starting audio…</value>
+  </data>
+  <data name="PersonalReadiness.ProcessReady" xml:space="preserve">
+    <value>Process audio source available. Playback stays off during this check.</value>
+  </data>
+  <data name="PersonalReadiness.ProcessTargetUnavailable" xml:space="preserve">
+    <value>The process exited or is inaccessible.</value>
+  </data>
+  <data name="PersonalReadiness.ProcessUnsupported" xml:space="preserve">
+    <value>Windows declined process loopback in this environment.</value>
+  </data>
+  <data name="PersonalReadiness.ProcessFailed" xml:space="preserve">
+    <value>Windows declined source or format preparation.</value>
+  </data>
+  <data name="PersonalReadiness.ProcessBusy" xml:space="preserve">
+    <value>Another operation is using audio.</value>
+  </data>
+  <data name="PersonalReadiness.ProcessTimeout" xml:space="preserve">
+    <value>The check timed out. Windows may still be completing activation.</value>
+  </data>
+  <data name="PersonalReadiness.ProcessCancelled" xml:space="preserve">
+    <value>Check cancelled.</value>
+  </data>
 </root>

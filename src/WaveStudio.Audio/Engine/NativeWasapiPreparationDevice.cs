@@ -16,6 +16,8 @@ internal sealed partial class NativeWasapiPreparationDevice(TransportEndpoint re
     public static IWasapiPreparationDevice Open(TransportEndpoint endpoint) => new NativeWasapiPreparationDevice(endpoint);
     public static IWasapiPreparationDevice OpenNonPersistent(TransportEndpoint endpoint) =>
         new NativeWasapiPreparationDevice(endpoint, streamFlags: 0x00080000); // AUDCLNT_STREAMFLAGS_NOPERSIST
+    public static IWasapiPreparationDevice OpenNonPersistentDiagnostic(TransportEndpoint endpoint) =>
+        new NativeWasapiPreparationDevice(endpoint, 0x00080000 | (endpoint.Direction == EndpointDirection.Capture ? EventCallback : 0));
     public static IWasapiPreparationDevice OpenDiagnostic(TransportEndpoint endpoint) =>
         new NativeWasapiPreparationDevice(endpoint, endpoint.Direction == EndpointDirection.Capture ? EventCallback : 0);
 
