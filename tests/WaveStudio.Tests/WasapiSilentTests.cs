@@ -238,7 +238,7 @@ public sealed class WasapiSilentTests
         // A próxima consulta de padding confirma que o ciclo anterior terminou, inclusive a
         // leitura do relógio e, no render, o consumo da FIFO. São necessárias três leituras por owner.
         await using var session = new WasapiSilentSession(route, guard, calls.Open, waitForObservation: token =>
-            Task.WhenAll(captureClockReady.Task, renderObserved.Task).WaitAsync(TimeSpan.FromSeconds(3), token));
+            Task.WhenAll(captureClockReady.Task, renderObserved.Task).WaitAsync(token));
         var result = await session.RunAsync(Duration, TestContext.Current.CancellationToken);
         Assert.True(result.Completed); Assert.False(result.ResourcesRetained); Assert.Null(result.Failure);
         Assert.True(result.MovementProven,
