@@ -83,7 +83,7 @@ internal sealed class NativeBusRouteReadinessService(
 
             // Reconsulta os formatos completos no limite com o coordenador, usando os IDs canônicos já validados.
             var selected = new[] { request.CableRender, request.CableCapture, request.Headset }
-                .Select(id => FindPort(report.Inventory, id)).ToArray();
+                .Select(id => FindUniquePort(report.Inventory, id)!).ToArray();
             var defaults = report.Inventory.WindowsDefaults.ToArray();
             var capture = await ProbeAsync(selected[1]).ConfigureAwait(false);
             var render = await ProbeAsync(selected[2]).ConfigureAwait(false);
@@ -104,17 +104,32 @@ internal sealed class NativeBusRouteReadinessService(
             if (prepared.Failure is { } failure)
                 return Failure(failure, RouteCheck.Confirmed);
 
-            var fresh = await compatibility.QueryAsync(selections, request.Generation, cancellation).ConfigureAwait(false);
+            WasapiPcm? finalCaptureFormat = null, finalRenderFormat = null;
+            var fresh = await compatibility.QueryAsync(selections, request.Generation, cancellation, info =>
+            {
+                if (info.Endpoint == capture.Endpoint) finalCaptureFormat = info.Mix;
+                if (info.Endpoint == render.Endpoint) finalRenderFormat = info.Mix;
+            }).ConfigureAwait(false);
             CheckBoundary();
             if (fresh.Browser != RouteCheck.Confirmed)
                 return Result(NativeBusReadinessStatus.Stale, fresh.Browser);
-            if (!defaults.SequenceEqual(fresh.Inventory.WindowsDefaults, Ids) ||
-                !selected.All(port => SamePort(port, FindPort(fresh.Inventory, port.Device.Id))))
+            if (finalCaptureFormat != capture.Mix || finalRenderFormat != render.Mix ||
+                !MatchesInventory(fresh.Inventory, compareMixFormat: true))
+                return Result(NativeBusReadinessStatus.Stale, RouteCheck.Changed);
+
+            // A última leitura não sonda formatos e só representa a topologia observada naquele instante.
+            var finalInventory = await compatibility.QueryInventoryAsync(cancellation, identityOnly: true).ConfigureAwait(false);
+            CheckBoundary();
+            if (!MatchesInventory(finalInventory, compareMixFormat: false))
                 return Result(NativeBusReadinessStatus.Stale, RouteCheck.Changed);
             using var verified = guard.TryAcquireOwnedBusVerification(request.Generation);
             CheckBoundary();
             return Result(verified is null ? NativeBusReadinessStatus.InterlockDenied : NativeBusReadinessStatus.Prepared,
                 RouteCheck.Confirmed);
+
+            bool MatchesInventory(RouteInventory inventory, bool compareMixFormat) =>
+                inventory.Complete && defaults.SequenceEqual(inventory.WindowsDefaults, Ids) &&
+                selected.All(port => SamePort(port, FindUniquePort(inventory, port.Device.Id), compareMixFormat));
 
             async Task<WasapiEndpointInfo> ProbeAsync(RoutePort port)
             {
@@ -170,13 +185,15 @@ internal sealed class NativeBusRouteReadinessService(
         }, check, error);
     }
 
-    private static RoutePort FindPort(RouteInventory inventory, string id) =>
-        inventory.Endpoints.Single(port => Ids.Equals(port.Device.Id, id));
+    private static RoutePort? FindUniquePort(RouteInventory inventory, string id) =>
+        inventory.Endpoints.Where(port => Ids.Equals(port.Device.Id, id)).Take(2).ToArray() is [var port] ? port : null;
 
-    private static bool SamePort(RoutePort before, RoutePort after) =>
-        before.Kind == after.Kind && before.Device.Direction == after.Device.Direction &&
-        before.Device.State == after.Device.State && before.Device.MixFormat == after.Device.MixFormat &&
-        Ids.Equals(before.Adapter?.InstanceId, after.Adapter?.InstanceId) && Ids.Equals(before.Connection, after.Connection);
+    private static bool SamePort(RoutePort before, RoutePort? after, bool compareMixFormat) =>
+        after is not null && before.Kind == after.Kind && before.Device.Direction == after.Device.Direction &&
+        before.Device.State == after.Device.State && (!compareMixFormat || before.Device.MixFormat == after.Device.MixFormat) &&
+        before.Adapter is { } previousAdapter && after.Adapter is { IsHealthy: true } currentAdapter &&
+        Ids.Equals(previousAdapter.InstanceId, currentAdapter.InstanceId) &&
+        Ids.Equals(previousAdapter.Service, currentAdapter.Service) && Ids.Equals(before.Connection, after.Connection);
 
     private static bool ValidId(string? id) => !string.IsNullOrWhiteSpace(id) && id.Length <= 2048;
 }

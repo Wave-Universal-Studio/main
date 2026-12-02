@@ -257,6 +257,7 @@ public sealed partial class OwnedWasapiBusSessionTests
         internal int ClockGroup { get; set; }
         internal int Sample { get; set; } = 4096;
         internal bool DivergentFormat { get; set; }
+        internal WasapiPcm NativeFormat { get; init; } = Pcm;
         internal string? MissingClock { get; init; }
         internal ulong ClockFrequency { get; init; } = 48000;
         internal string? FailedRelease { get; init; }
@@ -311,11 +312,11 @@ public sealed partial class OwnedWasapiBusSessionTests
         public WasapiPcm ReadMixFormat()
         {
             rig.Record(endpoint.Id + ":format");
-            return rig.DivergentFormat ? Pcm with { Tag = 65534, ExtraBytes = 22, ChannelMask = 0 } : Pcm;
+            return rig.DivergentFormat ? Pcm with { Tag = 65534, ExtraBytes = 22, ChannelMask = 0 } : rig.NativeFormat;
         }
         public void RequireExactSupport() => rig.Record(endpoint.Id + ":support");
         public (long, long) ReadPeriods() => (100_000, 30_000);
-        public void Initialize() { rig.Record(endpoint.Id + ":initialize"); PreparedFormat = Pcm; }
+        public void Initialize() { rig.Record(endpoint.Id + ":initialize"); PreparedFormat = rig.NativeFormat; }
         public (uint, long) ReadBufferInfo() => (Capacity, 0);
         public IWasapiPreparationClock OpenClock()
         {
@@ -326,7 +327,7 @@ public sealed partial class OwnedWasapiBusSessionTests
         public int Stop() { rig.Record(endpoint.Id + ":stop"); return rig.OnStop(endpoint.Id); }
         public void RevalidateFormat(WasapiPcm expected)
         {
-            Assert.Equal(Pcm, expected);
+            Assert.Equal(rig.NativeFormat, expected);
             rig.Record(endpoint.Id + ":revalidate");
             WasapiCallException.RequireSuccess(rig.OnRevalidate(endpoint.Id), "IAudioClient.IsFormatSupported(revalidate)");
         }

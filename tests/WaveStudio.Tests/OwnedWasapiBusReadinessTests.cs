@@ -26,7 +26,11 @@ public sealed partial class OwnedWasapiBusSessionTests
     {
         var rig = new Rig();
 
-        var result = await CheckRoute(rig, prepare: true, token: TestContext.Current.CancellationToken);
+        var identity = ExternalRouteReadinessTests.Fixture();
+        identity = identity with { Endpoints = identity.Endpoints
+            .Select(port => port with { Device = port.Device with { MixFormat = null } }).ToArray() };
+        var result = await CheckRoute(rig, prepare: true, token: TestContext.Current.CancellationToken,
+            identityInventorySource: _ => Task.FromResult(identity));
 
         Assert.Equal(NativeBusReadinessStatus.Prepared, result.Status);
         Assert.Equal([1L, 1L], rig.OpenedGenerations);
@@ -346,7 +350,7 @@ public sealed partial class OwnedWasapiBusSessionTests
 
         var result = await CheckRoute(rig, prepare: true, token: stop.Token, current: _ =>
         {
-            if (inventoryReads == 2)
+            if (inventoryReads >= 2)
             {
                 using var available = rig.Guard.TryAcquire(AudioActivity.ShortDiagnostic);
                 if (available is null) stop.Cancel();
@@ -374,7 +378,7 @@ public sealed partial class OwnedWasapiBusSessionTests
         var token = TestContext.Current.CancellationToken;
         var preparing = CheckRoute(rig, prepare: true, token: token, budget: TimeSpan.FromSeconds(2), current: _ =>
         {
-            if (inventoryReads == 2)
+            if (inventoryReads >= 2)
             {
                 using var available = rig.Guard.TryAcquire(AudioActivity.ShortDiagnostic);
                 if (available is null)
@@ -408,13 +412,70 @@ public sealed partial class OwnedWasapiBusSessionTests
         Assert.NotNull(released);
     }
 
+    [Theory]
+    [InlineData("sibling")]
+    [InlineData("defaults")]
+    public async Task MetadataChangesDuringTheFinalFormatQueriesInvalidateReadiness(string change)
+    {
+        var rig = new Rig();
+        var original = ExternalRouteReadinessTests.Fixture();
+        var current = original;
+        int inventoryReads = 0;
+
+        var result = await CheckRoute(rig, prepare: true, token: TestContext.Current.CancellationToken,
+            inventorySource: _ =>
+            {
+                inventoryReads++;
+                return Task.FromResult(original);
+            },
+            identityInventorySource: _ => Task.FromResult(current),
+            formatProbe: (endpoint, _) =>
+            {
+                if (inventoryReads == 2 && endpoint.Id == "single-in")
+                    current = change == "sibling"
+                        ? original with { Endpoints = original.Endpoints.Where(port => port.Device.Id != "single-in").ToArray() }
+                        : original with { WindowsDefaults = ["other", "headset", "headset", "mic", "mic", "mic"] };
+                return Task.FromResult(Exact(endpoint));
+            });
+
+        Assert.Equal(NativeBusReadinessStatus.Stale, result.Status);
+        AssertNoAudio(rig);
+    }
+
+    [Fact]
+    public async Task ChangedChannelMaskAfterMtaPreparationInvalidatesReadinessEvenWithTheSameFormatSummary()
+    {
+        var original = Pcm with { Tag = 65534, ExtraBytes = 22, ChannelMask = 0 };
+        var changed = original with { ChannelMask = 1 };
+        var rig = new Rig { NativeFormat = original };
+        int inventoryReads = 0;
+
+        var result = await CheckRoute(rig, prepare: true, token: TestContext.Current.CancellationToken,
+            inventorySource: _ =>
+            {
+                inventoryReads++;
+                return Task.FromResult(ExternalRouteReadinessTests.Fixture());
+            },
+            reprobe: (endpoint, _) => Task.FromResult(Exact(endpoint) with { Mix = original }),
+            formatProbe: (endpoint, _) => Task.FromResult(Exact(endpoint) with
+            {
+                Mix = inventoryReads == 2 && endpoint.Id == "headset" ? changed : original
+            }));
+
+        Assert.Equal(NativeBusReadinessStatus.Stale, result.Status);
+        AssertNoAudio(rig);
+    }
+
     private static Task<NativeBusReadiness> CheckRoute(Rig rig, NativeBusRouteRequest? request = null, bool prepare = false,
         Func<long, bool>? current = null, CancellationToken token = default, TimeSpan? budget = null,
         Func<TransportEndpoint, CancellationToken, Task<WasapiEndpointInfo>>? reprobe = null,
-        Func<CancellationToken, Task<RouteInventory>>? inventorySource = null)
+        Func<CancellationToken, Task<RouteInventory>>? inventorySource = null,
+        Func<TransportEndpoint, CancellationToken, Task<WasapiEndpointInfo>>? formatProbe = null,
+        Func<CancellationToken, Task<RouteInventory>>? identityInventorySource = null)
     {
         var inventory = ExternalRouteReadinessTests.Fixture();
-        var readability = new ExternalRouteReadinessService(inventorySource ?? (_ => Task.FromResult(inventory)), Probe);
+        var readability = new ExternalRouteReadinessService(inventorySource ?? (_ => Task.FromResult(inventory)), formatProbe ?? Probe,
+            identityInventorySource);
         var service = new NativeBusRouteReadinessService(readability, reprobe ?? Probe, rig.Guard, rig.Open);
         return service.CheckAsync(request ?? BrowserRoute, current ?? (_ => true), budget ?? TimeSpan.FromSeconds(5),
             token, allowPreparation: prepare);

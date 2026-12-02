@@ -77,7 +77,7 @@ public sealed class CoreAudioDeviceService
     }
 
     internal static DeviceSnapshot ReadDevice(MMDevice device, EndpointDirection direction,
-        string? multimedia, string? communications)
+        string? multimedia, string? communications, bool readMixFormat = true)
     {
         string id = device.ID;
         string name = StudioStrings.Get("CoreAudioDeviceService.NomeIndisponivel");
@@ -87,7 +87,7 @@ public sealed class CoreAudioDeviceService
         try
         {
             name = device.FriendlyName;
-            if (state == DeviceState.Active)
+            if (readMixFormat && state == DeviceState.Active)
             {
                 using var client = device.CreateAudioClient();
                 var format = client.MixFormat;
