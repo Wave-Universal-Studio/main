@@ -75,7 +75,7 @@ public sealed class StudioLanguageTests
     [InlineData("es-ES")]
     [InlineData("windows")]
     [InlineData("zz-ZZ")]
-    public async Task SchemaThreePersistsTheChoiceAndNumbersAcrossWindowsRegions(string choice)
+    public async Task CurrentSchemaPersistsTheChoiceAndNumbersAcrossWindowsRegions(string choice)
     {
         using var directory = new TemporarySettingsDirectory();
         var original = new StudioSettings
@@ -100,7 +100,7 @@ public sealed class StudioLanguageTests
             byte[] bytes = File.ReadAllBytes(directory.FilePath);
             using var payload = JsonDocument.Parse(bytes);
             var root = payload.RootElement;
-            Assert.Equal(3, root.GetProperty("schemaVersion").GetInt32());
+            Assert.Equal(StudioSettings.CurrentVersion, root.GetProperty("schemaVersion").GetInt32());
             Assert.Equal(choice, root.GetProperty("language").GetString());
             Assert.Equal("12.5", root.GetProperty("endpoints")[0].GetProperty("volumePercent").GetRawText());
             var reread = (await new SettingsStore(directory.FilePath).LoadAsync(token)).Settings;

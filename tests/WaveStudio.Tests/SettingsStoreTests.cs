@@ -124,7 +124,7 @@ public sealed class SettingsStoreTests
 
     [Theory]
     [InlineData(0)]
-    [InlineData(4)]
+    [InlineData(StudioSettings.CurrentVersion + 1)]
     [InlineData(100)]
     public async Task IncompatibleVersionSurvivesSaveResetRecoveryAndCloseStyleSave(int version)
     {
@@ -310,7 +310,7 @@ public sealed class SettingsStoreTests
 
     [Theory]
     [InlineData(1)]
-    [InlineData(4)]
+    [InlineData(StudioSettings.CurrentVersion + 1)]
     public async Task Utf8BomIsAcceptedAndIncompatibleFileStillPreserved(int version)
     {
         using var directory = new TemporarySettingsDirectory();
@@ -319,7 +319,7 @@ public sealed class SettingsStoreTests
         var store = new SettingsStore(directory.FilePath);
         var loaded = await store.LoadAsync(TestContext.Current.CancellationToken);
         Assert.Equal(version == 1 ? SettingsFileState.Ready : SettingsFileState.Unsupported, loaded.State);
-        if (version == 4) Assert.False((await store.ResetAsync(TestContext.Current.CancellationToken)).Success);
+        if (version > StudioSettings.CurrentVersion) Assert.False((await store.ResetAsync(TestContext.Current.CancellationToken)).Success);
         Assert.Equal(bytes, File.ReadAllBytes(directory.FilePath));
     }
 
