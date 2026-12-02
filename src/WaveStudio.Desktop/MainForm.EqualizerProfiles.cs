@@ -9,13 +9,13 @@ internal sealed partial class MainForm
 
     private void InitializeEqualizerProfiles()
     {
-        microphoneTest.Equalizer.BeginLoad();
-        microphoneTest.Equalizer.PreferencesChanged += (values, saveNow) =>
+        microphoneTest.BeginEqualizerLoad();
+        microphoneTest.Equalizer.PreferencesChanged += (values, preview, saveNow) =>
         {
             if (stopping || !settingsLoaded || recoveringPreferences) return;
-            if (!settings.Equalizer.SameAs(values))
+            if (!settings.Equalizer.SameAs(values) || !settings.EqualizerPreview.SameAs(preview))
             {
-                settings = settings with { Equalizer = values };
+                settings = settings with { Equalizer = values, EqualizerPreview = preview };
                 equalizerSavePending = true;
             }
             equalizerSaveTimer.Stop();
@@ -35,15 +35,16 @@ internal sealed partial class MainForm
     private void LoadEqualizerPreferences()
     {
         equalizerSaveTimer.Stop(); equalizerSavePending = false;
-        microphoneTest.Equalizer.LoadPreferences(settings.Equalizer, store.CanSave);
+        microphoneTest.Equalizer.LoadPreferences(settings.Equalizer, store.CanSave, settings.EqualizerPreview);
     }
     private void FlushEqualizerPreferences()
     {
         equalizerSaveTimer.Stop();
         if (!settingsLoaded) return;
-        if (microphoneTest.Equalizer.CapturePreferences() is { } current && !settings.Equalizer.SameAs(current))
+        if (microphoneTest.Equalizer.CapturePreferences() is { } current &&
+            (!settings.Equalizer.SameAs(current.Basic) || !settings.EqualizerPreview.SameAs(current.Preview)))
         {
-            settings = settings with { Equalizer = current };
+            settings = settings with { Equalizer = current.Basic, EqualizerPreview = current.Preview };
             equalizerSavePending = true;
         }
         if (!equalizerSavePending) return;

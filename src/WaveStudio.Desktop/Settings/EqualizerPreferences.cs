@@ -10,15 +10,22 @@ internal sealed class EqualizerValues
     public bool Enabled => settings.Enabled;
     public IReadOnlyList<double> GainsDb => settings.GainsDb;
     public double PreampDb => settings.PreampDb;
+    [JsonIgnore] public GraphicEqualizerMode Mode => settings.Mode;
     [JsonConstructor]
     public EqualizerValues(bool enabled, IReadOnlyList<double> gainsDb, double preampDb)
     {
-        settings = new(enabled, gainsDb, preampDb);
+        ArgumentNullException.ThrowIfNull(gainsDb);
+        var mode = gainsDb.Count == GraphicEqualizerSettings.AdvancedFrequencies.Count ? GraphicEqualizerMode.Advanced : GraphicEqualizerMode.Basic;
+        settings = new(enabled, gainsDb, preampDb, mode);
         if (GainsDb.Any(value => value != Math.Truncate(value)) || Math.Abs(preampDb * 10 - Math.Round(preampDb * 10)) > 1e-8)
             throw new ArgumentException(StudioStrings.Get("EqualizerPreferences.UsePassosDe1DB"));
     }
-    public static EqualizerValues Neutral() => new(false, new double[10], 0);
-    public EqualizerValues Copy() => new(Enabled, GainsDb, PreampDb);
+    public static EqualizerValues Neutral(GraphicEqualizerMode mode = GraphicEqualizerMode.Basic) =>
+        new(false, new double[mode == GraphicEqualizerMode.Advanced
+            ? GraphicEqualizerSettings.AdvancedFrequencies.Count
+            : GraphicEqualizerSettings.Frequencies.Count], 0);
+    private EqualizerValues(GraphicEqualizerSettings settings) => this.settings = settings;
+    public EqualizerValues Copy() => new(settings);
     public GraphicEqualizerSettings ToDsp() => settings;
     public bool SameAs(EqualizerValues other) => Enabled == other.Enabled && PreampDb == other.PreampDb && GainsDb.SequenceEqual(other.GainsDb);
 }
@@ -45,8 +52,9 @@ internal sealed class EqualizerPreferences
     public EqualizerValues Current { get; }
     public IReadOnlyList<EqualizerProfile> Profiles { get; }
     public string? SelectedProfileId { get; }
+    [JsonIgnore] public GraphicEqualizerMode Mode => Current.Mode;
     public bool HasUnsavedChanges() => !Current.SameAs(SelectedProfileId is null
-        ? EqualizerValues.Neutral() : Profiles.Single(p => p.Id == SelectedProfileId).Values);
+        ? EqualizerValues.Neutral(Mode) : Profiles.Single(p => p.Id == SelectedProfileId).Values);
     public EqualizerPreferences() : this(EqualizerValues.Neutral(), [], null) { }
     [JsonConstructor]
     public EqualizerPreferences(EqualizerValues current, IReadOnlyList<EqualizerProfile> profiles, string? selectedProfileId = null)
@@ -54,6 +62,8 @@ internal sealed class EqualizerPreferences
         ArgumentNullException.ThrowIfNull(current); ArgumentNullException.ThrowIfNull(profiles);
         if (profiles.Count > MaximumProfiles || profiles.Any(p => p is null)) throw new ArgumentException(StudioStrings.Get("EqualizerPreferences.LimiteDe20Perfis"));
         var copy = profiles.Select(p => new EqualizerProfile(p.Id, p.Name, p.Values)).ToArray();
+        if (copy.Any(p => p.Values.Mode != current.Mode))
+            throw new ArgumentException(StudioStrings.Get("EqualizerPreferences.IncompatibleMode"));
         if (copy.Select(p => p.Id).Distinct(StringComparer.Ordinal).Count() != copy.Length ||
             copy.Select(p => p.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != copy.Length)
             throw new ArgumentException(StudioStrings.Get("EqualizerPreferences.PerfisComNomeOuIdentificacao"));
@@ -64,7 +74,7 @@ internal sealed class EqualizerPreferences
     public bool SameAs(EqualizerPreferences other) => SelectedProfileId == other.SelectedProfileId && Current.SameAs(other.Current) &&
         Profiles.Count == other.Profiles.Count && Profiles.Zip(other.Profiles).All(pair => pair.First.Id == pair.Second.Id &&
             pair.First.Name == pair.Second.Name && pair.First.Values.SameAs(pair.Second.Values));
-    public EqualizerPreferences Apply(string? id) => new(id is null ? EqualizerValues.Neutral() : Find(id).Values, Profiles, id);
+    public EqualizerPreferences Apply(string? id) => new(id is null ? EqualizerValues.Neutral(Mode) : Find(id).Values, Profiles, id);
     public EqualizerPreferences Create(string name)
     {
         var profile = new EqualizerProfile(Guid.NewGuid().ToString("N"), NormalizeName(name), Current);

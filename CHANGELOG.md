@@ -2,6 +2,16 @@
 
 ## Em desenvolvimento
 
+### 2026-12-01 — Fase 6 no teste de microfone
+
+- A prévia gráfica oferece 10 e 31 bandas com quatro presets e perfis independentes, incluindo migração das configurações anteriores.
+- A prévia avançada aplica EQ paramétrico, compressor e limitador ao trecho curto em memória. O usuário pode comparar com a reprodução original. A tela mostra a curva paramétrica da taxa gravada e informa a atuação do limitador e da proteção de pico separadamente.
+- Ajustes avançados são montados sob demanda para manter a abertura e o uso do teste básico responsivos.
+
+### 2026-12-01 — proteção da partida WASAPI
+
+- O motor verifica autorização por geração, identidade, formato e prazos antes de abrir serviços, preencher buffers e iniciar a entrega. O caminho de preparação do desktop permanece sem áudio.
+
 ### 2026-12-01 — prontidão Personal no desktop
 
 - A aba Roteamento verifica a compatibilidade e prepara a rota Personal sem áudio a partir da seleção atual. O painel distingue cancelamento, prazo pendente, liberação e quarentena.

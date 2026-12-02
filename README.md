@@ -26,11 +26,11 @@ O projeto está em fase **Alpha**: parte dos controles já funciona, enquanto os
 | **Mesa de som** | Faders de 0–100%, mute e pico das sessões reais de aplicativos; master da saída do Windows; grupos e filtros temporários. |
 | **Jogo / Comunicação** | Balanço que atenua o grupo oposto sem elevar o volume original, com restauração condicional e avisos de conflitos. |
 | **Microfone** | Teste de gravação curta (até 10 s) e reprodução explícita, com indicação de captação. |
-| **Equalizador** | Prévia de EQ de 10 bandas, preamp, bypass, comparação A/B e perfis locais. |
-| **Roteamento externo** | Diagnóstico **somente leitura** de dispositivos, formatos, pareamento e compatibilidade; guia de configuração e restauração manual. |
+| **Equalizador e dinâmica** | Prévia local com EQ gráfico de 10 ou 31 bandas, quatro presets, perfis, EQ paramétrico, compressor, limitador e comparação com o original. |
+| **Roteamento externo** | Diagnóstico de dispositivos e pareamento, verificação de compatibilidade e preparação explícita da rota Personal sem áudio. |
 | **Configurações** | Preferências persistentes, backup e restauração; interface em português brasileiro, inglês e espanhol, com opção Seguir Windows. |
 
-O equalizador atual processa **apenas a gravação de teste reproduzida pelo Wave Studio**; não altera globalmente jogos, Discord ou OBS. Os picos são leituras instantâneas e dependem dos recursos fornecidos pelo Windows.
+Em **Testar microfone**, capture um trecho curto e use **Ouvir gravação**, **Ouvir com EQ** ou **Ouvir com efeitos avançados** para comparar o original, o EQ gráfico e os efeitos paramétricos/de dinâmica. A prévia avançada mostra também a curva do EQ paramétrico calculada para a taxa da gravação. Os efeitos processam apenas o trecho temporário reproduzido pelo Wave Studio. Os medidores de sessões de aplicativos usam leituras instantâneas do Windows. [Guia da prévia](docs/EQ_PREVIEW.md).
 
 ### Mesa de som e idioma
 
@@ -43,13 +43,13 @@ Em **Dispositivos**, selecione a saída. Na **Mesa de som**, ajuste cada aplicat
 **01/12/2026 — aceites funcionais das Fases 2 e 3 registrados. A validação instrumentada segue conforme o ambiente.**
 
 - **Base funcional:** [PR #19](https://github.com/Wave-Universal-Studio/main/pull/19), commit `a04ca42`, conecta clocks nativos ao scheduler; [PR #20](https://github.com/Wave-Universal-Studio/main/pull/20), commit `a5acc16`, integra preparação, Start, Stop, recuperação por geração e diagnósticos WASAPI. Último checkpoint documental: [`2eab982`](https://github.com/Wave-Universal-Studio/main/commit/2eab98204a467a1201cc22c475d2787dc2326e9c), de 26/11.
-- **Validação:** a [CI Windows x64 da PR #24](https://github.com/Wave-Universal-Studio/main/actions/runs/46788180794) confirmou **1.054 testes comuns por configuração**, Debug e Release. Ensaios físicos têm evidências próprias.
-- **Barramentos Personal/Stream:** matriz PCM, ponte, adapters, owners MTA, scheduler, clocks e coordenador de ciclo de vida implementados; a integração do coordenador foi testada com substitutos de COM. Ainda não é um recurso de áudio contínuo independente pronto no desktop.
+- **Validação:** a CI Windows x64 da PR #26 confirmou **1.090 testes comuns por configuração**, Debug e Release. Os ensaios físicos têm evidências próprias. [CI da prontidão Personal](https://github.com/Wave-Universal-Studio/main/actions/runs/46791574282).
+- **Barramentos Personal/Stream:** matriz PCM, ponte, adapters, owners MTA, scheduler, clocks e coordenador de ciclo de vida implementados. A partida exige autorização e prazo, com cobertura usando substitutos de COM. Ainda não é um recurso de áudio contínuo independente pronto no desktop.
 - **Prontidão F5-I2D:** em **Roteamento**, selecione o par do cabo simples e a saída física para verificar compatibilidade ou preparar a rota Personal sem iniciar streams. O painel indica conclusão, cancelamento pendente e recursos em quarentena.
 - **Hardware (Windows 10):** transporte nominal SILENT de 120 s aprovado em um ensaio, sem perdas nem falta de frames. Latência acústica aprovada com três sinais válidos, entre 55,577 e 62,153 ms até a captura. O proprietário confirmou a recuperação após reconexão, a reprodução e a captação.
 - **Medições condicionadas ao ambiente:** a captura sinalizou descontinuidade em outros ensaios e o intervalo de drift ainda inclui zero. A instrumentação das rotas externas, a recuperação em duas gerações e a compatibilidade em Windows 11 têm critérios e evidências próprios no relatório físico.
 
-O proprietário aprovou os dois fluxos externos em uso manual. Consulte [Status](PROJECT_STATUS.md), [Validação física](docs/PHYSICAL_VALIDATION.md), [Plano de testes](docs/TEST_PLAN.md) e [Guia de continuidade](CHAT_CONTINUITY.md). A [próxima tarefa](NEXT_TASK.md) acompanha a prontidão segura do caminho nativo e sua futura ligação ao desktop.
+O proprietário aprovou os dois fluxos externos em uso manual. Consulte [Status](PROJECT_STATUS.md), [Validação física](docs/PHYSICAL_VALIDATION.md), [Plano de testes](docs/TEST_PLAN.md) e [Guia de continuidade](CHAT_CONTINUITY.md). A [próxima tarefa](NEXT_TASK.md) acompanha a admissão do transporte Personal e o uso futuro de efeitos nesse transporte.
 
 ## Roadmap
 
@@ -58,7 +58,7 @@ O proprietário aprovou os dois fluxos externos em uso manual. Consulte [Status]
 | **1** | Controles reais de dispositivos e sessões do Windows — base implementada. |
 | **2–3** | DSP, WASAPI, sincronização e integração externa — fundação/diagnóstico experimental. |
 | **4–5** | Mesa, Jogo/Comunicação, barramentos e matriz — mesa implementada; núcleo e ciclo de vida WASAPI integrados, aceitação física pendente. |
-| **6–7** | EQ global/avançado, dinâmica, supressão de ruído e tratamento de microfone. |
+| **6–7** | EQ e dinâmica disponíveis na prévia local. Processamento contínuo, supressão de ruído e tratamento de microfone seguem no roadmap. |
 | **8–10** | Soundboard, efeitos/transformação de voz e surround virtual. |
 | **11–12** | Gravação multifaixa, perfis, automação, otimização e distribuição. |
 

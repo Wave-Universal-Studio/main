@@ -15,7 +15,7 @@ public sealed class EqualizerProfileUiTests
         using var host = new Form { ShowInTaskbar = false, Opacity = 0 };
         using var eq = new EqualizerPreviewPanel(_ => { confirmations++; return approve; });
         host.Controls.Add(eq); host.Show(); eq.SetAvailability(true, false);
-        eq.PreferencesChanged += (_, _) => notifications++;
+        eq.PreferencesChanged += (_, _, _) => notifications++;
         eq.BeginLoad(); Assert.False(eq.Enabled);
         eq.LoadPreferences(new(), true); Assert.Equal(0, notifications); Assert.False(eq.Activate.Checked);
         eq.Activate.Checked = true; eq.Bands[5].Value = -9; eq.Preamp.Value = -2.5m;
@@ -47,7 +47,7 @@ public sealed class EqualizerProfileUiTests
     public Task IncompatibleFormatKeepsSavedParametersWithoutEnablingEqOrWritingByBinding() => OnSta(async () =>
     {
         using var eq = new EqualizerPreviewPanel(_ => false); int changed = 0;
-        eq.PreferencesChanged += (_, _) => changed++; eq.SetAvailability(false, false);
+        eq.PreferencesChanged += (_, _, _) => changed++; eq.SetAvailability(false, false);
         var saved = EqualizerProfileSettingsTests.Named(); eq.LoadPreferences(saved, true);
         Assert.Equal(0, changed); Assert.True(eq.Activate.Checked); Assert.False(eq.Activate.Enabled); Assert.False(eq.Bands[5].Enabled);
         Assert.Equal(-9, eq.Bands[5].Value); Assert.True(eq.Preferences.SameAs(saved)); await Task.CompletedTask;

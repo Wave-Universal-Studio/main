@@ -40,17 +40,18 @@ public sealed class MixerAndLanguageTests
     {
         string legacy = """{"schemaVersion":1,"playback":{"followDefault":false,"endpointId":"out"}}""";
         var v1 = SettingsJson.Decode(Encoding.UTF8.GetBytes(legacy));
-        Assert.Equal(3, v1.SchemaVersion);
+        Assert.Equal(StudioSettings.CurrentVersion, v1.SchemaVersion);
         Assert.Equal("pt-BR", v1.Language);
         var v2Object = System.Text.Json.Nodes.JsonNode.Parse(SettingsJson.Encode(new StudioSettings()))!.AsObject();
         v2Object["schemaVersion"] = 2;
         v2Object.Remove("language");
+        v2Object.Remove("equalizerPreview");
         var v2 = SettingsJson.Decode(Encoding.UTF8.GetBytes(v2Object.ToJsonString()));
         Assert.Equal("pt-BR", v2.Language);
         var saved = SettingsJson.Decode(SettingsJson.Encode(v1 with { Language = StudioLanguage.FollowWindows }));
         Assert.Equal(StudioLanguage.FollowWindows, saved.Language);
         Assert.Equal(v1.Playback, saved.Playback);
-        Assert.Throws<NotSupportedException>(() => SettingsJson.Decode(Encoding.UTF8.GetBytes("""{"schemaVersion":4}""")));
+        Assert.Throws<NotSupportedException>(() => SettingsJson.Decode(Encoding.UTF8.GetBytes($$"""{"schemaVersion":{{StudioSettings.CurrentVersion + 1}}}""")));
     }
 
     [Fact]

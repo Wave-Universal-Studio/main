@@ -1,0 +1,262 @@
+using WaveStudio.Audio.Dsp;
+
+namespace WaveStudio.Desktop;
+
+internal sealed class AdvancedPreviewPanel : UserControl
+{
+    private readonly CheckBox equalizer = Toggle("EnableEqualizer");
+    private readonly NumericUpDown preamp = Number("Preamp", (decimal)ParametricEqualizerSettings.MinimumPreampDb,
+        (decimal)ParametricEqualizerSettings.MaximumPreampDb, 0);
+    private readonly ListView filters = new()
+    {
+        AccessibleName = TextFor("Filters"), View = View.Details, HeaderStyle = ColumnHeaderStyle.None,
+        MultiSelect = false, FullRowSelect = true, HideSelection = false, Height = 95, Dock = DockStyle.Top
+    };
+    private readonly Button add = ButtonFor("AddFilter");
+    private readonly Button remove = ButtonFor("RemoveFilter");
+    private readonly CheckBox filterEnabled = Toggle("EnableFilter");
+    private readonly ComboBox filterType = new()
+    {
+        AccessibleName = TextFor("Type"), DropDownStyle = ComboBoxStyle.DropDownList, Width = 163
+    };
+    private readonly NumericUpDown frequency = Number("Frequency", (decimal)ParametricFilterSettings.MinimumFrequencyHz,
+        (decimal)ParametricFilterSettings.MaximumFrequencyHz, 1000, decimalPlaces: 1, increment: 10);
+    private readonly NumericUpDown gain = Number("Gain", (decimal)ParametricFilterSettings.MinimumGainDb,
+        (decimal)ParametricFilterSettings.MaximumGainDb, 0);
+    private readonly NumericUpDown q = Number("Q", (decimal)ParametricFilterSettings.MinimumQ,
+        (decimal)ParametricFilterSettings.MaximumQ, (decimal)ParametricFilterSettings.DefaultQ, decimalPlaces: 4);
+    private readonly CheckBox compressor = Toggle("EnableCompressor");
+    private readonly NumericUpDown threshold = Number("Threshold", -60, 0, -18);
+    private readonly NumericUpDown ratio = Number("Ratio", 1, 20, 3);
+    private readonly NumericUpDown attack = Number("Attack", .1m, 200, 10);
+    private readonly NumericUpDown compressorRelease = Number("CompressorRelease", 5, 1000, 100);
+    private readonly CheckBox limiter = Toggle("EnableLimiter");
+    private readonly NumericUpDown ceiling = Number("Ceiling", -24, 0, -1);
+    private readonly NumericUpDown limiterRelease = Number("LimiterRelease", 1, 500, 80);
+    private readonly ParametricResponsePlot response = new();
+    private readonly Label responseText = new() { AutoSize = true, Dock = DockStyle.Top };
+    private readonly FlowLayoutPanel filterEditor;
+    private bool bindingFilter;
+    private int? recordedSampleRate;
+
+    internal AdvancedPreviewPanel()
+    {
+        AutoSize = true;
+        AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        Dock = DockStyle.Top;
+        AccessibleName = TextFor("Title");
+        SuspendLayout();
+
+        filterType.Items.AddRange(Enum.GetValues<ParametricFilterType>().Select(type => new FilterChoice(type)).ToArray());
+        filterType.SelectedIndex = 0;
+        filters.Columns.Add(TextFor("Filters"), 200);
+        filters.ClientSizeChanged += (_, _) =>
+            filters.Columns[0].Width = Math.Max(1, filters.ClientSize.Width - SystemInformation.VerticalScrollBarWidth);
+
+        filterEditor = Flow(filterEnabled, Field(filterType), Field(frequency), Field(gain), Field(q));
+        response.ClientSizeChanged += (_, _) =>
+        {
+            var maximum = new Size(Math.Max(1, response.ClientSize.Width), 0);
+            if (responseText.MaximumSize != maximum) responseText.MaximumSize = maximum;
+        };
+        var eq = Section("Equalizer", Flow(equalizer, Field(preamp)), filters, Flow(add, remove), filterEditor,
+            response, responseText);
+        var dynamics = Section("Dynamics",
+            Flow(compressor, Field(threshold), Field(ratio), Field(attack), Field(compressorRelease)),
+            Flow(limiter, Field(ceiling), Field(limiterRelease)));
+        Controls.Add(Stack(eq, dynamics));
+
+        add.Click += (_, _) => AddFilter();
+        remove.Click += (_, _) => RemoveFilter();
+        filters.SelectedIndexChanged += (_, _) => LoadSelectedFilter();
+        filterEnabled.CheckedChanged += (_, _) => EditSelectedFilter();
+        filterType.SelectedIndexChanged += (_, _) => EditSelectedFilter();
+        foreach (var number in new[] { frequency, gain, q })
+            number.ValueChanged += (_, _) => EditSelectedFilter();
+        equalizer.CheckedChanged += (_, _) => NotifyEqualizerChanged();
+        preamp.ValueChanged += (_, _) => NotifyEqualizerChanged();
+        foreach (var toggle in new[] { compressor, limiter })
+            toggle.CheckedChanged += (_, _) => NotifySettingsChanged();
+        foreach (var number in new[] { threshold, ratio, attack, compressorRelease, ceiling, limiterRelease })
+            number.ValueChanged += (_, _) => NotifySettingsChanged();
+
+        LoadSelectedFilter();
+        UpdateResponse();
+        ResumeLayout(true);
+    }
+
+    internal event EventHandler? SettingsChanged;
+
+    internal void SetRecordedSampleRate(int? rate)
+    {
+        if (recordedSampleRate == rate) return;
+        recordedSampleRate = rate;
+        UpdateResponse();
+    }
+
+    internal bool HasEffects =>
+        (equalizer.Checked && (preamp.Value != 0 ||
+            filters.Items.Cast<ListViewItem>().Any(item => SettingsOf(item).IsActive))) ||
+        (compressor.Checked && ratio.Value > 1) || limiter.Checked;
+
+    internal (ParametricEqualizerSettings Equalizer, CompressorSettings Compressor, LimiterSettings Limiter) Snapshot() =>
+        (SnapshotEqualizer(),
+            new(compressor.Checked, (double)threshold.Value, (double)ratio.Value, (double)attack.Value, (double)compressorRelease.Value),
+            new(limiter.Checked, (double)ceiling.Value, (double)limiterRelease.Value));
+
+    private ParametricEqualizerSettings SnapshotEqualizer()
+    {
+        var selected = SelectedFilter;
+        var entries = filters.Items.Cast<ListViewItem>()
+            .Select(item => item == selected ? ReadFilterEditor() : SettingsOf(item));
+        return new(equalizer.Checked, entries, (double)preamp.Value);
+    }
+
+    private ListViewItem? SelectedFilter =>
+        filters.SelectedItems.Count == 0 ? null : filters.SelectedItems[0];
+
+    private void AddFilter()
+    {
+        if (filters.Items.Count >= ParametricEqualizerSettings.MaxFilters) return;
+
+        var settings = new ParametricFilterSettings(ParametricFilterType.Peak, 1000, enabled: false);
+        var item = filters.Items.Add(FilterSummary(settings));
+        item.Tag = settings;
+        item.Selected = true;
+        item.EnsureVisible();
+        LoadSelectedFilter();
+        NotifyEqualizerChanged();
+    }
+
+    private void RemoveFilter()
+    {
+        if (SelectedFilter is not { } selected) return;
+
+        int index = selected.Index;
+        filters.Items.RemoveAt(index);
+        if (filters.Items.Count > 0)
+            filters.Items[Math.Min(index, filters.Items.Count - 1)].Selected = true;
+        LoadSelectedFilter();
+        NotifyEqualizerChanged();
+    }
+
+    private void LoadSelectedFilter()
+    {
+        bindingFilter = true;
+        try
+        {
+            var selected = SelectedFilter;
+            if (selected is not null)
+            {
+                var settings = SettingsOf(selected);
+                filterEnabled.Checked = settings.Enabled;
+                filterType.SelectedIndex = (int)settings.Type;
+                frequency.Value = (decimal)settings.FrequencyHz;
+                gain.Value = (decimal)settings.GainDb;
+                q.Value = (decimal)settings.Q;
+            }
+
+            add.Enabled = filters.Items.Count < ParametricEqualizerSettings.MaxFilters;
+            remove.Enabled = filterEditor.Enabled = selected is not null;
+            gain.Enabled = HasFilterGain;
+        }
+        finally
+        {
+            bindingFilter = false;
+        }
+    }
+
+    private void EditSelectedFilter()
+    {
+        if (bindingFilter || SelectedFilter is not { } selected) return;
+
+        var settings = ReadFilterEditor();
+        selected.Tag = settings;
+        selected.Text = FilterSummary(settings);
+        gain.Enabled = HasFilterGain;
+        NotifyEqualizerChanged();
+    }
+
+    private bool HasFilterGain => ParametricFilterSettings.HasGain(((FilterChoice)filterType.SelectedItem!).Type);
+
+    private ParametricFilterSettings ReadFilterEditor() =>
+        new(((FilterChoice)filterType.SelectedItem!).Type, (double)frequency.Value, (double)gain.Value,
+            (double)q.Value, filterEnabled.Checked);
+
+    private void NotifyEqualizerChanged()
+    {
+        UpdateResponse();
+        NotifySettingsChanged();
+    }
+
+    private void UpdateResponse()
+    {
+        response.ShowResponse(SnapshotEqualizer(), recordedSampleRate);
+        responseText.Text = response.AccessibleDescription;
+    }
+
+    private void NotifySettingsChanged() => SettingsChanged?.Invoke(this, EventArgs.Empty);
+
+    private static ParametricFilterSettings SettingsOf(ListViewItem item) => (ParametricFilterSettings)item.Tag!;
+
+    private static string FilterSummary(ParametricFilterSettings settings) => StudioStrings.Format(
+        settings.Enabled ? "AdvancedPreview.FilterSummary" : "AdvancedPreview.FilterSummaryOff",
+        TextFor(settings.Type.ToString()), settings.FrequencyHz);
+
+    private static string TextFor(string key) => StudioStrings.Get("AdvancedPreview." + key);
+
+    private static CheckBox Toggle(string key) => new() { AutoSize = true, Text = TextFor(key), AccessibleName = TextFor(key) };
+
+    private static Button ButtonFor(string key) => new() { AutoSize = true, Text = TextFor(key), AccessibleName = TextFor(key) };
+
+    private static NumericUpDown Number(string key, decimal min, decimal max, decimal value,
+        int decimalPlaces = 1, decimal increment = .1m) => new()
+    {
+        AccessibleName = TextFor(key), Width = 84, Minimum = min, Maximum = max, Value = value,
+        DecimalPlaces = decimalPlaces, Increment = increment
+    };
+
+    private static Control Field(Control input)
+    {
+        var field = new FlowLayoutPanel
+        {
+            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            FlowDirection = FlowDirection.TopDown, WrapContents = false, Margin = Padding.Empty
+        };
+        field.Controls.Add(new Label { Text = input.AccessibleName, AutoSize = true });
+        field.Controls.Add(input);
+        return field;
+    }
+
+    private static FlowLayoutPanel Flow(params Control[] controls)
+    {
+        var row = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Top };
+        row.Controls.AddRange(controls);
+        return row;
+    }
+
+    private static GroupBox Section(string key, params Control[] controls)
+    {
+        var section = new GroupBox { Text = TextFor(key), AutoSize = true, Dock = DockStyle.Top };
+        section.Controls.Add(Stack(controls));
+        return section;
+    }
+
+    private static TableLayoutPanel Stack(params Control[] controls)
+    {
+        var stack = new TableLayoutPanel
+        {
+            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 1, RowCount = controls.Length, Dock = DockStyle.Top
+        };
+        stack.ColumnStyles.Add(new(SizeType.Percent, 100));
+        for (int i = 0; i < controls.Length; i++)
+            stack.Controls.Add(controls[i], 0, i);
+        return stack;
+    }
+
+    private sealed record FilterChoice(ParametricFilterType Type)
+    {
+        public override string ToString() => TextFor(Type.ToString());
+    }
+}

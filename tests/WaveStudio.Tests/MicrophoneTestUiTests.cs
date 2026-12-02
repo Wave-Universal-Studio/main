@@ -11,7 +11,13 @@ public sealed class MicrophoneTestUiTests
     private static DeviceSnapshot Device(string id, EndpointDirection direction) =>
         new(id, id, direction, EndpointState.Active, false, false, new(48000, 1, 32, "IeeeFloat"), null);
 
-    internal static Task OnSta(Action<MicrophoneTestPanel, MicrophoneTestTests.FakeBackend> test) =>
+    internal static Task OnSta(Action<MicrophoneTestPanel, MicrophoneTestTests.FakeBackend> test) => OnSta((panel, backend) =>
+    {
+        test(panel, backend);
+        return Task.CompletedTask;
+    });
+
+    internal static Task OnSta(Func<MicrophoneTestPanel, MicrophoneTestTests.FakeBackend, Task> test) =>
         PreferencesUiTests.OnSta(async () =>
         {
             var backend = new MicrophoneTestTests.FakeBackend();
@@ -23,7 +29,7 @@ public sealed class MicrophoneTestUiTests
             {
                 panel.SelectDevices(Device("input", EndpointDirection.Capture), Device("output", EndpointDirection.Playback));
                 await PreferencesUiTests.PumpUntilAsync(() => panel.RecordButton.Enabled);
-                test(panel, backend);
+                await test(panel, backend);
             }
             finally { await panel.StopAsync(); }
         });
