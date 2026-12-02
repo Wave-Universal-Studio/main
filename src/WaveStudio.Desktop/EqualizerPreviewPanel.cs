@@ -53,6 +53,8 @@ internal sealed class EqualizerPreviewPanel : UserControl
             MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes);
         AutoSize = true; Dock = DockStyle.Fill;
         var layout = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Top, ColumnCount = 1, Padding = new Padding(0, 12, 0, 8) };
+        SuspendLayout();
+        layout.SuspendLayout();
         void Add(Control item) => layout.Controls.Add(item, 0, layout.RowCount++);
         Add(new Label { Text = StudioStrings.Get("EqualizerPreviewPanel.PreviewTitle"), AutoSize = true, Font = new Font(Font, FontStyle.Bold) });
         Add(new Label { Text = StudioStrings.Get("EqualizerPreviewPanel.CompareAMesmaGravacaoOriginal"), AutoSize = true, MaximumSize = new Size(700, 0) });
@@ -92,7 +94,6 @@ internal sealed class EqualizerPreviewPanel : UserControl
         Add(profileStatus); Add(saveStatus);
         Add(Activate); Add(availability);
         BuildBands(bands, Bands, GraphicEqualizerSettings.Frequencies.Select(frequency => (double)frequency).ToArray());
-        BuildBands(advancedBands, AdvancedBands, GraphicEqualizerSettings.AdvancedFrequencies);
         var preampRow = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill };
         preampRow.Controls.AddRange([new Label { Text = StudioStrings.Get("EqualizerPreviewPanel.EntradaPreamp30A0"), AutoSize = true }, Preamp, ResetButton]);
         Add(preampRow); Add(safety);
@@ -115,10 +116,13 @@ internal sealed class EqualizerPreviewPanel : UserControl
                 RunProfile(Preferences.DeleteSelected, StudioStrings.Get("EqualizerPreviewPanel.PerfilExcluidoAjustesAtuaisMantidos"));
         };
         BindPreferences(); SetAvailability(false, false);
+        layout.ResumeLayout(false);
+        ResumeLayout(true);
     }
 
     private void BuildBands(FlowLayoutPanel container, TrackBar[] sliders, IReadOnlyList<double> frequencies)
     {
+        container.SuspendLayout();
         for (int i = 0; i < sliders.Length; i++)
         {
             double frequency = frequencies[i];
@@ -137,6 +141,7 @@ internal sealed class EqualizerPreviewPanel : UserControl
             slider.MouseDown += (_, _) => BeginAdjustment(); slider.KeyDown += (_, _) => BeginAdjustment();
             slider.MouseUp += (_, _) => EndAdjustment(); slider.KeyUp += (_, _) => EndAdjustment(); slider.Leave += (_, _) => EndAdjustment();
         }
+        container.ResumeLayout(false);
     }
     public void SetAvailability(bool supported, bool frozen)
     {
@@ -229,6 +234,8 @@ internal sealed class EqualizerPreviewPanel : UserControl
         try
         {
             ModeList.SelectedIndex = (int)Mode;
+            if (Mode == GraphicEqualizerMode.Advanced && AdvancedBands[0] is null)
+                BuildBands(advancedBands, AdvancedBands, GraphicEqualizerSettings.AdvancedFrequencies);
             bands.Visible = Mode == GraphicEqualizerMode.Basic;
             advancedBands.Visible = Mode == GraphicEqualizerMode.Advanced;
             BindValues();

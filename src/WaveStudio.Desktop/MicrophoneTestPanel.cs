@@ -16,7 +16,13 @@ internal sealed class MicrophoneTestPanel : UserControl
     private readonly Button playEqualized = new() { Text = StudioStrings.Get("MicrophoneTestPanel.OuvirComEQ"), AutoSize = true };
     private readonly Button playWithEffects = new() { Text = StudioStrings.Get("AdvancedPreview.Play"), AutoSize = true };
     private readonly EqualizerPreviewPanel equalizer = new();
-    private readonly AdvancedPreviewPanel advanced = new();
+    private readonly CheckBox advancedControls = new()
+    {
+        Text = StudioStrings.Get("AdvancedPreview.Expand"), AutoSize = true, Appearance = Appearance.Button
+    };
+    private readonly Panel advancedHost = new() { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+        Dock = DockStyle.Top, Visible = false };
+    private AdvancedPreviewPanel? advanced;
     private readonly Label protection = new() { AutoSize = true, MaximumSize = new Size(700, 0) };
     private readonly Button stopPlayback = new() { Text = StudioStrings.Get("MicrophoneTestPanel.PararReproducao"), AutoSize = true };
     private readonly Button clear = new() { Text = StudioStrings.Get("MicrophoneTestPanel.LimparTeste"), AutoSize = true };
@@ -36,6 +42,7 @@ internal sealed class MicrophoneTestPanel : UserControl
     internal TrackBar TestLevel => level;
     internal Button PlayEqualizedButton => playEqualized;
     internal EqualizerPreviewPanel Equalizer => equalizer;
+    internal CheckBox AdvancedControlsToggle => advancedControls;
     internal MicrophoneInputMeter InputMeter => inputMeter;
 
     public MicrophoneTestPanel(MicrophoneTestSession? session = null)
@@ -44,6 +51,8 @@ internal sealed class MicrophoneTestPanel : UserControl
         Dock = DockStyle.Fill;
         AutoScroll = true;
         var layout = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(18), ColumnCount = 1, MinimumSize = new Size(480, 0) };
+        SuspendLayout();
+        layout.SuspendLayout();
         void Add(Control control) => layout.Controls.Add(control, 0, layout.RowCount++);
         Add(new Label { Text = StudioStrings.Get("MicrophoneTestPanel.TestarMicrofone"), AutoSize = true, Font = new Font(Font, FontStyle.Bold) });
         Add(new Label { Text = StudioStrings.Get("MicrophoneTestPanel.UseFonesEVolumeBaixo"), AutoSize = true, MaximumSize = new Size(700, 0), Margin = new Padding(3, 14, 3, 14) });
@@ -62,7 +71,8 @@ internal sealed class MicrophoneTestPanel : UserControl
         Add(status);
         Add(protection);
         Add(equalizer);
-        Add(advanced);
+        Add(advancedControls);
+        Add(advancedHost);
         Add(new Label { Text = StudioStrings.Get("MicrophoneTestPanel.AudioSomenteEmMemoriaApagado"), AutoSize = true, MaximumSize = new Size(700, 0), Margin = new Padding(3, 20, 3, 3) });
         Controls.Add(layout);
         record.Click += async (_, _) => await RunAsync(this.session.RecordAsync);
@@ -75,16 +85,32 @@ internal sealed class MicrophoneTestPanel : UserControl
         };
         playWithEffects.Click += async (_, _) =>
         {
+            if (advanced is null) return;
             var (equalizer, compressor, limiter) = advanced.Snapshot();
             var settings = new PreviewEffectsSettings(equalizer, compressor, limiter);
             await RunAsync(() => this.session.PlayWithEffectsAsync(level.Value / 100f, settings));
         };
-        advanced.SettingsChanged += (_, _) => ShowSnapshot();
+        advancedControls.CheckedChanged += (_, _) => SetAdvancedVisibility();
         stopPlayback.Click += async (_, _) => await RunAsync(this.session.StopAsync);
         clear.Click += async (_, _) => await RunAsync(this.session.ClearAsync);
         level.ValueChanged += (_, _) => levelValue.Text = $"{level.Value}%";
         timer.Tick += (_, _) => { ShowSnapshot(); inputMeter.RefreshInvalidation(); };
+        ShowSnapshot();
+        layout.ResumeLayout(false);
+        ResumeLayout(true);
         timer.Start();
+    }
+
+    private void SetAdvancedVisibility()
+    {
+        if (advancedControls.Checked && advanced is null)
+        {
+            advanced = new();
+            advancedHost.Controls.Add(advanced);
+            advanced.SettingsChanged += (_, _) => ShowSnapshot();
+        }
+        advancedHost.Visible = advancedControls.Checked;
+        advancedControls.Text = StudioStrings.Get(advancedControls.Checked ? "AdvancedPreview.Collapse" : "AdvancedPreview.Expand");
         ShowSnapshot();
     }
 
@@ -144,8 +170,9 @@ internal sealed class MicrophoneTestPanel : UserControl
             : inputFormat is not null && GraphicEqualizerSettings.SupportsRate(inputFormat.SampleRate);
         equalizer.SetAvailability(eqSupported, stopped || pending != 0 || busy);
         playEqualized.Enabled = play.Enabled && eqSupported && equalizer.Activate.Checked;
-        advanced.Enabled = !stopped && pending == 0 && !busy && eqSupported;
-        playWithEffects.Enabled = play.Enabled && eqSupported && advanced.HasEffects;
+        advancedControls.Enabled = !stopped && pending == 0 && !busy;
+        if (advanced is not null) advanced.Enabled = advancedControls.Enabled && eqSupported;
+        playWithEffects.Enabled = play.Enabled && eqSupported && advanced?.HasEffects == true;
         clear.Enabled = pending == 0 && !stopped && value.CanClear;
         stop.Enabled = !stopped && value.State == MicrophoneTestState.Recording;
         stopPlayback.Enabled = !stopped && value.State == MicrophoneTestState.Playing;

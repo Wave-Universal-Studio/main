@@ -1592,4 +1592,10 @@ Output: {2}{3}</value>
   <data name="PersonalReadiness.CancellationPending" xml:space="preserve">
     <value>Cancellation received. Waiting for the native call to finish.</value>
   </data>
+  <data name="AdvancedPreview.Expand" xml:space="preserve">
+    <value>Configure advanced effects</value>
+  </data>
+  <data name="AdvancedPreview.Collapse" xml:space="preserve">
+    <value>Collapse advanced effects</value>
+  </data>
 </root>

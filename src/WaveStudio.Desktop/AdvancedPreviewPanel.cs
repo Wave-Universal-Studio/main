@@ -42,6 +42,7 @@ internal sealed class AdvancedPreviewPanel : UserControl
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
         Dock = DockStyle.Top;
         AccessibleName = TextFor("Title");
+        SuspendLayout();
 
         filterType.Items.AddRange(Enum.GetValues<ParametricFilterType>().Select(type => new FilterChoice(type)).ToArray());
         filterType.SelectedIndex = 0;
@@ -69,6 +70,7 @@ internal sealed class AdvancedPreviewPanel : UserControl
             number.ValueChanged += (_, _) => NotifySettingsChanged();
 
         LoadSelectedFilter();
+        ResumeLayout(true);
     }
 
     internal event EventHandler? SettingsChanged;
