@@ -177,7 +177,11 @@ internal sealed class MicrophoneTestPanel : UserControl
         equalizer.SetAvailability(eqSupported, stopped || pending != 0 || busy);
         playEqualized.Enabled = play.Enabled && eqSupported && equalizer.Activate.Checked;
         advancedControls.Enabled = !stopped && pending == 0 && !busy && equalizer.PreferencesLoaded;
-        if (advanced is not null) advanced.Enabled = advancedControls.Enabled && eqSupported;
+        if (advanced is not null)
+        {
+            advanced.SetRecordedSampleRate(value.RecordedSampleRate);
+            advanced.Enabled = advancedControls.Enabled && eqSupported;
+        }
         playWithEffects.Enabled = play.Enabled && eqSupported && advanced?.HasEffects == true;
         clear.Enabled = pending == 0 && !stopped && value.CanClear;
         stop.Enabled = !stopped && value.State == MicrophoneTestState.Recording;

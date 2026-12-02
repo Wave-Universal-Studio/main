@@ -1598,4 +1598,25 @@ Output: {2}{3}</value>
   <data name="AdvancedPreview.Collapse" xml:space="preserve">
     <value>Collapse advanced effects</value>
   </data>
+  <data name="AdvancedPreview.ResponsePlot" xml:space="preserve">
+    <value>Parametric EQ response curve</value>
+  </data>
+  <data name="AdvancedPreview.ResponseNoClip" xml:space="preserve">
+    <value>No clip. EQ response calculated at a reference rate of {0:N0} Hz.</value>
+  </data>
+  <data name="AdvancedPreview.ResponseClip" xml:space="preserve">
+    <value>EQ response calculated at the clip’s rate of {0:N0} Hz.</value>
+  </data>
+  <data name="AdvancedPreview.ResponseUnsupported" xml:space="preserve">
+    <value>The clip’s rate ({0:N0} Hz) is unsupported by the EQ response curve.</value>
+  </data>
+  <data name="AdvancedPreview.ResponseFlat" xml:space="preserve">
+    <value>Flat response (0 dB).</value>
+  </data>
+  <data name="AdvancedPreview.ResponseRange" xml:space="preserve">
+    <value>Sampled gain from {0:0.#} to {1:0.#} dB.</value>
+  </data>
+  <data name="AdvancedPreview.ResponseClipped" xml:space="preserve">
+    <value>The chart displays {0:+0;-0;0} to {1:+0;-0;0} dB.</value>
+  </data>
 </root>

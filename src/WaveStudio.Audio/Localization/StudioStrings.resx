@@ -1596,4 +1596,25 @@ Saída: {2}{3}</value>
   <data name="AdvancedPreview.Collapse" xml:space="preserve">
     <value>Recolher efeitos avançados</value>
   </data>
+  <data name="AdvancedPreview.ResponsePlot" xml:space="preserve">
+    <value>Curva de resposta do EQ paramétrico</value>
+  </data>
+  <data name="AdvancedPreview.ResponseNoClip" xml:space="preserve">
+    <value>Sem clipe. Resposta do EQ calculada com referência de {0:N0} Hz.</value>
+  </data>
+  <data name="AdvancedPreview.ResponseClip" xml:space="preserve">
+    <value>Resposta do EQ calculada para o clipe a {0:N0} Hz.</value>
+  </data>
+  <data name="AdvancedPreview.ResponseUnsupported" xml:space="preserve">
+    <value>A taxa do clipe ({0:N0} Hz) não é compatível com a curva do EQ.</value>
+  </data>
+  <data name="AdvancedPreview.ResponseFlat" xml:space="preserve">
+    <value>Resposta plana (0 dB).</value>
+  </data>
+  <data name="AdvancedPreview.ResponseRange" xml:space="preserve">
+    <value>Ganho amostrado de {0:0.#} a {1:0.#} dB.</value>
+  </data>
+  <data name="AdvancedPreview.ResponseClipped" xml:space="preserve">
+    <value>O gráfico exibe de {0:+0;-0;0} a {1:+0;-0;0} dB.</value>
+  </data>
 </root>
