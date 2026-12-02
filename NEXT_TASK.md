@@ -1,5 +1,10 @@
 # Wave Studio — próxima entrega
 
+## Prioridade vigente — 02/12/2026
+
+Ler primeiro [CHAT_CONTINUITY.md, seção 0](CHAT_CONTINUITY.md), que preserva a visão completa, as ideias e o checkpoint após interrupção do Codex. Base funcional #29 / 56afd8d, 1.186 comuns Debug e Release, CI verde. **Recuperar a PR #30 existente e o trabalho local F7 antes de reimplementar.** PR #30 aberta em codex/personal-source-20261202 / 76a67bf; CI 46802660824 falhou na compilação (xUnit2031, ExternalRouteReadinessUiTests.cs linhas 30 e 113 no log Release; Assert.Single com predicado). Não suprimir analyzer; corrigir, reconciliar docs, obter regressão e CI verde no SHA final. F7 local relatada na tela, sem confirmação remota; preservar worktrees, alterações e commits não publicados. Não usar reset/clean/force push. Se sem acesso local, registrar limite. Depois integrar monitor Personal, fonte por processo com cadência/isolamento/sem duplicação, rota agregada segura para Windows 10, perfis, drift somente com evidência, e desenvolver componentes F7 independentes; não bloquear todo o produto por Windows ou medições F2/F3. Preservar aceites funcionais, sem repetir testes físicos aprovados. O texto abaixo é histórico quando conflitar com esta prioridade; requisitos, gates de segurança e CI permanecem vigentes.
+
+
 **Checkpoint de continuidade F5/F6.** A F5-I2D está disponível no desktop para compatibilidade e preparo sem áudio. O motor protege a entrega por geração e o adaptador Personal já aceita ajustes e dinâmica em tempo real. A prévia local mantém seus perfis e preferências. Consultar [Issue #2](https://github.com/Wave-Universal-Studio/main/issues/2), branches e PRs antes da próxima entrega. Esforço Extra High quando configurável.
 
 ## Próxima entrega da Fase 5
