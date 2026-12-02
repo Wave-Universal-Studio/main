@@ -1379,4 +1379,49 @@ Output: {2}{3}</value>
   <data name="MicrophoneTestPanel.StopRecording" xml:space="preserve">
     <value>S&amp;top recording</value>
   </data>
+  <data name="EqualizerPreviewPanel.PreviewTitle" xml:space="preserve">
+    <value>Preview equalizer</value>
+  </data>
+  <data name="EqualizerPreviewPanel.Mode" xml:space="preserve">
+    <value>Equalizer mode</value>
+  </data>
+  <data name="EqualizerPreviewPanel.BasicMode" xml:space="preserve">
+    <value>Basic (10 bands)</value>
+  </data>
+  <data name="EqualizerPreviewPanel.AdvancedMode" xml:space="preserve">
+    <value>Advanced (31 bands)</value>
+  </data>
+  <data name="EqualizerPreviewPanel.Preset" xml:space="preserve">
+    <value>Factory preset</value>
+  </data>
+  <data name="EqualizerPreviewPanel.ApplyPreset" xml:space="preserve">
+    <value>Apply preset</value>
+  </data>
+  <data name="EqualizerPreviewPanel.PresetFlat" xml:space="preserve">
+    <value>Flat</value>
+  </data>
+  <data name="EqualizerPreviewPanel.PresetBass" xml:space="preserve">
+    <value>Bass boost</value>
+  </data>
+  <data name="EqualizerPreviewPanel.PresetTreble" xml:space="preserve">
+    <value>Treble</value>
+  </data>
+  <data name="EqualizerPreviewPanel.PresetVoice" xml:space="preserve">
+    <value>Vocal clarity</value>
+  </data>
+  <data name="EqualizerPreviewPanel.ConfirmPreset" xml:space="preserve">
+    <value>Apply the preset to this mode’s current settings? The saved profile will be kept.</value>
+  </data>
+  <data name="EqualizerPreferences.IncompatibleMode" xml:space="preserve">
+    <value>Settings and profiles must match the equalizer mode.</value>
+  </data>
+  <data name="GraphicEqualizer.InvalidBands" xml:space="preserve">
+    <value>Enter {0} bands with gains from −15 to +15 dB.</value>
+  </data>
+  <data name="GraphicEqualizer.UnsupportedFormat" xml:space="preserve">
+    <value>EQ is available for 44.1/48 kHz, mono or stereo.</value>
+  </data>
+  <data name="GraphicEqualizer.NonFinite" xml:space="preserve">
+    <value>EQ unavailable. Stop and try again with flat settings.</value>
+  </data>
 </root>

@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text;
 using WaveStudio.Audio;
+using WaveStudio.Audio.Dsp;
 
 namespace WaveStudio.Desktop.Settings;
 
@@ -28,7 +29,7 @@ internal sealed record EndpointPreference([property: JsonRequired] string Endpoi
 
 internal sealed record StudioSettings
 {
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
     public int SchemaVersion { get; init; } = CurrentVersion;
     [JsonRequired] public string Language { get; init; } = StudioLanguage.PortugueseBrazil;
     public SelectionPreference Playback { get; init; } = new();
@@ -36,6 +37,7 @@ internal sealed record StudioSettings
     public WindowPlacement? Window { get; init; }
     public EndpointPreference[] Endpoints { get; init; } = [];
     [JsonRequired] public EqualizerPreferences Equalizer { get; init; } = new();
+    [JsonRequired] public EqualizerPreviewPreferences EqualizerPreview { get; init; } = new();
 
     public StudioSettings WithEndpoint(EndpointPreference preference) => this with
     {
@@ -55,7 +57,11 @@ internal static class SettingsJson
         MaxDepth = 16,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         RespectRequiredConstructorParameters = true,
-        Converters = { new JsonStringEnumConverter<EndpointDirection>(allowIntegerValues: false) }
+        Converters =
+        {
+            new JsonStringEnumConverter<EndpointDirection>(allowIntegerValues: false),
+            new JsonStringEnumConverter<GraphicEqualizerMode>(JsonNamingPolicy.CamelCase, allowIntegerValues: false)
+        }
     };
     private static readonly JsonSerializerOptions LegacyWindowOptions = new(Options) { RespectRequiredConstructorParameters = false };
 
@@ -69,13 +75,15 @@ internal static class SettingsJson
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("schemaVersion", out var version)
             || version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out int number))
             throw new InvalidDataException(StudioStrings.Get("StudioSettings.AConfiguracaoPrecisaInformarSchemaVersion"));
-        if (number is not (1 or 2 or StudioSettings.CurrentVersion)) throw new NotSupportedException(StudioStrings.Get("StudioSettings.VersaoDeConfiguracaoIncompativelArquivo"));
+        if (number is not (1 or 2 or 3 or StudioSettings.CurrentVersion)) throw new NotSupportedException(StudioStrings.Get("StudioSettings.VersaoDeConfiguracaoIncompativelArquivo"));
         CheckDuplicateProperties(root);
         if (number < StudioSettings.CurrentVersion)
         {
-            if (root.TryGetProperty("language", out _))
+            if (number < 3 && root.TryGetProperty("language", out _))
                 throw new InvalidDataException(StudioStrings.Get("Language.InvalidPreference"));
             if (number == 1 && root.TryGetProperty("equalizer", out _)) throw new InvalidDataException(StudioStrings.Get("StudioSettings.CamposDeEQExigemA"));
+            if (root.TryGetProperty("equalizerPreview", out _))
+                throw new InvalidDataException(StudioStrings.Get("EqualizerPreferences.IncompatibleMode"));
             // Migra em memória. SettingsStore conserva o arquivo original até a primeira gravação válida.
             using var migrated = new MemoryStream();
             using (var writer = new Utf8JsonWriter(migrated))
@@ -97,7 +105,9 @@ internal static class SettingsJson
                     writer.WritePropertyName("equalizer");
                     JsonSerializer.Serialize(writer, new EqualizerPreferences(), Options);
                 }
-                writer.WriteString("language", StudioLanguage.PortugueseBrazil);
+                if (number < 3) writer.WriteString("language", StudioLanguage.PortugueseBrazil);
+                writer.WritePropertyName("equalizerPreview");
+                JsonSerializer.Serialize(writer, new EqualizerPreviewPreferences(), Options);
                 writer.WriteEndObject();
             }
             payload = migrated.ToArray();
@@ -120,6 +130,8 @@ internal static class SettingsJson
     {
         if (settings.SchemaVersion != StudioSettings.CurrentVersion) throw new InvalidDataException(StudioStrings.Get("StudioSettings.VersaoInvalidaParaGravacao"));
         if (settings.Equalizer is null) throw new InvalidDataException(StudioStrings.Get("StudioSettings.AjustesDoEqualizadorAusentes"));
+        if (settings.Equalizer.Mode != GraphicEqualizerMode.Basic || settings.EqualizerPreview is null)
+            throw new InvalidDataException(StudioStrings.Get("EqualizerPreferences.IncompatibleMode"));
         if (!StudioLanguage.IsValidPreference(settings.Language))
             throw new InvalidDataException(StudioStrings.Get("Language.InvalidPreference"));
         ValidateSelection(settings.Playback);
