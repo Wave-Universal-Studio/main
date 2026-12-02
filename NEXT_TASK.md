@@ -4,7 +4,9 @@
 
 ## Próxima entrega da Fase 5
 
-Integrar o diagnóstico de prontidão ao fluxo do desktop que seleciona os endpoints. Vincular a validade da consulta à seleção vigente e apresentar separadamente compatibilidade, preparação confirmada, prazo/cancelamento pendente e quarentena. Usar os recursos pt-BR, en-US e es-ES existentes. Qualquer execução de PCM continua sujeita ao gate próprio de Start, admissão temporal, recuperação e isolamento. Manter Stream externo e fontes sensíveis inativos até validar mix-minus e o destino físico. Tratar segunda saída e Windows 11 como evidências condicionadas ao ambiente.
+A aba Roteamento já liga a seleção de endpoints à prontidão Personal. A próxima integração da Fase 5 é o Start explícito, com admissão temporal, isolamento, monitoramento e recuperação. Stream externo e fontes sensíveis dependem de mix-minus e validação dos destinos. A segunda saída e o Windows 11 continuam condicionados ao ambiente.
+
+Em paralelo, avançar na Fase 6 pelo caminho controlado de prévia local com EQ gráfico de 10 e 31 bandas, presets e controles de EQ paramétrico e dinâmica. Usar snapshots imutáveis e verificar o PCM, bypass, limites, canais e preferências. O caminho de efeitos contínuos depende da integração do transporte da Fase 5.
 
 ## Faixa local prioritária — F2/F3 (01/12/2026)
 
