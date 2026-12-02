@@ -135,7 +135,7 @@ public sealed class EqualizerProfileSettingsTests
         Assert.True((await first.SaveAsync(new() { Equalizer = Named() }, TestContext.Current.CancellationToken)).Success);
         var saved = File.ReadAllBytes(directory.FilePath);
         Assert.False((await second.SaveAsync(new() { Equalizer = new() }, TestContext.Current.CancellationToken)).Success); Assert.Equal(saved, File.ReadAllBytes(directory.FilePath));
-        byte[] future = Encoding.UTF8.GetBytes("{\"schemaVersion\":4,\"equalizer\":{\"anything\":true}}"); File.WriteAllBytes(directory.FilePath, future);
+        byte[] future = Encoding.UTF8.GetBytes($$$"""{"schemaVersion":{{{StudioSettings.CurrentVersion + 1}}},"equalizer":{"anything":true}}"""); File.WriteAllBytes(directory.FilePath, future);
         var protectedStore = new SettingsStore(directory.FilePath); Assert.Equal(SettingsFileState.Unsupported, (await protectedStore.LoadAsync(TestContext.Current.CancellationToken)).State);
         Assert.False((await protectedStore.SaveAsync(new() { Equalizer = Named() }, TestContext.Current.CancellationToken)).Success);
         Assert.False((await protectedStore.ResetAsync(TestContext.Current.CancellationToken)).Success); Assert.Equal(future, File.ReadAllBytes(directory.FilePath));
