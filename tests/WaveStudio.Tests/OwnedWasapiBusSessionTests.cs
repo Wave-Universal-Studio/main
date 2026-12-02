@@ -126,7 +126,12 @@ public sealed partial class OwnedWasapiBusSessionTests
     [Fact]
     public async Task RevalidationFailureAfterPrimingRefusesEveryStartAndReleasesPreparedStreams()
     {
-        var rig = new Rig { OnRevalidate = id => id == "mic" ? Failure : 0 };
+        bool primed = false;
+        var rig = new Rig
+        {
+            OnRelease = (_, _) => { primed = true; return 0; },
+            OnRevalidate = id => id == "mic" && primed ? Failure : 0
+        };
 
         var result = await Run(rig, 1, TestContext.Current.CancellationToken);
 
@@ -143,9 +148,11 @@ public sealed partial class OwnedWasapiBusSessionTests
     [Fact]
     public async Task DurationShorterThanABlockStopsWithoutTakingAClockCut()
     {
-        var rig = new Rig();
+        var duration = TimeSpan.FromTicks(9_500);
+        var time = new ManualTime();
+        var rig = new Rig { OnStart = id => { if (id == "mic") time.Advance(duration); return 0; } };
 
-        var result = await Run(rig, 1, TestContext.Current.CancellationToken, TimeSpan.FromTicks(9_500));
+        var result = await Run(rig, 1, TestContext.Current.CancellationToken, duration, time: time);
 
         Assert.True(result.DurationReached);
         Assert.False(result.Canceled);
@@ -235,7 +242,106 @@ public sealed partial class OwnedWasapiBusSessionTests
         }
     }
 
-    private static Task<OwnedWasapiBusResult> Run(Rig rig, long generation, CancellationToken token, TimeSpan? duration = null)
+    [Fact]
+    public async Task RevokedAuthorizationBeforePrimeLeavesEveryBufferUntouched()
+    {
+        bool authorized = true;
+        var rig = new Rig { OnActivate = id => { if (id == "mic") authorized = false; } };
+
+        var result = await Run(rig, 1, TestContext.Current.CancellationToken, isAuthorized: _ => authorized);
+
+        Assert.Equal(OwnedBusPreparationFailure.AuthorizationDenied,
+            Assert.IsType<OwnedBusPreparationException>(result.Failure).Reason);
+        Assert.DoesNotContain(rig.Calls, x => x.Contains(":get-buffer:") || x.EndsWith(":start"));
+        Assert.Equal(4, rig.Calls.Count(x => x.EndsWith(":dispose-device")));
+        Assert.False(result.ResourcesRetained);
+    }
+
+    [Fact]
+    public async Task RevocationDuringClockBindingClosesServicesBeforePrimeAndStart()
+    {
+        bool authorized = true;
+        var clocksOpened = new List<string>();
+        var rig = new Rig { OnClockOpen = id => { clocksOpened.Add(id); authorized = false; } };
+
+        var result = await Run(rig, 1, TestContext.Current.CancellationToken, isAuthorized: _ => authorized);
+
+        Assert.Equal(OwnedBusPreparationFailure.AuthorizationDenied,
+            Assert.IsType<OwnedBusPreparationException>(result.Failure).Reason);
+        Assert.Equal(["game"], clocksOpened);
+        Assert.DoesNotContain(rig.Calls, x => x.Contains(":get-buffer:") || x.EndsWith(":start"));
+        Assert.Equal(4, rig.Calls.Count(x => x.EndsWith(":dispose-device")));
+        Assert.False(result.ResourcesRetained);
+    }
+
+    [Fact]
+    public async Task StartupDeadlineCrossedDuringPrimeRefusesStartAndReleasesSilentBuffer()
+    {
+        var time = new ManualTime();
+        var startup = TimeSpan.FromSeconds(1);
+        var rig = new Rig
+        {
+            OnRenderAcquire = (_, _) => time.Advance(startup),
+        };
+
+        var result = await Run(rig, 1, TestContext.Current.CancellationToken, startup: startup, time: time);
+
+        Assert.Equal(OwnedBusPreparationFailure.Deadline,
+            Assert.IsType<OwnedBusPreparationException>(result.Failure).Reason);
+        Assert.Contains("personal:release-buffer:1056:2", rig.Calls);
+        Assert.DoesNotContain(rig.Calls, x => x.EndsWith(":start"));
+        Assert.Single(rig.Calls, x => x.Contains(":release-buffer:"));
+        Assert.False(result.ResourcesRetained);
+    }
+
+    [Fact]
+    public async Task RevokedAuthorizationInsideFirstStartStopsTheAttemptAndNeverStartsCapture()
+    {
+        bool authorized = true;
+        var rig = new Rig { OnStart = _ => { authorized = false; return 0; } };
+        long checkedGeneration = 0;
+
+        var result = await Run(rig, 7, TestContext.Current.CancellationToken, isAuthorized: generation =>
+        {
+            checkedGeneration = generation;
+            return authorized;
+        });
+
+        Assert.Equal(7, checkedGeneration);
+        Assert.Equal(OwnedBusPreparationFailure.AuthorizationDenied,
+            Assert.IsType<OwnedBusPreparationException>(result.Failure).Reason);
+        Assert.Equal(["personal:start", "personal:stop"],
+            rig.Calls.Where(x => x.EndsWith(":start") || x.EndsWith(":stop")));
+        Assert.Empty(rig.OutputSamples);
+        Assert.False(result.ResourcesRetained);
+    }
+
+    [Fact]
+    public async Task ActiveDeadlineStartsBeforeFirstNativeStartAndRefusesLateRemainingClients()
+    {
+        var time = new ManualTime();
+        var rig = new Rig { OnStart = _ => { time.Advance(Duration); return 0; } };
+
+        var result = await Run(rig, 1, TestContext.Current.CancellationToken, startup: Duration + Duration, time: time);
+
+        Assert.True(result.DurationReached);
+        Assert.Null(result.Failure);
+        Assert.Equal(0, result.BlocksProcessed);
+        Assert.Equal(["personal:start", "personal:stop"],
+            rig.Calls.Where(x => x.EndsWith(":start") || x.EndsWith(":stop")));
+        Assert.Empty(rig.OutputSamples);
+    }
+
+    private sealed class ManualTime : TimeProvider
+    {
+        private long ticks;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => ticks;
+        internal void Advance(TimeSpan elapsed) => ticks += elapsed.Ticks;
+    }
+
+    private static Task<OwnedWasapiBusResult> Run(Rig rig, long generation, CancellationToken token,
+        TimeSpan? duration = null, Func<long, bool>? isAuthorized = null, TimeSpan? startup = null, TimeProvider? time = null)
     {
         MixSource Source(string id) => new(new(id, EndpointDirection.Capture, generation), Format,
             MixSourceKind.Game, MixOrigin.Discrete, ChannelPolicy.Preserve, new(0.5f), new(0.5f));
@@ -243,7 +349,7 @@ public sealed partial class OwnedWasapiBusSessionTests
         return OwnedWasapiBusSession.RunAsync(generation, Format,
             [new(Source("game"), Pcm), new(Source("mic"), Pcm)],
             [new(Output("personal"), MixBus.Personal, Pcm), new(Output("stream"), MixBus.Stream, Pcm)],
-            duration ?? Duration, rig.Guard, token, rig.Open, rig.ReadReference);
+            duration ?? Duration, startup ?? Duration, isAuthorized ?? (_ => true), rig.Guard, token, rig.Open, rig.ReadReference, time);
     }
 
     private sealed class Rig
