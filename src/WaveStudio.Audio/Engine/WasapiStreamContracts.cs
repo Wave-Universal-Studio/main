@@ -6,6 +6,7 @@ namespace WaveStudio.Audio.Engine;
 // Interface de chamadas nativas que admite um substituto de teste. Cada objeto é adquirido, usado e liberado por uma thread MTA proprietária e estável.
 internal interface IWasapiStreamClient : IWasapiPreparationClient
 {
+    WaitHandle? CaptureReadyEvent => null;
     int Start();
     int Stop();
     void RevalidateFormat(WasapiPcm expected);
@@ -37,7 +38,13 @@ internal enum WasapiCapturePacketRejectionReason
 }
 
 internal readonly record struct WasapiCapturePacketRejection(WasapiCapturePacketRejectionReason Reason,
-    uint AnnouncedFrames, uint AcquiredFrames, uint Flags, ulong Position, ulong Qpc100ns, long CheckedAt100ns);
+    uint AnnouncedFrames, uint AcquiredFrames, uint Flags, ulong Position, ulong Qpc100ns, long CheckedAt100ns,
+    WasapiCapturePacketBoundary? PreviousAccepted, uint ApiPaddingFrames, long DrainGap100ns);
+
+internal readonly record struct WasapiCapturePacketBoundary(ulong Position, uint Frames, ulong Qpc100ns,
+    long CheckedAt100ns, long? ReleasedAt100ns);
+internal readonly record struct WasapiCapturePacingSnapshot(long SignalWakes, long WatchdogWakes,
+    long MaximumDrainGap100ns, long MaximumAcquireToRelease100ns);
 
 internal interface IWasapiCapturePackets : IDisposable
 {
@@ -126,7 +133,8 @@ internal sealed record WasapiRoleSnapshot(bool Initialized, bool StartAttempted,
     int? StartHResult, int? StopHResult, int? AcquireHResult, int? ReleaseHResult, NativeClockResult? ClockStatus,
     long PacketsAccepted, long FramesAccepted, long StartupDiscardedPackets, long StartupDiscardedFrames,
     uint StartupDiscardFlags, ulong StartupDiscardPosition, ulong StartupDiscardQpc100ns, NativeClockHistory? ClockHistory,
-    WasapiCaptureTimingSnapshot? CaptureTiming = null, WasapiCapturePacketRejection? PacketRejection = null);
+    WasapiCaptureTimingSnapshot? CaptureTiming = null, WasapiCapturePacketRejection? PacketRejection = null,
+    WasapiCapturePacingSnapshot? CapturePacing = null);
 
 internal sealed record WasapiSilentSnapshot(WasapiRoleSnapshot Capture, WasapiRoleSnapshot Playback,
     bool Completed, bool ResourcesRetained, string? Failure, int? HResult,

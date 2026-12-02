@@ -46,6 +46,18 @@ public sealed class WasapiDriftObservationTests
     }
 
     [Fact]
+    public void APreciseLongIntervalDoesNotConfirmTheControllersRollingPrecision()
+    {
+        var control = new WasapiDriftControl(Rate, Rate, 4096, apply: false, new(4, 4, 4), Origin, observeLongDuration: true);
+        Feed(control, 1, 1_200);
+
+        var observation = Assert.IsType<WasapiDriftObservationReport>(control.Snapshot().Observation);
+        Assert.True(observation.WithinControllerWidth);
+        Assert.True(observation.RollingCoverageConfirmed);
+        Assert.Equal(0, observation.DiagnosticRollingWindowsAtMost200Ppm);
+    }
+
+    [Fact]
     public void FullRunCountsRetainEvidenceAfterTheRecentTraceIsOverwritten()
     {
         var control = Create();
