@@ -19,4 +19,6 @@ internal static class PreviewDsp
     }
 
     public static double ToAmplitude(double decibels) => Math.Pow(10, decibels / 20);
+
+    public static bool IsValidSample(float sample) => float.IsFinite(sample) && MathF.Abs(sample) <= 1e12f;
 }
