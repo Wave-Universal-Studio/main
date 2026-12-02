@@ -44,7 +44,9 @@ public sealed class GraphicEqualizerSettings
         Enabled = enabled;
         GainsDb = Array.AsReadOnly(values);
         PreampDb = preampDb;
-        HeadroomDb = values.Sum(v => Math.Max(0, v));
+        HeadroomDb = mode == GraphicEqualizerMode.Advanced
+            ? AdvancedGraphicHeadroom.Calculate(values)
+            : values.Sum(v => Math.Max(0, v));
     }
 }
 
@@ -76,10 +78,7 @@ internal sealed class GraphicEqualizer
         int[] activeBands = Enumerable.Range(0, settings.GainsDb.Count).Where(band => settings.GainsDb[band] != 0).ToArray();
         filtersPerChannel = activeBands.Length;
         filters = new BiQuadFilter[filtersPerChannel * channels];
-        // Q nominal de um terço de oitava. O modo básico mantém o Q original.
-        float q = settings.Mode == GraphicEqualizerMode.Advanced
-            ? (float)(1 / (Math.Pow(2, 1d / 6) - Math.Pow(2, -1d / 6)))
-            : (float)Math.Sqrt(2);
+        float q = settings.Mode == GraphicEqualizerMode.Advanced ? AdvancedGraphicHeadroom.Q : (float)Math.Sqrt(2);
         for (int channel = 0; channel < channels; channel++)
         {
             for (int index = 0; index < filtersPerChannel; index++)

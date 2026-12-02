@@ -24,7 +24,8 @@ internal sealed class EqualizerValues
         new(false, new double[mode == GraphicEqualizerMode.Advanced
             ? GraphicEqualizerSettings.AdvancedFrequencies.Count
             : GraphicEqualizerSettings.Frequencies.Count], 0);
-    public EqualizerValues Copy() => new(Enabled, GainsDb, PreampDb);
+    private EqualizerValues(GraphicEqualizerSettings settings) => this.settings = settings;
+    public EqualizerValues Copy() => new(settings);
     public GraphicEqualizerSettings ToDsp() => settings;
     public bool SameAs(EqualizerValues other) => Enabled == other.Enabled && PreampDb == other.PreampDb && GainsDb.SequenceEqual(other.GainsDb);
 }
