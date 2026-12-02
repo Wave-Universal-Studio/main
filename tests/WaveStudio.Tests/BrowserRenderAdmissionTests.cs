@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using WaveStudio.Audio.Engine;
 using Xunit;
 
@@ -63,7 +62,7 @@ public sealed class BrowserRenderAdmissionTests
     [Fact]
     public void BrowserAcceptanceRequiresFreshCompletedSampleAndTerminalConfirmation()
     {
-        long tick = Stopwatch.Frequency;
+        long tick = TimeSpan.TicksPerSecond;
         long start = 2 * tick, end = 4 * tick;
         var stale = new NativeSingleCableProofTests.BrowserSample(3 * tick, 3 * tick);
         var fresh = new NativeSingleCableProofTests.BrowserSample(end - tick / 4, end - tick / 8);

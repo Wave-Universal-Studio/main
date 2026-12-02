@@ -2,6 +2,14 @@
 
 Atualizado em 01/12/2026.
 
+## Aceite funcional e instrumentação F2/F3
+
+O proprietário confirmou recuperação após reconexão, reprodução, captação, navegador → headset e microfone → OBS. Preservados os ensaios aprovados de latência acústica e transporte nominal SILENT de 120 s. O aceite funcional segue válido. As medições ainda condicionadas ao ambiente estão no [relatório físico](docs/PHYSICAL_VALIDATION.md#retomada-final-em-01122026).
+
+O diagnóstico SILENT usa o evento de prontidão nativo na captura, com sondagem de segurança e telemetria por dreno e pacote rejeitado. A análise dos dados anteriores localizou as duas flags recorrentes em pacotes de 96 frames contíguos, recebidos com mais de 22 ms de idade. A causa ainda depende de observação em hardware. O orçamento de drift permanece igual e o relatório distingue o limite da maior janela das janelas móveis diagnósticas.
+
+Para a instrumentação externa, a seleção direta na página de teste contorna a dependência da preferência por aplicativo do Windows, sujeita à API do navegador e à confirmação da sessão no cabo. O modo independente do OBS preserva a quietude e o isolamento quando a fase do navegador está bloqueada. As consultas verificaram a capacidade do navegador e a ocupação do FIFINE sem abrir áudio. [Roteiro externo](docs/EXTERNAL_ROUTE_PROOF.md#instrumentação-separada-e-seleção-direta-de-saída).
+
 ## Missão local F2/F3 — 01/12/2026
 
 A [PR #21](https://github.com/Wave-Universal-Studio/main/pull/21) integrou o [roteiro](docs/F2_F3_COMPLETION.md) em `1590277`. A CI documental verificou 1.026 testes comuns em Debug e Release, com zero falhas e oito Explicit excluídos. A execução local foi [registrada no GitHub](https://github.com/Wave-Universal-Studio/main/pull/21#issuecomment-7319979027).

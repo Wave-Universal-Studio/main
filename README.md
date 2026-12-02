@@ -40,15 +40,15 @@ Em **Dispositivos**, selecione a saída. Na **Mesa de som**, ajuste cada aplicat
 
 ## Estado do projeto
 
-**30/11/2026 — F5-I2C4 e ciclo de vida WASAPI integrados; aceitação física contínua ainda parcial.**
+**01/12/2026 — aceites funcionais das Fases 2 e 3 registrados. A validação instrumentada segue conforme o ambiente.**
 
 - **Base funcional:** [PR #19](https://github.com/Wave-Universal-Studio/main/pull/19), commit `a04ca42`, conecta clocks nativos ao scheduler; [PR #20](https://github.com/Wave-Universal-Studio/main/pull/20), commit `a5acc16`, integra preparação, Start, Stop, recuperação por geração e diagnósticos WASAPI. Último checkpoint documental: [`2eab982`](https://github.com/Wave-Universal-Studio/main/commit/2eab98204a467a1201cc22c475d2787dc2326e9c), de 26/11.
-- **Validação:** [CI Windows x64 da PR #20](https://github.com/Wave-Universal-Studio/main/actions/runs/45905029239): **1.026 testes comuns aprovados em Debug e 1.026 em Release**, zero falhas, oito Explicit excluídos por configuração, builds sem avisos ou erros. Não significa aprovação das oito provas físicas.
+- **Validação:** a [CI Windows x64 da PR #23](https://github.com/Wave-Universal-Studio/main/actions/runs/46722820875) confirmou a base de **1.040 testes comuns por configuração**, Debug e Release. Ensaios físicos têm evidências próprias.
 - **Barramentos Personal/Stream:** matriz PCM, ponte, adapters, owners MTA, scheduler, clocks e coordenador de ciclo de vida implementados; a integração do coordenador foi testada com substitutos de COM. Ainda não é um recurso de áudio contínuo independente pronto no desktop.
-- **Hardware (Windows 10):** transporte nominal SILENT por 109,722 s, sem drops/underruns na fila, encerrado por descontinuidade de captura antes dos 120 s; Stop/Release confirmados. Drift inconclusivo; quatro detecções acústicas parciais entre 54,602 e 60,590 ms até o frame capturado. Mixer de duas sessões reais silenciosas e reconexão assistida do headset verificadas.
-- **Pendências:** completar estabilidade/recuperação nativa, drift e latência instrumentados, prova externa de navegador e OBS, vincular barramentos reais ao desktop e validar Windows 11. A prova externa foi bloqueada antes de Start porque o navegador não estava exclusivamente no cabo; os padrões e níveis originais foram restaurados.
+- **Hardware (Windows 10):** transporte nominal SILENT de 120 s aprovado em um ensaio, sem perdas nem falta de frames. Latência acústica aprovada com três sinais válidos, entre 55,577 e 62,153 ms até a captura. O proprietário confirmou a recuperação após reconexão, a reprodução e a captação.
+- **Medições condicionadas ao ambiente:** a captura sinalizou descontinuidade em outros ensaios e o intervalo de drift ainda inclui zero. A instrumentação das rotas externas, a recuperação em duas gerações e a compatibilidade em Windows 11 têm critérios e evidências próprios no relatório físico.
 
-O proprietário relatou funcionamento manual dos dois fluxos externos estudados; isso não substitui medições instrumentadas. Consulte [Status](PROJECT_STATUS.md), [Validação física](docs/PHYSICAL_VALIDATION.md), [Plano de testes](docs/TEST_PLAN.md) e [Guia de continuidade](CHAT_CONTINUITY.md). A [próxima tarefa](NEXT_TASK.md) foi sincronizada com as PRs #19/#20: prontidão segura do caminho nativo e fronteira com desktop, sem áudio físico automático.
+O proprietário aprovou os dois fluxos externos em uso manual. Consulte [Status](PROJECT_STATUS.md), [Validação física](docs/PHYSICAL_VALIDATION.md), [Plano de testes](docs/TEST_PLAN.md) e [Guia de continuidade](CHAT_CONTINUITY.md). A [próxima tarefa](NEXT_TASK.md) acompanha a prontidão segura do caminho nativo e sua futura ligação ao desktop.
 
 ## Roadmap
 

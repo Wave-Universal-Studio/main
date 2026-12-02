@@ -105,8 +105,9 @@ public sealed partial class NativeSingleCableProofTests
                         (self.TotalProcessorTime - cpu).TotalMilliseconds, rss, self.WorkingSet64);
                 }
                 finally { await phase.CancelAsync(); await keys; }
-                obsTerminal = result.Passed && obsSamples.Any(sample =>
-                    IsFreshIsolationSample(phaseStarted, phaseEnded, sample.Started, sample.Finished)) &&
+                var observed = result.Transport.Cleanup;
+                obsTerminal = result.Passed &&
+                    HasIsolationCoverage(observed.ObservationStarted100ns, observed.ObservationEnded100ns, obsSamples) &&
                     await CheckIsolationAsync(checkObs: true, allowSelf: true, stop.Token);
                 if (!obsTerminal) await stop.CancelAsync();
             }
@@ -126,6 +127,8 @@ public sealed partial class NativeSingleCableProofTests
                 {
                     if (!batch.ResourcesRetained && !token.IsCancellationRequested)
                         restored = await RestoreAsync(token);
+                    else
+                        Console.WriteLine("Confira a fonte do OBS e restaure a seleção original antes de voltar ao uso normal.");
                 }
             }
             finally
@@ -204,14 +207,18 @@ public sealed partial class NativeSingleCableProofTests
                 while (!watchStop.IsCancellationRequested)
                 {
                     bool checkObs = Volatile.Read(ref requireObs) == 1;
-                    long started = Stopwatch.GetTimestamp();
-                    if (!await CheckIsolationAsync(checkObs, Volatile.Read(ref allowOwnRender) == 1, watchStop.Token))
+                    bool allowSelf = Volatile.Read(ref allowOwnRender) == 1;
+                    long started = WasapiTime.Now100ns();
+                    bool isolated = await CheckIsolationAsync(checkObs, allowSelf, watchStop.Token);
+                    if (checkObs != (Volatile.Read(ref requireObs) == 1) ||
+                        allowSelf != (Volatile.Read(ref allowOwnRender) == 1)) continue;
+                    if (!isolated)
                     {
                         monitorFailure = checkObs ? "ObsSessionOrIsolation" : "CableProducerOrIsolation";
                         await stop.CancelAsync();
                         return;
                     }
-                    if (checkObs) obsSamples.Enqueue((started, Stopwatch.GetTimestamp()));
+                    if (checkObs) obsSamples.Enqueue((started, WasapiTime.Now100ns()));
                     isolationReady.TrySetResult();
                     await Task.Delay(20, watchStop.Token);
                 }
@@ -227,9 +234,19 @@ public sealed partial class NativeSingleCableProofTests
 
     private static readonly TimeSpan IsolationTimeout = TimeSpan.FromMilliseconds(100);
 
-    internal static bool IsFreshIsolationSample(long phaseStarted, long phaseEnded, long started, long finished) =>
-        started >= phaseStarted && finished >= started && finished <= phaseEnded &&
-        Stopwatch.GetElapsedTime(started, phaseEnded) <= IsolationTimeout;
+    internal static bool HasIsolationCoverage(long phaseStarted, long phaseEnded,
+        IEnumerable<(long Started, long Finished)> samples)
+    {
+        if (phaseStarted <= 0 || phaseEnded <= phaseStarted) return false;
+        long coveredUntil = phaseStarted;
+        foreach (var (started, finished) in samples)
+        {
+            if (started < phaseStarted || finished <= started || finished > phaseEnded) continue;
+            if (finished <= coveredUntil || finished - coveredUntil > IsolationTimeout.Ticks) return false;
+            coveredUntil = finished;
+        }
+        return coveredUntil > phaseStarted && phaseEnded - coveredUntil <= IsolationTimeout.Ticks;
+    }
 
     private sealed record PrivateObsSnapshot(PrivateSelection Obs);
 }

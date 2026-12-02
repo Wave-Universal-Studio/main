@@ -52,7 +52,7 @@ internal sealed class WasapiSessionCore : IAsyncDisposable
     private string? failure;
     private int? hresult;
     private int faultWritten;
-    private long observation100ns, observationEnd100ns;
+    private long observation100ns, observationStart100ns, observationEnd100ns;
     private bool durationReached;
     private long monitorClippedSamples;
 
@@ -223,6 +223,7 @@ internal sealed class WasapiSessionCore : IAsyncDisposable
             if (!stop.IsSet)
             {
                 long begin = Now100ns();
+                observationStart100ns = begin;
                 if (nominal is null && (simulation is not null || nativeDriftDiagnostic))
                 {
                     int inputRate = route.Capture.Mix!.SampleRate, outputRate = route.Playback.Mix!.SampleRate;
@@ -296,7 +297,13 @@ internal sealed class WasapiSessionCore : IAsyncDisposable
     }
     private WasapiSilentSnapshot Snapshot() => new(capture.Snapshot(completed), playback.Snapshot(completed), completed, lease is not null,
         failure, hresult, path?.CapacityFrames ?? 0, path?.Produced ?? 0, path?.Read ?? 0, path?.Dropped ?? 0, path?.Underrun ?? 0,
-        observation100ns, durationReached) { NominalMode = nominal is not null, PcmRenderSelected = nominal?.Encoder is not null };
+        observation100ns, durationReached)
+    {
+        NominalMode = nominal is not null,
+        PcmRenderSelected = nominal?.Encoder is not null,
+        ObservationStarted100ns = observationStart100ns,
+        ObservationEnded100ns = nominal is null ? observationEnd100ns : Math.Min(observationEnd100ns, observationDeadline)
+    };
 
     private sealed class Owner
     {

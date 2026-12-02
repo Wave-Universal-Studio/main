@@ -187,7 +187,9 @@ public sealed partial class NativeSingleCableProofTests
                 }
                 if (browserFlow)
                 {
-                    browserLastSampleAge = LastBrowserSampleAge(phaseStarted, phaseEnded, browserSamples);
+                    var activeWindow = result.Transport.Cleanup;
+                    browserLastSampleAge = LastBrowserSampleAge(activeWindow.ObservationStarted100ns,
+                        activeWindow.ObservationEnded100ns, browserSamples);
                     if (result.Passed && !stop.IsCancellationRequested)
                         browserTerminal = await CheckBrowserAsync(stop.Token);
                     if (!BrowserRouteConfirmed(browserLastSampleAge, browserMonitorFailure, browserTerminal))
@@ -221,7 +223,7 @@ public sealed partial class NativeSingleCableProofTests
                     await Task.WhenAny(wait, samplingDone);
                     if (samplingDone.IsCompleted) return;
                     await wait;
-                    long started = Stopwatch.GetTimestamp();
+                    long started = WasapiTime.Now100ns();
                     var status = await CheckBrowserAsync(ct);
                     if (status != BrowserRenderStatus.Confirmed)
                     {
@@ -229,7 +231,7 @@ public sealed partial class NativeSingleCableProofTests
                         await stop.CancelAsync();
                         return;
                     }
-                    browserSamples.Add(new(started, Stopwatch.GetTimestamp()));
+                    browserSamples.Add(new(started, WasapiTime.Now100ns()));
                 }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
@@ -299,7 +301,7 @@ public sealed partial class NativeSingleCableProofTests
         {
             var sample = samples[i];
             if (sample.Started >= phaseStarted && sample.Finished >= sample.Started && sample.Finished <= phaseEnded)
-                return Stopwatch.GetElapsedTime(sample.Started, phaseEnded);
+                return TimeSpan.FromTicks(phaseEnded - sample.Started);
         }
         return null;
     }

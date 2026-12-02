@@ -328,14 +328,14 @@ public sealed class SingleCableAcceptanceTests
     [Fact]
     public void IndependentMicrophoneRequiresRecentObsSampleCompletedDuringAudio()
     {
-        long second = System.Diagnostics.Stopwatch.Frequency;
-        long phaseStarted = second;
-        long phaseEnded = 6 * second;
-        long recent = phaseEnded - second / 20;
-        Assert.True(NativeSingleCableProofTests.IsFreshIsolationSample(phaseStarted, phaseEnded, recent, phaseEnded));
-        Assert.False(NativeSingleCableProofTests.IsFreshIsolationSample(phaseStarted, phaseEnded, phaseStarted, phaseEnded));
-        Assert.False(NativeSingleCableProofTests.IsFreshIsolationSample(phaseStarted, phaseEnded, recent, phaseEnded + 1));
-        Assert.False(NativeSingleCableProofTests.IsFreshIsolationSample(phaseStarted, phaseEnded, recent, recent - 1));
+        const long start = TimeSpan.TicksPerSecond, step = TimeSpan.TicksPerMillisecond * 50;
+        const long end = start + 100 * step;
+        var samples = Enumerable.Range(0, 100).Select(i => (start + i * step, start + (i + 1) * step)).ToArray();
+        Assert.True(NativeSingleCableProofTests.HasIsolationCoverage(start, end, samples));
+        Assert.False(NativeSingleCableProofTests.HasIsolationCoverage(start, end, samples.TakeLast(1)));
+        Assert.False(NativeSingleCableProofTests.HasIsolationCoverage(start, end, samples.Skip(1).SkipLast(3)));
+        Assert.False(NativeSingleCableProofTests.HasIsolationCoverage(start, end, samples.Take(4).Concat(samples.Skip(7))));
+        Assert.False(NativeSingleCableProofTests.HasIsolationCoverage(start, end, [(end + 1, end + step)]));
     }
 
     [Fact]

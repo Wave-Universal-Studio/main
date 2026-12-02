@@ -142,6 +142,8 @@ internal sealed record WasapiSilentSnapshot(WasapiRoleSnapshot Capture, WasapiRo
 {
     [System.Text.Json.Serialization.JsonIgnore] public bool NominalMode { get; init; }
     [System.Text.Json.Serialization.JsonIgnore] public bool PcmRenderSelected { get; init; }
+    internal long ObservationStarted100ns { get; init; }
+    internal long ObservationEnded100ns { get; init; }
     public bool AlwaysSilent => !PcmRenderSelected;
     public bool DriftControlEnabled => false;
     public bool MovementProven => Completed && Failure is null && Capture.MovementSamples >= 2 && Playback.MovementSamples >= 2;
