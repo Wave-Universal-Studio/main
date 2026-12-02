@@ -1,7 +1,9 @@
+using WaveStudio.Audio.Dsp;
+
 namespace WaveStudio.Audio.Engine;
 
 internal readonly record struct WasapiBusCaptureRoute(MixSource Source, WasapiPcm NativeFormat);
-internal readonly record struct WasapiBusRenderRoute(TransportEndpoint Endpoint, MixBus Bus, WasapiPcm NativeFormat);
+internal readonly record struct WasapiBusRenderRoute(TransportEndpoint Endpoint, MixBus Bus, WasapiPcm NativeFormat, LivePlaybackEffects? Effects = null);
 
 internal sealed record OwnedWasapiBusResult(long Generation, int OwnerThreadId, long BlocksProcessed,
     bool DurationReached, bool Canceled, bool ResourcesRetained, Exception? Failure,
@@ -14,7 +16,7 @@ internal sealed class OwnedBusPreparationException(OwnedBusPreparationFailure re
 }
 
 // O prazo ativo pertence à MTA. Na preparação, o serviço e a MTA observam a mesma expiração.
-internal sealed class OwnedBusDeliveryDeadline(TimeSpan duration, TimeProvider timeProvider)
+internal sealed class OwnedBusDeliveryDeadline(TimeSpan duration, TimeProvider timeProvider, Func<bool>? isAuthorized = null)
 {
     public OwnedBusDeliveryDeadline(TimeSpan duration) : this(duration, TimeProvider.System) { }
 
@@ -30,6 +32,13 @@ internal sealed class OwnedBusDeliveryDeadline(TimeSpan duration, TimeProvider t
         if (Remaining <= TimeSpan.Zero) MarkExpired();
         return Reached;
     }
+
+    internal bool CanDeliver(CancellationToken cancellation)
+    {
+        if (cancellation.IsCancellationRequested || HasExpired()) return false;
+        if (isAuthorized is null) return true;
+        return isAuthorized() && !cancellation.IsCancellationRequested && !HasExpired();
+    }
 }
 
 // Entrada explícita para uma geração. A MTA conserva todos os recursos WASAPI desde a preparação até a parada.
@@ -38,8 +47,8 @@ internal static class OwnedWasapiBusSession
     private const uint MaximumBufferFrames = 4096;
     private static readonly TimeSpan BlockInterval = TimeSpan.FromMilliseconds(BusMixSession.BlockMilliseconds);
 
-    // O chamador precisa vincular a autorização à geração e cancelar o transporte se o isolamento for revogado.
-    // A função roda na MTA e deve ler o estado vigente sem esperar pela UI.
+    // O chamador vincula a autorização à geração. A MTA reconfere antes da entrega de cada pacote.
+    // A função deve ler o estado vigente sem bloquear ou consultar a UI.
     internal static Task<OwnedWasapiBusResult> RunAsync(long generation, PcmFloatFormat format,
         ReadOnlySpan<WasapiBusCaptureRoute> captures, ReadOnlySpan<WasapiBusRenderRoute> renders,
         TimeSpan maximumDuration, TimeSpan maximumStartup, Func<long, bool> isAuthorized,
@@ -73,6 +82,11 @@ internal static class OwnedWasapiBusSession
         Action? checkPreparationBoundary, StartAuthorization? start)
     {
         ValidateRoutes(generation, format, captures, renders);
+        if (start is null)
+        {
+            foreach (var render in renders)
+                if (render.Effects is not null) throw new ArgumentException("O preparo sem áudio não recebe efeitos.", nameof(renders));
+        }
         ArgumentNullException.ThrowIfNull(guard);
         ArgumentNullException.ThrowIfNull(open);
 
@@ -132,6 +146,8 @@ internal static class OwnedWasapiBusSession
                     throw new OwnedBusPreparationException(OwnedBusPreparationFailure.InterlockDenied);
                 throw new InvalidOperationException("Atividade ocupada ou geração WASAPI já utilizada.");
             }
+            // A cadeia pode ser vinculada uma vez. Recusa o reuso antes de ativar os endpoints.
+            var renderAdapters = Array.ConvertAll(renderRoutes, route => new WasapiRenderBlockAdapter(bridge, format, route.NativeFormat, route.Effects));
             foreach (var stream in startOrder)
             {
                 stream.Prepare(open, CheckBoundary);
@@ -149,7 +165,7 @@ internal static class OwnedWasapiBusSession
             for (int i = 0; i < renders.Length; i++)
             {
                 var route = renderRoutes[i];
-                renders[i] = new(route.Endpoint, route.Bus, renderStreams[i].Client, new(bridge, format, route.NativeFormat));
+                renders[i] = new(route.Endpoint, route.Bus, renderStreams[i].Client, renderAdapters[i]);
             }
             scheduler = OwnedBusScheduler.CreateForLifecycle(generation, format, bridge, captures, renders, guard,
                 lease, cancellation, readReferenceTime, CheckBoundary);
@@ -199,7 +215,9 @@ internal static class OwnedWasapiBusSession
                     if (!scheduler.Tick(nextBlock++, deadline))
                     {
                         cancellation.ThrowIfCancellationRequested();
-                        if (deadline.Reached) break;
+                        if (deadline.HasExpired()) break;
+                        if (start.Revoked)
+                            throw new OwnedBusPreparationException(OwnedBusPreparationFailure.AuthorizationDenied);
                         throw new InvalidOperationException("O scheduler recusou o bloco WASAPI da geração ativa.");
                     }
                     if (scheduler.ClockAdmitted) processed++;
@@ -263,6 +281,9 @@ internal static class OwnedWasapiBusSession
         {
             var render = renders[i];
             Validate(render.Endpoint, EndpointDirection.Playback, render.NativeFormat, format);
+            if (render.Effects is { } effects && (render.Bus != MixBus.Personal ||
+                effects.SampleRate != format.SampleRate || effects.Channels != format.Channels))
+                throw new ArgumentException("Os efeitos precisam corresponder ao formato da saída Personal.", nameof(renders));
             if (!Enum.IsDefined(render.Bus) || (i > 0 && (render.Bus == renders[0].Bus || render.Endpoint == renders[0].Endpoint)))
                 throw new ArgumentException("Cada render precisa de barramento e endpoint exclusivos.", nameof(renders));
         }
@@ -281,11 +302,12 @@ internal static class OwnedWasapiBusSession
         Func<long, bool> isAuthorized, TimeProvider timeProvider)
     {
         private readonly OwnedBusDeliveryDeadline startup = new(maximumStartup, timeProvider);
+        internal bool Revoked { get; private set; }
 
         internal void Check(CancellationToken cancellation)
         {
             if (startup.HasExpired()) throw new OwnedBusPreparationException(OwnedBusPreparationFailure.Deadline);
-            bool authorized = isAuthorized(generation);
+            bool authorized = CheckAuthorization();
             cancellation.ThrowIfCancellationRequested();
             if (startup.HasExpired()) throw new OwnedBusPreparationException(OwnedBusPreparationFailure.Deadline);
             if (!authorized) throw new OwnedBusPreparationException(OwnedBusPreparationFailure.AuthorizationDenied);
@@ -297,7 +319,13 @@ internal static class OwnedWasapiBusSession
                 throw new ArgumentException("Os clientes do hardware exigem o relógio monotônico do sistema.", nameof(timeProvider));
         }
 
-        internal OwnedBusDeliveryDeadline BeginDelivery() => new(maximumDuration, timeProvider);
+        private bool CheckAuthorization()
+        {
+            if (!Revoked) Revoked = !isAuthorized(generation);
+            return !Revoked;
+        }
+
+        internal OwnedBusDeliveryDeadline BeginDelivery() => new(maximumDuration, timeProvider, CheckAuthorization);
     }
 
     private sealed class Stream(TransportEndpoint endpoint, WasapiPcm expected)

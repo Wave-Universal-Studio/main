@@ -8,8 +8,10 @@ internal sealed class WasapiSilentSession : IAsyncDisposable
     public WasapiSilentSession(TransportRoute route, TransportActivityGuard? guard = null,
         Func<TransportEndpoint, IWasapiPreparationDevice>? open = null, TimeSpan? timeout = null,
         bool simulateCaptureTiming = false, bool observeCheckpoints = false,
-        WasapiDriftSimulation? simulation = null, bool nativeDriftDiagnostic = false) =>
-        core = new(route, guard, open, timeout, simulateCaptureTiming, observeCheckpoints, simulation, nativeDriftDiagnostic);
+        WasapiDriftSimulation? simulation = null, bool nativeDriftDiagnostic = false,
+        Func<CancellationToken, Task>? waitForObservation = null) =>
+        core = new(route, guard, open, timeout, simulateCaptureTiming, observeCheckpoints, simulation, nativeDriftDiagnostic,
+            waitForObservation: waitForObservation);
 
     public Task<WasapiSilentSnapshot> RunAsync(TimeSpan duration, CancellationToken token = default) => core.RunAsync(duration, token);
     internal WasapiCheckpointResult ReadCheckpoint(long generation, WasapiCheckpoint? baseline = null) => core.ReadCheckpoint(generation, baseline);
@@ -29,6 +31,7 @@ internal sealed class WasapiSessionCore : IAsyncDisposable
     private readonly Func<TransportEndpoint, IWasapiPreparationDevice> open;
     private readonly TransportActivityGuard guard;
     private readonly TimeSpan timeout;
+    private readonly Func<CancellationToken, Task>? waitForObservation;
     private readonly bool verifyCaptureTiming, observeCheckpoints, nativeDriftDiagnostic;
     private readonly WasapiDriftSimulation? simulation;
     private readonly WasapiNominalControl? nominal;
@@ -59,7 +62,8 @@ internal sealed class WasapiSessionCore : IAsyncDisposable
     public WasapiSessionCore(TransportRoute route, TransportActivityGuard? guard = null,
         Func<TransportEndpoint, IWasapiPreparationDevice>? open = null, TimeSpan? timeout = null,
         bool simulateCaptureTiming = false, bool observeCheckpoints = false,
-        WasapiDriftSimulation? simulation = null, bool nativeDriftDiagnostic = false, WasapiNominalControl? nominal = null)
+        WasapiDriftSimulation? simulation = null, bool nativeDriftDiagnostic = false, WasapiNominalControl? nominal = null,
+        Func<CancellationToken, Task>? waitForObservation = null)
     {
         route.Validate();
         if (nominal?.Encoder is not null)
@@ -70,8 +74,12 @@ internal sealed class WasapiSessionCore : IAsyncDisposable
                 throw new ArgumentException("Render PCM exige backend simulado ou consentimento da prova audível nativa.", nameof(open));
         }
         this.nominal = nominal;
-        if ((observeCheckpoints || simulation is not null) && open is null)
+        if ((observeCheckpoints || simulation is not null || waitForObservation is not null) && open is null)
             throw new ArgumentException("A instrumentação simulada exige backend injetado.", nameof(open));
+        if (waitForObservation is not null && (route.Capture.Evidence != FormatEvidence.SimulatedExact ||
+            route.Playback.Evidence != FormatEvidence.SimulatedExact))
+            throw new ArgumentException("A espera de evidência exige uma rota simulada.", nameof(waitForObservation));
+        this.waitForObservation = waitForObservation;
         if (nativeDriftDiagnostic && open is not null)
             throw new ArgumentException("Use o modo de simulação com backend injetado.", nameof(open));
         this.observeCheckpoints = observeCheckpoints || simulation is not null || nativeDriftDiagnostic || nominal is not null;
@@ -238,27 +246,36 @@ internal sealed class WasapiSessionCore : IAsyncDisposable
                 if (nominal is not null || nativeDriftDiagnostic) observationDeadline = checked(begin + duration.Ticks);
                 ticket.Enable();
                 using var delayCancellation = new CancellationTokenSource();
-                var limit = Task.Delay(duration, delayCancellation.Token);
-                if (nativeDriftDiagnostic)
-                    while (!limit.IsCompleted && !stop.IsSet)
+                try
+                {
+                    var limit = Task.Delay(duration, delayCancellation.Token);
+                    if (waitForObservation is not null)
+                        limit = Task.WhenAll(limit, waitForObservation(delayCancellation.Token)
+                            .WaitAsync(TimeSpan.FromSeconds(3), delayCancellation.Token));
+                    if (nativeDriftDiagnostic)
+                        while (!limit.IsCompleted && !stop.IsSet)
+                        {
+                            StepDrift();
+                            await Task.WhenAny(limit, stopped.Task,
+                                Task.Delay(drift!.DiagnosticPollDelayMilliseconds, delayCancellation.Token));
+                        }
+                    if (nominal is not null && simulation is null)
+                        while (!limit.IsCompleted && !stop.IsSet)
+                        {
+                            StepNominal();
+                            await Task.WhenAny(limit, stopped.Task, Task.Delay(23, delayCancellation.Token));
+                        }
+                    if (nominal is not null && simulation is not null)
+                        durationReached = await Task.WhenAny(limit, stopped.Task, nominalFinished.Task) == nominalFinished.Task && !stop.IsSet;
+                    else if (await Task.WhenAny(limit, stopped.Task) == limit && !stop.IsSet)
                     {
-                        StepDrift();
-                        await Task.WhenAny(limit, stopped.Task,
-                            Task.Delay(drift!.DiagnosticPollDelayMilliseconds, delayCancellation.Token));
+                        await limit;
+                        durationReached = !stop.IsSet;
                     }
-                if (nominal is not null && simulation is null)
-                    while (!limit.IsCompleted && !stop.IsSet)
-                    {
-                        StepNominal();
-                        await Task.WhenAny(limit, stopped.Task, Task.Delay(23, delayCancellation.Token));
-                    }
-                if (nominal is not null && simulation is not null)
-                    durationReached = await Task.WhenAny(limit, stopped.Task, nominalFinished.Task) == nominalFinished.Task && !stop.IsSet;
-                else
-                    durationReached = await Task.WhenAny(limit, stopped.Task) == limit && !stop.IsSet;
-                observationEnd100ns = Now100ns();
-                observation100ns = observationEnd100ns - begin;
-                delayCancellation.Cancel();
+                    observationEnd100ns = Now100ns();
+                    observation100ns = observationEnd100ns - begin;
+                }
+                finally { delayCancellation.Cancel(); }
             }
         }
         catch (Exception error) { Fail("Control", error); }
@@ -365,7 +382,11 @@ internal sealed class WasapiSessionCore : IAsyncDisposable
         private void Check() { if (session.stop.IsSet) throw new OperationCanceledException(); }
         private void Prepare()
         {
-            Check(); device = resources.Add(session.open(info.Endpoint)); Check(); device.ValidateIdentity(info.Endpoint); Check();
+            Check();
+            device = resources.Add(session.open(info.Endpoint));
+            if (session.waitForObservation is not null && device is NativeWasapiPreparationDevice)
+                throw new ArgumentException("A espera de evidência não pode abrir um endpoint nativo.");
+            Check(); device.ValidateIdentity(info.Endpoint); Check();
             client = (IWasapiStreamClient)resources.Add(device.Activate()); Check();
             var mix = client.ReadMixFormat(); mix.Validate();
             if (mix != info.Mix) throw new InvalidOperationException("Formato divergente; sem fallback.");

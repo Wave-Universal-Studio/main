@@ -506,3 +506,11 @@ A revisão independente encontrou que a verificação do preparo não era passad
 ## 01/12/2026 — persistência da prévia avançada
 
 A revisão confirmou que a migração para o esquema 5 preserva os perfis e rascunhos gráficos e mantém o original até uma gravação válida. A validação estrutural exige os campos dos filtros e da dinâmica antes do binding. Assim, um campo ausente, incluindo o estado de ativação, é rejeitado antes que o construtor aplique seu valor padrão. Os testes cobrem a migração, o backup, a restauração do snapshot com o editor recolhido, o clique explícito de reprodução e a gravação da última edição ao fechar.
+
+## Revisão da revogação Personal e dos efeitos no motor
+
+A revisão adversarial identificou cancelamento ou expiração dentro da última consulta de autorização. O render agora verifica ambos depois da consulta e devolve o buffer com `SILENT` quando a condição muda. Um HRESULT de devolução falha mantém a quarentena, inclusive se o observador lançar na mesma operação. O exame de Core Audio encontrou uma fronteira distinta. Mesmo uma notificação de sessão pode chegar após o áudio entrar no cabo agregado. A ativação audível por origem depende de uma fonte que isole o PCM antes da agregação. [Enumeração de sessões](https://learn.microsoft.com/en-us/windows/win32/api/audiopolicy/nn-audiopolicy-iaudiosessionenumerator) · [Loopback por processo](https://learn.microsoft.com/en-us/samples/microsoft/windows-classic-samples/applicationloopbackaudio-sample/).
+
+O clock intermitente foi reproduzido com atraso no fake de captura. A espera adicional é exclusiva do backend simulado. A cadeia DSP foi validada isoladamente e na saída Personal com PCM sintético. Em um microbenchmark de blocos de 10 ms a 48 kHz estéreo, 31 bandas, dinâmica e troca por bloco tiveram p95 de 350,3 µs e zero bytes alocados na thread de DSP. O número exclui I/O WASAPI e preparo dos coeficientes.
+
+A revisão também encontrou PCM acima do teto configurado nas primeiras amostras do fade inicial. O primeiro bloco agora recebe a cadeia selecionada, e o teste mede o pico de todo o pacote. A instância DSP é reservada após o interlock e antes de abrir endpoints. Cada tentativa de entrega usa estado novo.

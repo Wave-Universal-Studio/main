@@ -1,16 +1,16 @@
 # Wave Studio — próxima entrega
 
-**Checkpoint vigente em 01/12/2026.** A F5-I2D está disponível no desktop para compatibilidade e preparo sem áudio. A Fase 6 já tem EQ gráfico e paramétrico, presets e dinâmica no teste de microfone. Consultar [Issue #2](https://github.com/Wave-Universal-Studio/main/issues/2), branches e PRs antes da próxima entrega. Esforço Extra High quando configurável.
+**Checkpoint de continuidade F5/F6.** A F5-I2D está disponível no desktop para compatibilidade e preparo sem áudio. O motor protege a entrega por geração e o adaptador Personal já aceita ajustes e dinâmica em tempo real. A prévia local mantém seus perfis e preferências. Consultar [Issue #2](https://github.com/Wave-Universal-Studio/main/issues/2), branches e PRs antes da próxima entrega. Esforço Extra High quando configurável.
 
 ## Próxima entrega da Fase 5
 
-A aba Roteamento já liga a seleção de endpoints à prontidão Personal. A próxima integração da Fase 5 é o Start explícito, com admissão temporal, isolamento, monitoramento e recuperação. Stream externo e fontes sensíveis dependem de mix-minus e validação dos destinos. A segunda saída e o Windows 11 continuam condicionados ao ambiente.
+A próxima integração precisa de uma fonte Personal isolada. O cabo simples agrega o PCM antes de o Wave Studio receber o pacote. O inventário e as notificações informam sessões, mas não atribuem a origem dos frames já misturados. Avaliar o loopback WASAPI com inclusão da árvore de um processo autorizado, manter a identidade desse processo e prevenir duplicação pela saída original. O ambiente local Windows build 19045 está abaixo do requisito 20348 do exemplo oficial. [Contrato da Microsoft](https://learn.microsoft.com/en-us/samples/microsoft/windows-classic-samples/applicationloopbackaudio-sample/).
 
-A partida do motor já exige autorização da geração e dois prazos. O desktop ainda precisa fornecer a autorização, a seleção e o isolamento da rota Personal, cancelar a entrega assim que qualquer condição for revogada, acompanhar a parada e expor a liberação ou a quarentena. A configuração dos envios PCM precisa ser explícita e independente de outras rotas. Usar os substitutos de WASAPI para validar a integração antes de propor uma prova de hardware.
+Conectar a fonte e a seleção do destino a uma autorização revogável por geração. A revogação precisa permanecer publicada até a limpeza e acordar a espera do owner. A lógica de entrega já consulta autorização, prazo e cancelamento antes do ReleaseBuffer. Exercitar a montagem de pacotes na cadência do dispositivo, a parada, a recuperação e a quarentena com substitutos antes da operação física. Stream externo, segunda saída, fontes sensíveis, mix-minus e ducking têm critérios próprios.
 
 ## Próxima integração da Fase 6
 
-O [teste de microfone](docs/EQ_PREVIEW.md) já aplica os efeitos em PCM. A curva do EQ paramétrico usa a taxa do clipe e explica a referência e os limites da escala. Os ajustes avançados são restaurados entre aberturas a partir do esquema 5. A próxima integração liga os efeitos ao transporte Personal depois da admissão da Fase 5. Reutilizar os processadores com estado por rota e verificar orçamento, bypass e transição de parâmetros. A sequência do [plano mestre](docs/PRODUCT_MASTER_PLAN.md) mantém o tratamento de microfone e seus destinos após essa fronteira.
+O [teste de microfone](docs/EQ_PREVIEW.md) aplica efeitos em PCM e restaura o esquema 5. O encoder do barramento Personal já consome uma cadeia de uso exclusivo por geração. Cada atualização prepara os coeficientes fora do owner e troca de cadeia por uma rampa de 5 ms. A próxima integração liga a seleção persistida e os controles do desktop à rota Personal depois da admissão da fonte. Verificar cadência e desempenho do motor no destino real. O tratamento de microfone da Fase 7 depende dessa fronteira. [Plano mestre](docs/PRODUCT_MASTER_PLAN.md).
 
 ## Faixa local prioritária — F2/F3 (01/12/2026)
 

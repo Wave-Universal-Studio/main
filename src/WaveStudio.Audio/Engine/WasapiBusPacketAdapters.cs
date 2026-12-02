@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using WaveStudio.Audio.Dsp;
 using WaveStudio.Audio;
 
 namespace WaveStudio.Audio.Engine;
@@ -89,6 +90,7 @@ internal sealed class WasapiRenderBlockAdapter : IDisposable
     private readonly PcmEncoding encoding;
     private readonly float[] scratch;
     private readonly int bytesPerBlock;
+    private readonly LivePlaybackEffects? personalEffects;
     private int closed, processing;
     internal PcmFloatFormat Format { get; }
     internal WasapiPcm NativeFormat { get; }
@@ -97,7 +99,7 @@ internal sealed class WasapiRenderBlockAdapter : IDisposable
     internal void FailClosed() { Interlocked.Exchange(ref closed, 1); bridge.Dispose(); }
 
     public WasapiRenderBlockAdapter(BoundedBusPcmTransport bridge,
-        PcmFloatFormat mixFormat, WasapiPcm nativeFormat)
+        PcmFloatFormat mixFormat, WasapiPcm nativeFormat, LivePlaybackEffects? personalEffects = null)
     {
         this.bridge = bridge ?? throw new ArgumentNullException(nameof(bridge));
         ArgumentNullException.ThrowIfNull(mixFormat);
@@ -105,6 +107,10 @@ internal sealed class WasapiRenderBlockAdapter : IDisposable
         encoding = nativeFormat.Validate();
         if (nativeFormat.FloatFormat != mixFormat)
             throw new NotSupportedException("A saída WASAPI requer taxa e canais iguais aos barramentos; adapte o formato antes do render.");
+        if (personalEffects is not null && (personalEffects.SampleRate != mixFormat.SampleRate ||
+            personalEffects.Channels != mixFormat.Channels || !personalEffects.TryBindToRender()))
+            throw new ArgumentException("Os efeitos exigem formato idêntico e estado exclusivo por geração.", nameof(personalEffects));
+        this.personalEffects = personalEffects;
         Format = mixFormat;
         NativeFormat = nativeFormat;
         scratch = new float[checked(mixFormat.SampleRate / 100 * mixFormat.Channels)];
@@ -144,6 +150,7 @@ internal sealed class WasapiRenderBlockAdapter : IDisposable
                 return false;
             }
 
+            if (bus == MixBus.Personal) personalEffects?.Process(scratch);
             for (int i = 0; i < scratch.Length; i++)
             {
                 float value = scratch[i];

@@ -209,11 +209,25 @@ public sealed class WasapiSilentTests
         calls.Input.PacketFrames = frames;
         int capturePublished = 0;
         bool renderScheduled = false;
+        int captureClockReads = 0, renderClockReads = 0;
+        var captureClockReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var renderObserved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         // O próximo Next ocorre após liberar o pacote inteiro e publicar seus frames na FIFO.
         calls.Input.OnStep = step =>
         {
             if (step == "Next" && !calls.Input.CaptureReleases.IsEmpty)
                 Volatile.Write(ref capturePublished, 1);
+            if (step == "ReadClock")
+                captureClockReads++;
+            else if (step == "Padding" && captureClockReads >= 3)
+                captureClockReady.TrySetResult();
+        };
+        calls.Output.OnStep = step =>
+        {
+            if (step == "ReadClock")
+                renderClockReads++;
+            else if (step == "Padding" && renderClockReads >= 3 && renderScheduled)
+                renderObserved.TrySetResult();
         };
         calls.Output.RenderPaddingOverride = () =>
         {
@@ -221,7 +235,10 @@ public sealed class WasapiSilentTests
             renderScheduled = true;
             return calls.Output.Capacity - frames;
         };
-        await using var session = new WasapiSilentSession(route, guard, calls.Open);
+        // A próxima consulta de padding confirma que o ciclo anterior terminou, inclusive a
+        // leitura do relógio e, no render, o consumo da FIFO. São necessárias três leituras por owner.
+        await using var session = new WasapiSilentSession(route, guard, calls.Open, waitForObservation: token =>
+            Task.WhenAll(captureClockReady.Task, renderObserved.Task).WaitAsync(token));
         var result = await session.RunAsync(Duration, TestContext.Current.CancellationToken);
         Assert.True(result.Completed); Assert.False(result.ResourcesRetained); Assert.Null(result.Failure);
         Assert.True(result.MovementProven,

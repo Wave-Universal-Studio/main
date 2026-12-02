@@ -163,16 +163,16 @@ internal sealed partial class OwnedBusScheduler : IDisposable
             int index = 0;
             foreach (var source in captures)
             {
-                if (StopIfExpired(deadline)) return false;
+                if (StopIfDeliveryDenied(deadline)) return false;
                 nativeCut[index++] = source.Owner.ReadNativeClock();
             }
             foreach (var output in renders)
             {
-                if (StopIfExpired(deadline)) return false;
+                if (StopIfDeliveryDenied(deadline)) return false;
                 nativeCut[index++] = output.Owner.ReadNativeClock();
             }
             // O tempo de referência é colhido depois de todos os GetPosition.
-            return !StopIfExpired(deadline) && Advance(block, readReferenceTime(), nativeCut, deadline);
+            return !StopIfDeliveryDenied(deadline) && Advance(block, readReferenceTime(), nativeCut, deadline);
         }
         catch
         {
@@ -192,9 +192,9 @@ internal sealed partial class OwnedBusScheduler : IDisposable
         return Advance(block, now100ns, samples, null);
     }
 
-    private bool StopIfExpired(OwnedBusDeliveryDeadline? deadline)
+    private bool StopIfDeliveryDenied(OwnedBusDeliveryDeadline? deadline)
     {
-        if (deadline?.HasExpired() != true) return false;
+        if (deadline?.CanDeliver(cancellation) != false) return false;
         EndTicking();
         return true;
     }
@@ -203,7 +203,7 @@ internal sealed partial class OwnedBusScheduler : IDisposable
 
     private bool Advance(long block, long now100ns, ReadOnlySpan<NativeClockSample> samples, OwnedBusDeliveryDeadline? deadline)
     {
-        if (stopped || StopIfExpired(deadline)) return false;
+        if (stopped || StopIfDeliveryDenied(deadline)) return false;
         if (cancellation.IsCancellationRequested || !NextBlock(block) || now100ns <= 0 ||
             (lastBlock >= 0 && (now100ns <= lastTime || now100ns - lastTime > OwnedBusClockAdmission.MaximumGap100ns)))
         {
@@ -234,7 +234,7 @@ internal sealed partial class OwnedBusScheduler : IDisposable
                     return false;
                 }
 
-            if (StopIfExpired(deadline)) return false;
+            if (StopIfDeliveryDenied(deadline)) return false;
             if (!mixer.Process(generation, block))
             {
                 EndTicking();

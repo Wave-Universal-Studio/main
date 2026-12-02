@@ -2,6 +2,12 @@
 
 A [validação integrada local de 24/11](PHYSICAL_VALIDATION.md) reúne a regressão Release no Windows real, o ensaio de leitura dos medidores, a pré-verificação do VB-CABLE e a matriz de testes físicos pendentes por fase.
 
+## Revogação por pacote e efeitos no barramento Personal
+
+Os testes injetam perda de isolamento e exceção do observador depois de adquirir um buffer, bem como cancelamento e expiração durante a última consulta antes de `ReleaseBuffer`. Verificam a devolução com `SILENT`, ausência de novas entregas, parada e conservação da quarentena se a liberação falhar. Uma geração nova recebe outra cadeia DSP. Os casos sintéticos medem transições, bypass, proteção de pico, parâmetros concorrentes, alocações e isolamento de Personal em relação a Stream.
+
+O caso de relógio SILENT da [PR #28](https://github.com/Wave-Universal-Studio/main/actions/runs/46796446912/job/143171610560) foi reproduzido deixando o owner simulado de captura 170 ms sem progresso. A âncora e apenas um avanço chegaram a tempo. O teste espera três leituras por owner e o consumo do pacote renderizado, com limite de 3 s e as mesmas asserções. O critério é exclusivo de formato e backend simulados. Os limites físicos permanecem registrados na matriz.
+
 ## Fase 6 — EQ e dinâmica da prévia local
 
 A cobertura automatizada compara frequências e PCM antes/depois dos filtros, verifica margem do EQ de 31 bandas em sinais sintéticos, preserva o caminho de 10 bandas e confirma bypass e integridade da gravação original. Inclui PCM16/float32, mono/estéreo, limites, medição do limitador, seleção da saída, Stop, instruções localizadas, presets, perfis e migração do esquema de configurações. Os testes da curva verificam resposta plana, a taxa real de 44,1 kHz diante de um catálogo de 48 kHz, a taxa incompatível de 96 kHz e o retorno à referência após limpar o clipe.
