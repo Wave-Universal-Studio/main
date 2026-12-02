@@ -15,16 +15,19 @@ internal sealed class OwnedBusPreparationException(OwnedBusPreparationFailure re
     public OwnedBusPreparationFailure Reason { get; } = reason;
 }
 
-// O prazo ativo pertence à MTA. Na preparação, passa para a MTA e retorna ao serviço com o resultado.
+// O prazo ativo pertence à MTA. Na preparação, o serviço e a MTA observam a mesma expiração.
 internal sealed class OwnedBusDeliveryDeadline(TimeSpan duration)
 {
     private readonly long started = Stopwatch.GetTimestamp();
     public TimeSpan Remaining => duration - Stopwatch.GetElapsedTime(started);
-    public bool Reached { get; private set; }
+    private int reached;
+    public bool Reached => Volatile.Read(ref reached) != 0;
+
+    internal void MarkExpired() => Volatile.Write(ref reached, 1);
 
     public bool HasExpired()
     {
-        if (Remaining <= TimeSpan.Zero) Reached = true;
+        if (Remaining <= TimeSpan.Zero) MarkExpired();
         return Reached;
     }
 }
@@ -114,7 +117,8 @@ internal static class OwnedWasapiBusSession
         {
             CheckBoundary();
             var stopSignal = checkPreparationBoundary is null ? cancellation.WaitHandle : null;
-            lease = guard.TryAcquireOwnedBus(generation);
+            lease = checkPreparationBoundary is null ? guard.TryAcquireOwnedBus(generation) :
+                guard.TryAcquireOwnedBusVerification(generation);
             if (lease is null)
             {
                 if (checkPreparationBoundary is not null)

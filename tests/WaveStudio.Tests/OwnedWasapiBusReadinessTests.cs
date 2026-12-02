@@ -9,7 +9,7 @@ public sealed partial class OwnedWasapiBusSessionTests
     private static readonly NativeBusRouteRequest BrowserRoute = new(1, "single-in", "single-out", "headset");
 
     [Fact]
-    public async Task RouteCompatibilityDoesNotOpenOrReserveClientsWithoutExplicitPreparation()
+    public async Task RouteCompatibilityDoesNotInitializeOrReserveClientsWithoutExplicitPreparation()
     {
         var rig = new Rig();
 
@@ -166,36 +166,89 @@ public sealed partial class OwnedWasapiBusSessionTests
 
         var result = await CheckRoute(rig, prepare: true, token: stop.Token);
 
+        result = result.Completion is { } completion ? await completion : result;
         Assert.Equal(NativeBusReadinessStatus.Canceled, result.Status);
         Assert.Single(rig.OpenedGenerations);
         Assert.Contains("headset:dispose-device", rig.Calls);
         AssertNoAudio(rig);
     }
 
-    [Fact]
-    public async Task PreparationPastDeadlineReleasesOnItsOwnerBeforeReturning()
+    [Theory]
+    [InlineData(false, "DeadlinePending", "Deadline")]
+    [InlineData(true, "CancellationPending", "Canceled")]
+    public async Task PendingResultDoesNotClaimReleaseOrAllowConcurrentOwnership(bool cancel, string pending, string terminal)
     {
         using var insideActivation = new ManualResetEventSlim();
         using var allowReturn = new ManualResetEventSlim();
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var rig = new Rig { OnActivate = _ => { insideActivation.Set(); Assert.True(allowReturn.Wait(TimeSpan.FromSeconds(10))); } };
         var token = TestContext.Current.CancellationToken;
-        var preparing = CheckRoute(rig, prepare: true, token: token, budget: TimeSpan.FromSeconds(1));
+        var preparing = CheckRoute(rig, prepare: true, token: stop.Token,
+            budget: TimeSpan.FromSeconds(cancel ? 5 : 2));
+        Task<NativeBusReadiness> completion;
         try
         {
             Assert.True(insideActivation.Wait(TimeSpan.FromSeconds(5), token));
-            await Task.Delay(TimeSpan.FromSeconds(1), token);
-            Assert.False(preparing.IsCompleted);
+            if (cancel) await stop.CancelAsync();
+            var status = await preparing.WaitAsync(TimeSpan.FromSeconds(5), token);
+            Assert.Equal(pending, status.Status.ToString());
+            completion = Assert.IsAssignableFrom<Task<NativeBusReadiness>>(status.Completion);
+            Assert.False(completion.IsCompleted);
             Assert.Null(rig.Guard.TryAcquire(AudioActivity.ShortDiagnostic));
         }
         finally { allowReturn.Set(); }
 
-        var result = await preparing;
-        Assert.Equal(NativeBusReadinessStatus.Deadline, result.Status);
+        var result = await completion.WaitAsync(TimeSpan.FromSeconds(3), token);
+        Assert.Equal(terminal, result.Status.ToString());
         Assert.Single(rig.OpenedGenerations);
         Assert.Contains("headset:dispose-device", rig.Calls);
         AssertNoAudio(rig);
         using var lease = rig.Guard.TryAcquire(AudioActivity.ShortDiagnostic);
         Assert.NotNull(lease);
+    }
+
+    [Fact]
+    public async Task PreparationLeavesCurrentGenerationAvailableForPreparationAndExecution()
+    {
+        var rig = new Rig { OnStart = _ => Failure };
+        var token = TestContext.Current.CancellationToken;
+
+        var first = await CheckRoute(rig, prepare: true, token: token);
+        var again = await CheckRoute(rig, prepare: true, token: token);
+        var run = await Run(rig, BrowserRoute.Generation, token);
+        var reused = await CheckRoute(rig, prepare: true, token: token);
+
+        Assert.Equal(NativeBusReadinessStatus.Prepared, first.Status);
+        Assert.Equal(NativeBusReadinessStatus.Prepared, again.Status);
+        Assert.Equal("IAudioClient.Start", Assert.IsType<WasapiCallException>(run.Failure).Stage);
+        Assert.Equal(NativeBusReadinessStatus.InterlockDenied, reused.Status);
+    }
+
+    [Theory]
+    [InlineData("defaults")]
+    [InlineData("connection")]
+    [InlineData("missing")]
+    public async Task ChangedInventoryDuringOwnerPreparationIsNotReportedAsPrepared(string change)
+    {
+        var original = ExternalRouteReadinessTests.Fixture();
+        var current = original;
+        var rig = new Rig
+        {
+            OnClockRead = (_, _) => current = change switch
+            {
+                "defaults" => original with { WindowsDefaults = ["other", "headset", "headset", "mic", "mic", "mic"] },
+                "connection" => original with { Endpoints = original.Endpoints.Select(port => port.Device.Id == "headset"
+                    ? port with { Connection = "replaced-connection" } : port).ToArray() },
+                _ => original with { Endpoints = original.Endpoints.Where(port => port.Device.Id != "headset").ToArray() }
+            }
+        };
+
+        var result = await CheckRoute(rig, prepare: true, token: TestContext.Current.CancellationToken,
+            inventorySource: _ => Task.FromResult(current));
+
+        Assert.Equal(NativeBusReadinessStatus.Stale, result.Status);
+        Assert.Equal(2, rig.Calls.Count(call => call.EndsWith(":dispose-device")));
+        AssertNoAudio(rig);
     }
 
     [Fact]
@@ -222,6 +275,7 @@ public sealed partial class OwnedWasapiBusSessionTests
 
         var result = await CheckRoute(rig, prepare: true, token: stop.Token);
 
+        result = result.Completion is { } completion ? await completion : result;
         Assert.Equal(NativeBusReadinessStatus.Canceled, result.Status);
         Assert.DoesNotContain(rig.Calls, call => call.EndsWith(":open-packets"));
         Assert.Contains("single-out:dispose-clock", rig.Calls);
@@ -229,12 +283,67 @@ public sealed partial class OwnedWasapiBusSessionTests
         AssertNoAudio(rig);
     }
 
+    [Fact]
+    public async Task ExecutionThatReservesTheGenerationDuringFinalInventoryMakesReadinessObsolete()
+    {
+        var rig = new Rig();
+        int queries = 0;
+
+        var result = await CheckRoute(rig, prepare: true, token: TestContext.Current.CancellationToken,
+            inventorySource: _ =>
+            {
+                if (++queries == 2)
+                {
+                    using var active = rig.Guard.TryAcquireOwnedBus(BrowserRoute.Generation);
+                    Assert.NotNull(active);
+                }
+                return Task.FromResult(ExternalRouteReadinessTests.Fixture());
+            });
+
+        Assert.Equal(NativeBusReadinessStatus.InterlockDenied, result.Status);
+        Assert.Equal(2, rig.Calls.Count(call => call.EndsWith(":dispose-device")));
+        AssertNoAudio(rig);
+    }
+
+    [Fact]
+    public async Task PendingCancellationEventuallyReportsUncertainCleanupAndKeepsOwnership()
+    {
+        using var insideClock = new ManualResetEventSlim();
+        using var allowReturn = new ManualResetEventSlim();
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var rig = new Rig
+        {
+            OnClockRead = (_, _) => { insideClock.Set(); Assert.True(allowReturn.Wait(TimeSpan.FromSeconds(10))); },
+            FailedRelease = "single-out"
+        };
+        var token = TestContext.Current.CancellationToken;
+        var preparing = CheckRoute(rig, prepare: true, token: stop.Token);
+        Task<NativeBusReadiness> completion;
+        try
+        {
+            Assert.True(insideClock.Wait(TimeSpan.FromSeconds(5), token));
+            await stop.CancelAsync();
+            var pending = await preparing.WaitAsync(TimeSpan.FromSeconds(3), token);
+            Assert.Equal(NativeBusReadinessStatus.CancellationPending, pending.Status);
+            completion = Assert.IsAssignableFrom<Task<NativeBusReadiness>>(pending.Completion);
+            Assert.False(completion.IsCompleted);
+            Assert.Null(rig.Guard.TryAcquire(AudioActivity.ShortDiagnostic));
+        }
+        finally { allowReturn.Set(); }
+
+        var result = await completion.WaitAsync(TimeSpan.FromSeconds(3), token);
+        Assert.Equal(NativeBusReadinessStatus.CleanupUncertain, result.Status);
+        Assert.Null(rig.Guard.TryAcquire(AudioActivity.ShortDiagnostic));
+        AssertNoAudio(rig);
+    }
+
     private static Task<NativeBusReadiness> CheckRoute(Rig rig, NativeBusRouteRequest? request = null, bool prepare = false,
         Func<long, bool>? current = null, CancellationToken token = default, TimeSpan? budget = null,
-        Func<TransportEndpoint, CancellationToken, Task<WasapiEndpointInfo>>? reprobe = null)
+        Func<TransportEndpoint, CancellationToken, Task<WasapiEndpointInfo>>? reprobe = null,
+        Func<CancellationToken, Task<RouteInventory>>? inventorySource = null)
     {
         var inventory = ExternalRouteReadinessTests.Fixture();
-        var readability = new ExternalRouteReadinessService(_ => Task.FromResult(inventory), Probe);
+        var readability = new ExternalRouteReadinessService(inventorySource ?? (_ => Task.FromResult(inventory)), Probe);
         var service = new NativeBusRouteReadinessService(readability, reprobe ?? Probe, rig.Guard, rig.Open);
         return service.CheckAsync(request ?? BrowserRoute, current ?? (_ => true), budget ?? TimeSpan.FromSeconds(5),
             token, allowPreparation: prepare);

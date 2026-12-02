@@ -16,17 +16,22 @@ internal sealed class TransportActivityGuard
         return Interlocked.CompareExchange(ref owner, (int)activity, 0) == 0 ? new Lease(this) : null;
     }
     // O lease exclusivo também serializa a validação da geração, fora dos passos de áudio.
-    public OwnedBusLease? TryAcquireOwnedBus(long generation)
+    public OwnedBusLease? TryAcquireOwnedBus(long generation) => TryAcquireOwnedBus(generation, AudioActivity.IsolatedTransport);
+
+    internal OwnedBusLease? TryAcquireOwnedBusVerification(long generation) => TryAcquireOwnedBus(generation, AudioActivity.NativePreparation);
+
+    private OwnedBusLease? TryAcquireOwnedBus(long generation, AudioActivity activity)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(generation);
-        var lease = TryAcquire(AudioActivity.IsolatedTransport);
+        var lease = TryAcquire(activity);
         if (lease is null) return null;
         if (generation <= lastOwnedBusGeneration)
         {
             lease.Dispose();
             return null;
         }
-        lastOwnedBusGeneration = generation;
+        // Um preparo sem entrega pode ser repetido enquanto a geração continuar atual.
+        if (activity == AudioActivity.IsolatedTransport) lastOwnedBusGeneration = generation;
         return new(this, generation, lease);
     }
 

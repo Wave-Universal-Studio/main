@@ -5,14 +5,15 @@ namespace WaveStudio.Audio;
 internal enum NativeBusReadinessStatus
 {
     InvalidRoute, Compatible, Prepared, Stale, Canceled, Deadline, InterlockDenied,
-    ClockUnavailable, PreparationFailed, CleanupUncertain
+    ClockUnavailable, PreparationFailed, CleanupUncertain, DeadlinePending, CancellationPending
 }
 
 internal sealed record NativeBusRouteRequest(long Generation, string CableRender, string CableCapture, string Headset,
     MixBus Destination = MixBus.Personal);
 
 internal sealed record NativeBusReadiness(long Generation, NativeBusReadinessStatus Status,
-    RouteCheck? Compatibility = null, string? FailedStage = null, int? HResult = null);
+    RouteCheck? Compatibility = null, string? FailedStage = null, int? HResult = null,
+    Task<NativeBusReadiness>? Completion = null);
 
 // Avalia o cabo simples em direção ao Personal. Seu PCM continua agregado e a operação nunca inicia streams.
 internal sealed class NativeBusRouteReadinessService(
@@ -27,15 +28,42 @@ internal sealed class NativeBusRouteReadinessService(
         NativeWasapiPreparationDevice.OpenNonPersistent) { }
 
     // O chamador fornece uma geração do motor e uma verificação de seleção segura para a MTA.
-    // A permissão vale somente para esta preparação sem reprodução ou captura.
+    // A consulta de capacidade pode ativar um cliente para ler formato. A permissão cobre inicializar
+    // e obter os serviços WASAPI em repouso. Enquanto Completion estiver pendente, a liberação é incerta.
     internal async Task<NativeBusReadiness> CheckAsync(NativeBusRouteRequest request, Func<long, bool> isCurrent,
         TimeSpan maximumDuration, CancellationToken cancellation, bool allowPreparation = false)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(isCurrent);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(maximumDuration, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumDuration, TimeSpan.FromMilliseconds(uint.MaxValue - 1));
+        if (cancellation.IsCancellationRequested)
+            return new(request.Generation, NativeBusReadinessStatus.Canceled);
 
         var deadline = new OwnedBusDeliveryDeadline(maximumDuration);
+        var operation = Task.Run(() => CheckCoreAsync(request, isCurrent, deadline, cancellation, allowPreparation));
+        try
+        {
+            var remaining = deadline.Remaining;
+            return await operation.WaitAsync(remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero, cancellation).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            deadline.MarkExpired();
+            return await ObservePendingAsync(NativeBusReadinessStatus.DeadlinePending).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            return await ObservePendingAsync(NativeBusReadinessStatus.CancellationPending).ConfigureAwait(false);
+        }
+
+        async Task<NativeBusReadiness> ObservePendingAsync(NativeBusReadinessStatus status) =>
+            operation.IsCompleted ? await operation.ConfigureAwait(false) : new(request.Generation, status, Completion: operation);
+    }
+
+    private async Task<NativeBusReadiness> CheckCoreAsync(NativeBusRouteRequest request, Func<long, bool> isCurrent,
+        OwnedBusDeliveryDeadline deadline, CancellationToken cancellation, bool allowPreparation)
+    {
         try
         {
             if (request.Generation <= 0 || request.Destination != MixBus.Personal ||
@@ -54,8 +82,11 @@ internal sealed class NativeBusRouteReadinessService(
                 return Result(NativeBusReadinessStatus.Compatible, RouteCheck.Confirmed);
 
             // Reconsulta os formatos completos no limite com o coordenador, usando os IDs canônicos já validados.
-            var capture = await ProbeAsync(request.CableCapture, EndpointDirection.Capture).ConfigureAwait(false);
-            var render = await ProbeAsync(request.Headset, EndpointDirection.Playback).ConfigureAwait(false);
+            var selected = new[] { request.CableRender, request.CableCapture, request.Headset }
+                .Select(id => FindPort(report.Inventory, id)).ToArray();
+            var defaults = report.Inventory.WindowsDefaults.ToArray();
+            var capture = await ProbeAsync(selected[1]).ConfigureAwait(false);
+            var render = await ProbeAsync(selected[2]).ConfigureAwait(false);
             new TransportRoute(capture, render).Validate();
             var input = capture.Mix!.FloatFormat;
             var output = render.Mix!.FloatFormat;
@@ -67,18 +98,28 @@ internal sealed class NativeBusRouteReadinessService(
                 [new(render.Endpoint, MixBus.Personal, render.Mix)], guard, cancellation, open, CheckBoundary).ConfigureAwait(false);
             if (prepared.ResourcesRetained)
                 return Result(NativeBusReadinessStatus.CleanupUncertain, RouteCheck.Confirmed, prepared.Failure);
+            CheckBoundary();
             if (prepared.Canceled)
                 return Result(NativeBusReadinessStatus.Canceled, RouteCheck.Confirmed);
             if (prepared.Failure is { } failure)
                 return Failure(failure, RouteCheck.Confirmed);
-            CheckBoundary();
-            return Result(NativeBusReadinessStatus.Prepared, RouteCheck.Confirmed);
 
-            async Task<WasapiEndpointInfo> ProbeAsync(string id, EndpointDirection direction)
+            var fresh = await compatibility.QueryAsync(selections, request.Generation, cancellation).ConfigureAwait(false);
+            CheckBoundary();
+            if (fresh.Browser != RouteCheck.Confirmed)
+                return Result(NativeBusReadinessStatus.Stale, fresh.Browser);
+            if (!defaults.SequenceEqual(fresh.Inventory.WindowsDefaults, Ids) ||
+                !selected.All(port => SamePort(port, FindPort(fresh.Inventory, port.Device.Id))))
+                return Result(NativeBusReadinessStatus.Stale, RouteCheck.Changed);
+            using var verified = guard.TryAcquireOwnedBusVerification(request.Generation);
+            CheckBoundary();
+            return Result(verified is null ? NativeBusReadinessStatus.InterlockDenied : NativeBusReadinessStatus.Prepared,
+                RouteCheck.Confirmed);
+
+            async Task<WasapiEndpointInfo> ProbeAsync(RoutePort port)
             {
                 CheckBoundary();
-                var port = report.Inventory.Endpoints.Single(p => Ids.Equals(p.Device.Id, id));
-                var endpoint = new TransportEndpoint(port.Device.Id, direction, request.Generation);
+                var endpoint = new TransportEndpoint(port.Device.Id, port.Device.Direction, request.Generation);
                 var info = await probe(endpoint, cancellation).ConfigureAwait(false);
                 CheckBoundary();
                 if (info.Endpoint != endpoint || info.State != EndpointState.Active)
@@ -96,7 +137,8 @@ internal sealed class NativeBusRouteReadinessService(
         catch (Exception error) when (error is OwnedBusPreparationException or NotSupportedException ||
             AudioError.IsDeviceAccessError(error))
         {
-            return Failure(error);
+            if (cancellation.IsCancellationRequested) return Result(NativeBusReadinessStatus.Canceled);
+            return deadline.HasExpired() ? Result(NativeBusReadinessStatus.Deadline) : Failure(error);
         }
 
         void CheckBoundary()
@@ -120,6 +162,14 @@ internal sealed class NativeBusRouteReadinessService(
             _ => NativeBusReadinessStatus.PreparationFailed
         }, check, error);
     }
+
+    private static RoutePort FindPort(RouteInventory inventory, string id) =>
+        inventory.Endpoints.Single(port => Ids.Equals(port.Device.Id, id));
+
+    private static bool SamePort(RoutePort before, RoutePort after) =>
+        before.Kind == after.Kind && before.Device.Direction == after.Device.Direction &&
+        before.Device.State == after.Device.State && before.Device.MixFormat == after.Device.MixFormat &&
+        Ids.Equals(before.Adapter?.InstanceId, after.Adapter?.InstanceId) && Ids.Equals(before.Connection, after.Connection);
 
     private static bool ValidId(string? id) => !string.IsNullOrWhiteSpace(id) && id.Length <= 2048;
 }
