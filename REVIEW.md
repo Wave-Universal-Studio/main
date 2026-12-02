@@ -490,3 +490,9 @@ A revisão independente apontou prazo sem resposta com COM pendente, consumo da 
 ## 01/12/2026 — integração da prontidão Personal ao desktop
 
 A revisão identificou uma janela entre mudar a seleção e invalidar a revisão do owner. O painel agora avança a revisão antes de alterar a seleção, ocultar a aba ou iniciar o encerramento. Os testes STA confirmam a autorização explícita, o descarte de resultados obsoletos, a manutenção da quarentena e a espera no fechamento. Os builds Windows x64 Debug e Release e os 36 testes dirigidos passaram sem falhas. As três traduções permanecem completas.
+
+## 01/12/2026 — revisão dos efeitos da prévia F6
+
+A revisão separou o preparo de coeficientes da leitura do PCM e conferiu os efeitos no caminho do teste de microfone. A margem inicial somava os ganhos de 31 filtros como se todos tivessem pico na mesma frequência, chegando a zerar amostras PCM16. A correção limita a soma pela resposta espectral por trechos entre os centros dos filtros, preserva o cálculo anterior de 10 bandas e conserva a proteção final de picos. Os casos automatizados cobrem sinais PCM16 e float32, o caminho de seleção da saída e a invalidação da prévia após Stop.
+
+A revisão também distinguiu a atuação do limitador de pico da contagem de amostras saturadas pelo formato e verificou cobertura dos novos recursos de idioma. Os processadores usam snapshots e estado por reprodução. A configuração avançada permanece local à sessão, e as provas de áudio aprovadas anteriormente foram preservadas.

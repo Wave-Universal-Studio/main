@@ -1,16 +1,20 @@
 # Wave Studio — próxima entrega
 
-**Checkpoint vigente em 01/12/2026.** A **F5-I2D-NATIVE-ROUTE-READINESS** entrega prontidão consultiva e preparação explícita sem áudio para o cabo simples e Personal. Consultar [Issue #2](https://github.com/Wave-Universal-Studio/main/issues/2), branches e PRs antes da próxima entrega. Esforço Extra High quando configurável.
+**Checkpoint vigente em 01/12/2026.** A F5-I2D está disponível no desktop para compatibilidade e preparo sem áudio. A Fase 6 já tem EQ gráfico e paramétrico, presets e dinâmica no teste de microfone. Consultar [Issue #2](https://github.com/Wave-Universal-Studio/main/issues/2), branches e PRs antes da próxima entrega. Esforço Extra High quando configurável.
 
 ## Próxima entrega da Fase 5
 
 A aba Roteamento já liga a seleção de endpoints à prontidão Personal. A próxima integração da Fase 5 é o Start explícito, com admissão temporal, isolamento, monitoramento e recuperação. Stream externo e fontes sensíveis dependem de mix-minus e validação dos destinos. A segunda saída e o Windows 11 continuam condicionados ao ambiente.
 
-Em paralelo, avançar na Fase 6 pelo caminho controlado de prévia local com EQ gráfico de 10 e 31 bandas, presets e controles de EQ paramétrico e dinâmica. Usar snapshots imutáveis e verificar o PCM, bypass, limites, canais e preferências. O caminho de efeitos contínuos depende da integração do transporte da Fase 5.
+A fronteira do Start precisa revalidar seleção, identidade, rota e consentimento antes de preencher buffers e chamar Start. Integrar admissão e contenção de tempo à posse do transporte e garantir que Stop invalide a entrega antes de liberar os clientes. Testar chamadas em atraso, troca de seleção, recuperação, exclusão entre operações e falhas de liberação com os substitutos de WASAPI.
+
+## Próxima integração da Fase 6
+
+O [teste de microfone](docs/EQ_PREVIEW.md) já aplica os efeitos em PCM. O próximo passo independente de hardware é preparar a curva de resposta e a persistência dos ajustes paramétricos e de dinâmica, preservando os perfis gráficos. A integração contínua deve reutilizar os processadores com estado por rota e verificar orçamento de processamento, bypass e transição de parâmetros após a admissão do transporte Personal.
 
 ## Faixa local prioritária — F2/F3 (01/12/2026)
 
-O [roteiro de fechamento F2/F3](docs/F2_F3_COMPLETION.md) registra os aceites funcionais de recuperação, reprodução, captação e dos dois fluxos externos. O ensaio nominal SILENT de 120 s e a acústica com três respostas passaram. Preservar esses resultados. A captura orientada por evento, a página de seleção direta e o runner independente do OBS dão caminhos verificáveis para as medições condicionadas na [matriz física](docs/PHYSICAL_VALIDATION.md#pendências-por-fase). Avançar na F5-I2D em paralelo às dependências de ambiente e confirmar consentimento e isolamento apenas para novos ensaios indispensáveis.
+O [roteiro de fechamento F2/F3](docs/F2_F3_COMPLETION.md) registra os aceites funcionais de recuperação, reprodução, captação e dos dois fluxos externos. O ensaio nominal SILENT de 120 s e a acústica com três respostas passaram. Preservar esses resultados. A captura orientada por evento, a página de seleção direta e o runner independente do OBS dão caminhos verificáveis para as medições condicionadas na [matriz física](docs/PHYSICAL_VALIDATION.md#pendências-por-fase). Tratar as medições condicionadas em paralelo ao desenvolvimento e confirmar consentimento e isolamento apenas para novos ensaios indispensáveis.
 
 ## Base histórica da F5-I2D e escopo já entregue
 

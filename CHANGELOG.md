@@ -2,6 +2,11 @@
 
 ## Em desenvolvimento
 
+### 2026-12-01 — Fase 6 no teste de microfone
+
+- A prévia gráfica oferece 10 e 31 bandas com quatro presets e perfis independentes, incluindo migração das configurações anteriores.
+- A prévia avançada aplica EQ paramétrico, compressor e limitador ao trecho curto em memória. O usuário pode comparar com a reprodução original, e a tela informa a atuação do limitador e da proteção de pico separadamente.
+
 ### 2026-12-01 — prontidão Personal no desktop
 
 - A aba Roteamento verifica a compatibilidade e prepara a rota Personal sem áudio a partir da seleção atual. O painel distingue cancelamento, prazo pendente, liberação e quarentena.

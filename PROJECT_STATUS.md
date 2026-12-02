@@ -2,6 +2,12 @@
 
 Atualizado em 01/12/2026.
 
+## Fase 6 — ajustes e efeitos no teste de microfone
+
+O teste de microfone permite comparar o original, o EQ gráfico de 10 ou 31 bandas e a prévia avançada com EQ paramétrico, compressor e limitador. Os quatro presets e os perfis personalizados atuam sobre cada modo gráfico. As preferências anteriores migram para o esquema 4. Os ajustes da prévia avançada valem para a sessão atual. A interface está coberta em português brasileiro, inglês e espanhol.
+
+A proteção de pico continua ativa. A margem do EQ de 31 bandas considera a resposta em frequência dos filtros, evitando a atenuação excessiva encontrada na revisão. Os efeitos são aplicados somente à reprodução explícita do trecho temporário. A ligação dos efeitos aos barramentos contínuos depende da admissão e do isolamento da Fase 5. [Guia da prévia](docs/EQ_PREVIEW.md).
+
 ## Fase 5 — prontidão Personal no desktop
 
 Na aba **Roteamento**, a seleção do par ativo do cabo simples e da saída física habilita **Verificar compatibilidade** e **Preparar sem áudio**. A primeira consulta capacidade. A segunda autoriza explicitamente a preparação e só confirma o resultado após a liberação. A troca de seleção, atualização de dispositivos, saída da aba e fechamento invalidam a consulta. Prazo/cancelamento pendente conservam a exclusão, e a quarentena permanece visível após trocar a seleção.

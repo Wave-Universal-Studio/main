@@ -2,6 +2,12 @@
 
 A [validação integrada local de 24/11](PHYSICAL_VALIDATION.md) reúne a regressão Release no Windows real, o ensaio de leitura dos medidores, a pré-verificação do VB-CABLE e a matriz de testes físicos pendentes por fase.
 
+## Fase 6 — EQ e dinâmica da prévia local
+
+A cobertura automatizada compara frequências e PCM antes/depois dos filtros, verifica margem do EQ de 31 bandas em sinais sintéticos, preserva o caminho de 10 bandas e confirma bypass e integridade da gravação original. Inclui PCM16/float32, mono/estéreo, limites, medição do limitador, seleção da saída, Stop, instruções localizadas, presets, perfis e migração do esquema de configurações.
+
+Os testes comuns usam dispositivos e dados substitutos. A [prévia local](EQ_PREVIEW.md) reaproveita a captura curta já existente. A instrumentação F2/F3 e as provas físicas futuras permanecem nas suas próprias condições de aceitação.
+
 ## Fechamento local F2/F3 em 01/12/2026
 
 Os casos simulados verificam a reconsulta de `OwnerBusy` exclusivamente no diagnóstico prolongado e a conservação dos limites do controlador. Os testes acústicos verificam o diagnóstico de ausência de sinal, correlação insuficiente, ambiguidade e validação temporal sem registrar PCM. O estímulo e os critérios de aceitação física seguem no [roteiro F2/F3](F2_F3_COMPLETION.md).
