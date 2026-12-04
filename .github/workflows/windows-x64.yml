@@ -2,7 +2,7 @@ name: Testes Windows x64
 
 # BRANCH DESCARTÁVEL DE DIAGNÓSTICO (PR #30) — não integrar na main.
 # Compara a intermitência Release dos testes de UI do MainForm por semente de
-# ordenação (código da PR #30), com saída detalhada por teste.
+# ordenação e, nesta etapa, mede a abertura do MainForm por fase, isolada (código da PR #30), com saída detalhada por teste.
 
 on:
   workflow_dispatch:
@@ -30,8 +30,8 @@ jobs:
       fail-fast: false
       matrix:
         configuration: [Release]
-        seed: [20261113, 20261114, 20261115]
-        attempt: [1, 2, 3]
+        seed: [20261113]
+        attempt: [1, 2, 3, 4]
 
     steps:
       - uses: actions/checkout@v7
@@ -61,7 +61,7 @@ jobs:
         run: |
           $diagnostics = Join-Path $env:RUNNER_TEMP 'wavestudio-diagnostics'
           New-Item -ItemType Directory -Path $diagnostics -Force | Out-Null
-          dotnet test --solution WaveStudio.slnx -c ${{ matrix.configuration }} --no-build --output detailed -- --culture pt-BR --explicit off --seed ${{ matrix.seed }} --timeout 330s --long-running 10 --diagnostic --diagnostic-output-directory "$diagnostics"
+          dotnet test --solution WaveStudio.slnx -c ${{ matrix.configuration }} --no-build --output detailed -- --filter-class WaveStudio.Tests.DiagMainFormTimingTests --culture pt-BR --explicit off --seed ${{ matrix.seed }} --timeout 330s --long-running 10 --diagnostic --diagnostic-output-directory "$diagnostics"
       - name: Arquivar diagnósticos
         if: always()
         uses: actions/upload-artifact@v7
