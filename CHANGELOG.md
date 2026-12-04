@@ -5,6 +5,7 @@
 ### Fontes WASAPI e monitor Personal
 
 - O CI Windows x64 usa prazo global de 330 s na regressão comum. A `main` já atingia 2m45s no Debug com o limite anterior de 165 s; os testes e critérios não mudaram.
+- Incorpora a `main` 98c4899 (passagem documental após interrupção do Codex) sem perder o histórico de nenhum dos lados.
 - Verifica no desktop se o Windows consegue preparar a fonte por processo para o PID selecionado. A captura da árvore possui API interna explícita e fica em repouso durante a verificação.
 - Monitora a mistura autorizada do cabo dedicado em Personal, com headset explícito, bypass inicial e efeitos atualizáveis pelos perfis do desktop.
 - Encerra a rota agregada após revogação, mudança de dispositivos, falha de relógio, descontinuidade ou margem insuficiente da FIFO nominal.

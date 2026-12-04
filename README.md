@@ -46,25 +46,23 @@ Em **Dispositivos**, selecione a saída. Na **Mesa de som**, ajuste cada aplicat
 
 ## Estado do projeto
 
-**01/12/2026 — aceites funcionais das Fases 2 e 3 registrados. A validação instrumentada segue conforme o ambiente.**
+**02/12/2026 — Fases 5 e 6 em desenvolvimento; aceites funcionais F2/F3 preservados.**
 
-- **Base funcional:** [PR #19](https://github.com/Wave-Universal-Studio/main/pull/19), commit `a04ca42`, conecta clocks nativos ao scheduler; [PR #20](https://github.com/Wave-Universal-Studio/main/pull/20), commit `a5acc16`, integra preparação, Start, Stop, recuperação por geração e diagnósticos WASAPI. Último checkpoint documental: [`2eab982`](https://github.com/Wave-Universal-Studio/main/commit/2eab98204a467a1201cc22c475d2787dc2326e9c), de 26/11.
-- **Validação** — a CI Windows x64 da PR #27 aprovou **1.158 testes comuns por configuração**, Debug e Release. Os ensaios físicos têm evidências próprias. [CI dos efeitos da prévia e da partida WASAPI](https://github.com/Wave-Universal-Studio/main/actions/runs/46794671386).
-- **Barramentos Personal/Stream:** matriz PCM, ponte, adapters, owners MTA, scheduler, clocks e coordenador de ciclo de vida implementados. A partida e a entrega exigem autorização da geração e prazo, com cobertura usando substitutos de COM. O encoder Personal aplica os efeitos do motor com transições suaves. O desktop pode iniciar o monitor experimental da mistura do cabo dedicado em Personal. O uso prolongado com relógios independentes continua condicionado à calibração da compensação de drift.
-- **Prontidão F5-I2D:** em **Roteamento**, selecione o par do cabo simples e a saída física para verificar compatibilidade ou preparar a rota Personal sem iniciar streams. O painel indica conclusão, cancelamento pendente e recursos em quarentena.
-- **Hardware (Windows 10):** transporte nominal SILENT de 120 s aprovado em um ensaio, sem perdas nem falta de frames. Latência acústica aprovada com três sinais válidos, entre 55,577 e 62,153 ms até a captura. O proprietário confirmou a recuperação após reconexão, a reprodução e a captação.
-- **Medições condicionadas ao ambiente:** a captura sinalizou descontinuidade em outros ensaios e o intervalo de drift ainda inclui zero. A instrumentação das rotas externas, a recuperação em duas gerações e a compatibilidade em Windows 11 têm critérios e evidências próprios no relatório físico.
+- **Base funcional integrada:** [PR #29 / 56afd8d](https://github.com/Wave-Universal-Studio/main/commit/56afd8dd4e12ce3f80117f960a584744040a82bb), proteção de entrega por geração, devolução SILENT em revogação, quarentena e efeitos no encoder Personal, com Stream isolado. [CI Windows x64](https://github.com/Wave-Universal-Studio/main/actions/runs/46799586504): **1.186 testes comuns aprovados em Debug e 1.186 em Release**, zero falhas; dez casos Explicit excluídos. A atualização documental posterior não constitui nova validação.
+- **Desktop:** compatibilidade e preparação sem áudio na aba Roteamento; prévia EQ de 10/31 bandas, paramétrico, compressor, limitador, bypass e perfis persistidos. Com a PR #30, a aba Roteamento passa a oferecer o monitor experimental Personal do cabo dedicado e a verificação da fonte por processo.
+- **PR #30:** [PR #30](https://github.com/Wave-Universal-Studio/main/pull/30), branch `codex/personal-source-20261202`, monitor Personal experimental por cabo dedicado, EQ/dinâmica ao vivo e fonte WASAPI por processo. xUnit2031 corrigido e prazo global da regressão ampliado para 330 s; [CI Windows x64 em d90aace](https://github.com/Wave-Universal-Studio/main/actions/runs/47268921732): **1.211 comuns aprovados em Debug e em Release**, zero falhas, dez Explicit excluídos. O SHA final após incorporar a `main` é validado na própria PR. F7 (tratamento vocal) teve progresso local relatado, ainda não confirmado no GitHub.
+- **Hardware:** recuperação após reconexão, reprodução, captação e os dois fluxos externos aprovados funcionalmente pelo proprietário. Transporte nominal SILENT de 120 s e latência acústica de 55,577–62,153 ms aprovados em seus ensaios. Drift, descontinuidade do FIFINE, instrumentação externa e Windows 11 permanecem condicionados ao ambiente; não repetir aceites aprovados nem bloquear desenvolvimento independente.
 
-O proprietário aprovou os dois fluxos externos em uso manual. Consulte [Status](PROJECT_STATUS.md), [Validação física](docs/PHYSICAL_VALIDATION.md), [Plano de testes](docs/TEST_PLAN.md) e [Guia de continuidade](CHAT_CONTINUITY.md). A [próxima tarefa](NEXT_TASK.md) acompanha a admissão da reprodução por processo e o tratamento de microfone.
+Consulte [Status](PROJECT_STATUS.md), [Validação física](docs/PHYSICAL_VALIDATION.md), [Plano de testes](docs/TEST_PLAN.md), [Próxima tarefa](NEXT_TASK.md) e [Guia completo de continuidade e ideias](CHAT_CONTINUITY.md). O [plano mestre](docs/PRODUCT_MASTER_PLAN.md) preserva o produto integral, inclusive funcionalidades futuras.
 
 ## Roadmap
 
 | Fases | Objetivo |
 | --- | --- |
 | **1** | Controles reais de dispositivos e sessões do Windows — base implementada. |
-| **2–3** | DSP, WASAPI, sincronização e integração externa — fundação/diagnóstico experimental. |
+| **2–3** | DSP, WASAPI e integração externa — aceites funcionais preservados; instrumentação condicionada. |
 | **4–5** | Mesa, Jogo/Comunicação, barramentos e matriz — mesa implementada; núcleo e ciclo de vida WASAPI integrados, aceitação física pendente. |
-| **6–7** | EQ e dinâmica disponíveis na prévia local. Processamento contínuo, supressão de ruído e tratamento de microfone seguem no roadmap. |
+| **6–7** | EQ/dinâmica na prévia e encoder Personal; monitor experimental em PR aberta; tratamento vocal em desenvolvimento. |
 | **8–10** | Soundboard, efeitos/transformação de voz e surround virtual. |
 | **11–12** | Gravação multifaixa, perfis, automação, otimização e distribuição. |
 

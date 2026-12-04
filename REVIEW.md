@@ -1,5 +1,9 @@
 # Wave Studio — revisão técnica
 
+## 04/12/2026 — retomada da PR #30 pelo Claude (nuvem, sem Windows local)
+
+Revisão adversarial do diff da PR #30 contra a `main` concentrada na intermitência do Release no run 47267927361: `ApplyPersonalPlaybackSettings`, `SetPersonalEffects`, `UpdatePersonalPlayback` e `RevokePersonalPlaybackOnDeviceChange` só atualizam campos e controles na thread de UI, sem E/S, COM ou espera; `SetActive` troca `InvalidateInventory` por invalidação Personal sem parar a reprodução mais `RefreshInventory`, com o mesmo agendamento da consulta. `StopAsync` passa a aguardar `liveOperation` e `processProbeOperation`, que começam concluídas e só ficam pendentes após ação explícita. Nenhuma espera bloqueante nova foi encontrada na inicialização do `MainForm`. Timeouts STA anteriores do CI (`MixerGridTests`, run 45335326740) indicam sensibilidade do runner. Os prazos dos testes não foram alterados. O merge da `main` 98c4899 resolveu conflitos apenas em NEXT_TASK.md e README.md, preservando os dois lados.
+
 ## 02/12/2026 — fontes WASAPI e monitor Personal
 
 A revisão independente encontrou consulta prematura de `GetBufferSize` no dispositivo virtual, mapeamento incorreto de HRESULTs que o CLR transforma em exceções específicas e falta de tentativa de Stop após falha de ReleaseBuffer. A implementação revisada verifica a preparação sem aquela consulta, mantém a classificação pelo HRESULT e tenta Stop preservando a quarentena. A espera do desktop pode expirar e a MTA continua responsável por uma ativação nativa ainda em voo.
