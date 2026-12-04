@@ -8,6 +8,7 @@
 - Diagnóstico da intermitência Release (runs 47282470717 e 47283542659): os testes de UI do `MainForm` chegam perto do prazo de 20 s do `OnSta` também na `main` em runner lento; a hipótese de contenção pelas classes novas foi refutada. Sem mudança de código, testes ou prazos.
 - Incorpora a `main` 98c4899 (passagem documental após interrupção do Codex) sem perder o histórico de nenhum dos lados.
 - Incorpora a `main` aa1c70f (#37) e registra a medição da abertura do `MainForm`: a semente não explica a intermitência; o painel de Roteamento da PR custa cerca de 1,7× no construtor e a main já opera sem margem no runner lento. Sem mudança de código, testes ou prazos.
+- Cria a reprodução Personal e a sonda por processo só na primeira ativação da aba Roteamento, devolvendo a abertura do `MainForm` ao custo da `main` (medição no run 47377728606). Sem mudança de testes, prazos ou critérios.
 - Verifica no desktop se o Windows consegue preparar a fonte por processo para o PID selecionado. A captura da árvore possui API interna explícita e fica em repouso durante a verificação.
 - Monitora a mistura autorizada do cabo dedicado em Personal, com headset explícito, bypass inicial e efeitos atualizáveis pelos perfis do desktop.
 - Encerra a rota agregada após revogação, mudança de dispositivos, falha de relógio, descontinuidade ou margem insuficiente da FIFO nominal.
