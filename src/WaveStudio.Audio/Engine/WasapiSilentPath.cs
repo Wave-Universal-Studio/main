@@ -1,3 +1,5 @@
+using WaveStudio.Audio.Dsp;
+
 namespace WaveStudio.Audio.Engine;
 
 // Reutiliza o FIR no domínio das amostras e a SPSC existente. Intencionalmente não há codificador para a saída nativa.
@@ -85,7 +87,8 @@ internal sealed class WasapiSilentPath : IDisposable
         int read = pipe.Render(pipeGeneration, floats); Volatile.Write(ref Read, Read + read); Underrun += frames - read;
         floats.Clear();
     }
-    public bool ConsumeNominal(int frames, DeliveryTicket ticket, WasapiMonitorEncoder? encoder, Span<byte> destination, out WasapiEncodedBlock block)
+    public bool ConsumeNominal(int frames, DeliveryTicket ticket, WasapiMonitorEncoder? encoder, Span<byte> destination,
+        out WasapiEncodedBlock block, LivePlaybackEffects? effects = null)
     {
         block = default;
         if (!ticket.IsValid) return false;
@@ -100,7 +103,9 @@ internal sealed class WasapiSilentPath : IDisposable
                 if (ticket.IsValid) throw new InvalidOperationException("Nominal/Underrun");
                 return false;
             }
-            return encoder is not null && ticket.IsValid && encoder.Encode(floats, destination, out block);
+            if (encoder is null || !ticket.IsValid) return false;
+            effects?.Process(floats);
+            return ticket.IsValid && encoder.Encode(floats, destination, out block);
         }
         catch
         {

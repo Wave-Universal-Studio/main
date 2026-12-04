@@ -41,15 +41,18 @@ internal sealed record WasapiNominalReport(WasapiSilentSnapshot Cleanup, bool No
 }
 
 internal sealed class WasapiNominalControl(WasapiMonitorEncoder? encoder = null, WasapiAudibleConsent? audible = null,
-    bool externalRoute = false)
+    bool externalRoute = false, PersonalMonitorControls? personal = null)
 {
     public WasapiMonitorEncoder? Encoder { get; } = encoder;
     public WasapiAudibleConsent? Audible { get; } = audible;
     private bool armed, bypass = true;
     private readonly object gainControl = new();
     public bool ExternalRoute => externalRoute;
+    internal PersonalMonitorControls? Personal { get; } = personal;
+    internal bool Armed => Volatile.Read(ref armed);
     private int capacity, externalReserve;
     public int MarginFrames { get; private set; }
+    private const long PersonalAdmissionWindow100ns = 5 * TimeSpan.TicksPerSecond;
     private long origin, lastCut, coherent, busy, captureObservations, renderObservations, lastCapture, lastRender, covered;
     private long? minimum, maximum;
     private Int128 minimumArea, maximumArea;
@@ -81,14 +84,21 @@ internal sealed class WasapiNominalControl(WasapiMonitorEncoder? encoder = null,
         lastCut = cut.Cut100ns;
         Baseline = cut;
         coherent++;
-        if (!armed && Audible is { } consent && !consent.StopToken.IsCancellationRequested && cut.Capture.Evidence.FifoPrimingFrames > 0)
+        bool personalClocksValid = Personal is null || (cut.Capture.Evidence.ClockStatus == NativeClockResult.Valid &&
+            cut.Render.Evidence.ClockStatus == NativeClockResult.Valid);
+        if (Personal is not null && !armed && now - origin >= PersonalAdmissionWindow100ns)
+            return "Personal/ClockAdmissionExpired";
+        if (armed && !personalClocksValid) return "Personal/ClockLost";
+        if (!armed && Audible is { } consent && !consent.StopToken.IsCancellationRequested && cut.Capture.Evidence.FifoPrimingFrames > 0 &&
+            personalClocksValid && (Personal is null || captureObservations >= 3 && renderObservations >= 3 && Personal.IsAuthorized))
         {
             if (externalRoute && Math.Min(cut.QueuedFrames - MarginFrames, capacity - MarginFrames - cut.QueuedFrames) < externalReserve)
                 return "External/FifoReserve";
             lock (gainControl)
             {
                 Encoder!.SetGain(externalRoute ? ExternalGain : WasapiAudibleProofSession.ProofGain);
-                armed = true;
+                Volatile.Write(ref armed, true);
+                Personal?.MarkPlaying();
             }
         }
         minimum = Math.Min(minimum ?? cut.QueuedFrames, cut.QueuedFrames);

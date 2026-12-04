@@ -19,6 +19,8 @@ internal sealed partial class ExternalRouteReadinessPanel
     private bool personalSelectionConfirmed;
     private bool personalPreparing;
     private bool personalQuarantined;
+    private TableLayoutPanel? personalSection;
+    private bool personalExtrasBuilt;
 
     private Control BuildPersonalSection()
     {
@@ -28,21 +30,39 @@ internal sealed partial class ExternalRouteReadinessPanel
         actions.Controls.AddRange([checkPersonal, preparePersonal, cancelPersonal]);
         section.Controls.Add(personalStatusLabel, 0, 0);
         section.Controls.Add(actions, 0, 1);
+        personalSection = section;
         checkPersonal.Click += (_, _) => BeginPersonalCheck(prepare: false);
         preparePersonal.Click += (_, _) => BeginPersonalCheck(prepare: true);
         cancelPersonal.Click += (_, _) => CancelPersonalCheck();
         return section;
     }
 
-    private bool CanCheckPersonal => active && !stopped && personalSelectionConfirmed &&
-        personalRequest is null && !personalQuarantined;
+    // A reprodução Personal e a sonda por processo somam cerca de 22 controles. Criá-los junto com cada
+    // MainForm encarecia a abertura em 25–50% no runner Windows lento (PR #30), embora só sirvam na aba
+    // Roteamento. Por isso entram no layout uma única vez, na primeira ativação dessa aba, já com o estado atual.
+    private void EnsurePersonalExtras()
+    {
+        if (personalExtrasBuilt || personalSection is null || IsDisposed) return;
+        personalSection.SuspendLayout();
+        personalSection.Controls.Add(BuildPersonalPlayback(), 0, 2);
+        personalSection.Controls.Add(BuildProcessProbe(), 0, 3);
+        personalExtrasBuilt = true;
+        personalSection.ResumeLayout(true);
+        UpdatePersonalPlayback();
+        UpdateProcessProbe();
+    }
 
-    private void InvalidatePersonalSelection()
+    private bool CanCheckPersonal => active && !stopped && personalSelectionConfirmed &&
+        personalRequest is null && liveCancellation is null && processProbeCancellation is null && !personalQuarantined;
+
+    private void InvalidatePersonalSelection(bool stopPlayback = true)
     {
         // O backend valida a revisão em outra thread. A geração de entrega vem do interlock do motor.
         Interlocked.Increment(ref generation);
         personalSelectionConfirmed = false;
         personalStatus = null;
+        if (stopPlayback) StopPersonalPlayback();
+        CancelProcessProbe();
         CancelPersonalCheck();
     }
 
@@ -124,6 +144,8 @@ internal sealed partial class ExternalRouteReadinessPanel
             selection.Mode != RouteMode.Single ? "SingleOnly" :
             personalSelectionConfirmed ? "ReadyToCheck" : "SelectCable";
         ShowStatus(personalStatusLabel, PersonalText(key));
+        UpdatePersonalPlayback();
+        UpdateProcessProbe();
     }
 
     private static Button NewPersonalButton(string key) => new()

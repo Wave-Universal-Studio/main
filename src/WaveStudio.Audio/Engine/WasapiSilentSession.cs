@@ -96,7 +96,8 @@ internal sealed class WasapiSessionCore : IAsyncDisposable
         if (route.Capture.Endpoint.Generation == long.MaxValue) throw new ArgumentException("Geração sem espaço para limpeza.");
         this.route = route; this.guard = guard ?? TransportActivityGuard.Shared;
         verifyCaptureTiming = open is null || simulateCaptureTiming || simulation is not null || nominal is not null;
-        this.open = open ?? (nativeDriftDiagnostic ? NativeWasapiPreparationDevice.OpenDiagnostic : NativeWasapiPreparationDevice.Open);
+        this.open = open ?? (nominal?.Personal is not null ? NativeWasapiPreparationDevice.OpenNonPersistentDiagnostic :
+            nativeDriftDiagnostic ? NativeWasapiPreparationDevice.OpenDiagnostic : NativeWasapiPreparationDevice.Open);
         this.timeout = timeout ?? TimeSpan.FromSeconds(3);
         if (this.timeout <= TimeSpan.Zero || this.timeout > TimeSpan.FromSeconds(5)) throw new ArgumentOutOfRangeException(nameof(timeout));
         ticket = new(route); capture = new(this, route.Capture, true); playback = new(this, route.Playback, false);
@@ -106,7 +107,19 @@ internal sealed class WasapiSessionCore : IAsyncDisposable
         TimeSpan maximumDuration = nominal is not null ? WasapiNominalSession.MaximumDuration
             : nativeDriftDiagnostic ? WasapiDriftObservation.MaximumDuration
             : TimeSpan.FromSeconds(simulation is null ? 10 : 120);
-        if (duration < TimeSpan.FromMilliseconds(50) || duration > maximumDuration) throw new ArgumentOutOfRangeException(nameof(duration));
+        if (nominal?.Personal is not null || duration < TimeSpan.FromMilliseconds(50) || duration > maximumDuration)
+            throw new ArgumentOutOfRangeException(nameof(duration));
+        return BeginRun(duration, token);
+    }
+
+    internal Task<WasapiSilentSnapshot> RunPersonalAsync(CancellationToken token)
+    {
+        if (nominal?.Personal is null) throw new InvalidOperationException("Modo Personal não autorizado.");
+        return BeginRun(null, token);
+    }
+
+    private Task<WasapiSilentSnapshot> BeginRun(TimeSpan? duration, CancellationToken token)
+    {
         lock (control)
         {
             if (run is not null || stop.IsSet) throw new InvalidOperationException("Sessão de prova é de uso único.");
@@ -159,6 +172,13 @@ internal sealed class WasapiSessionCore : IAsyncDisposable
         lock (driftGate) return drift?.Snapshot();
     }
     internal bool NominalRunning => nominal is not null && ticket.IsValid;
+
+    private bool PersonalAuthorized()
+    {
+        if (nominal?.Personal is not { IsAuthorized: false }) return true;
+        Fail("Personal/AuthorizationLost");
+        return false;
+    }
     internal void SetFakeGain(float gain)
     {
         if (nominal is not { Encoder: { } encoder, Audible: null })
@@ -212,7 +232,7 @@ internal sealed class WasapiSessionCore : IAsyncDisposable
         }
         RequestStop();
     }
-    private async Task<WasapiSilentSnapshot> ControlAsync(TimeSpan duration)
+    private async Task<WasapiSilentSnapshot> ControlAsync(TimeSpan? duration)
     {
         try
         {
@@ -243,12 +263,13 @@ internal sealed class WasapiSessionCore : IAsyncDisposable
                         simulation?.ApplyCorrection == true, uncertainty, begin, observeLongDuration: nativeDriftDiagnostic);
                 }
                 nominal?.Start(begin);
-                if (nominal is not null || nativeDriftDiagnostic) observationDeadline = checked(begin + duration.Ticks);
+                if (nominal is not null || nativeDriftDiagnostic)
+                    observationDeadline = duration is { } limitDuration ? checked(begin + limitDuration.Ticks) : long.MaxValue;
                 ticket.Enable();
                 using var delayCancellation = new CancellationTokenSource();
                 try
                 {
-                    var limit = Task.Delay(duration, delayCancellation.Token);
+                    var limit = Task.Delay(duration ?? Timeout.InfiniteTimeSpan, delayCancellation.Token);
                     if (waitForObservation is not null)
                         limit = Task.WhenAll(limit, waitForObservation(delayCancellation.Token)
                             .WaitAsync(TimeSpan.FromSeconds(3), delayCancellation.Token));
@@ -379,7 +400,7 @@ internal sealed class WasapiSessionCore : IAsyncDisposable
         public void Launch() { thread.Start(); launched = true; }
         public void NotLaunched() { if (!launched) { Ready.TrySetResult(); Started.TrySetResult(); Done.TrySetResult(); } }
         public bool Join() => !launched || thread.Join(TimeSpan.FromMilliseconds(200));
-        private void Check() { if (session.stop.IsSet) throw new OperationCanceledException(); }
+        private void Check() { if (session.stop.IsSet || !session.PersonalAuthorized()) throw new OperationCanceledException(); }
         private void Prepare()
         {
             Check();
@@ -424,6 +445,7 @@ internal sealed class WasapiSessionCore : IAsyncDisposable
                         simulation.WaitForCycle(input, session.stop.WaitHandle);
                         if (session.stop.IsSet) break;
                     }
+                    if (!session.PersonalAuthorized()) break;
                     ProcessBoundary(prime: false);
                     if (session.drift is null && session.nominal is null) ObserveClockIfDue();
                     if (session.simulation is { } pacing) pacing.CycleCompleted(input);
@@ -691,7 +713,8 @@ internal sealed class WasapiSessionCore : IAsyncDisposable
                     else
                     {
                         if (path.ConsumerQueued <= nominal.MarginFrames) throw new InvalidOperationException("Nominal/FifoLow");
-                        if (path.ConsumeNominal((int)frames, session.ticket, nominal.Encoder, output, out encoded))
+                        if (path.ConsumeNominal((int)frames, session.ticket, nominal.Encoder, output, out encoded,
+                            nominal.Armed ? nominal.Personal?.Effects : null))
                             releaseFlags = 0;
                     }
                 }
@@ -699,7 +722,8 @@ internal sealed class WasapiSessionCore : IAsyncDisposable
             finally
             {
                 // Só os modos com codificador explícito podem entregar PCM. O ticket ainda precisa estar válido no Release.
-                if (releaseFlags == 0 && (!session.ticket.IsValid || session.ObservationDeadlinePassed)) releaseFlags = Silent;
+                if (releaseFlags == 0 && (!session.PersonalAuthorized() || !session.ticket.IsValid || session.ObservationDeadlinePassed))
+                    releaseFlags = Silent;
                 if (releaseFlags == Silent) output.Clear();
                 int hr;
                 try { hr = render.ReleaseBuffer(frames, releaseFlags); releaseResult = hr; }

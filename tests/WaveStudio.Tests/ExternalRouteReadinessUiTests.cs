@@ -8,7 +8,7 @@ namespace WaveStudio.Tests;
 public sealed class ExternalRouteReadinessUiTests
 {
     [Fact]
-    public Task ShowsRealChoicesAndManualGuidanceWithoutOfferingAudioActions() => PreferencesUiTests.OnSta(async () =>
+    public Task ShowsRealChoicesAndKeepsLivePlaybackOffUntilEffectsAreLoaded() => PreferencesUiTests.OnSta(async () =>
     {
         var inventory = ExternalRouteReadinessTests.Fixture();
         int queries = 0;
@@ -27,11 +27,13 @@ public sealed class ExternalRouteReadinessUiTests
         Assert.Contains(ExternalRouteText.ProofPending, PreferencesUiTests.Descendants(panel).OfType<Label>().Select(x => x.Text));
         Assert.Contains(PreferencesUiTests.Descendants(panel).OfType<Label>(), x => x.Text.Contains(ExternalRouteText.DualNotDetected));
         Assert.Contains(PreferencesUiTests.Descendants(panel).OfType<Label>(), x => x.Text.Contains(ExternalRouteText.SeparateCode10));
-        var instructions = Assert.Single(PreferencesUiTests.Descendants(panel).OfType<TextBox>());
+        var instructions = Assert.Single(PreferencesUiTests.Descendants(panel).OfType<TextBox>(), x => x.Multiline);
         Assert.True(instructions.ReadOnly);
         Assert.Contains("quietude", instructions.Text);
         Assert.Contains("https://obsproject.com/", instructions.Text);
-        Assert.Equal(4, PreferencesUiTests.Descendants(panel).OfType<Button>().Count());
+        Assert.False(PersonalButton(panel, "LiveStart").Enabled);
+        Assert.False(PersonalButton(panel, "LiveStop").Enabled);
+        Assert.True(PersonalButton(panel, "ProcessCheck").Enabled);
         Assert.Contains(PreferencesUiTests.Descendants(panel).OfType<Button>(), x => x.Text == ExternalRouteText.RefreshButton);
         Assert.All(PreferencesUiTests.Descendants(panel).OfType<ComboBox>(), x => Assert.False(string.IsNullOrWhiteSpace(x.AccessibleName)));
 
@@ -108,7 +110,7 @@ public sealed class ExternalRouteReadinessUiTests
         await PreferencesUiTests.PumpUntilAsync(() => mode.Items.Contains(ExternalRouteText.DualMode));
         mode.SelectedIndex = 1;
         await PreferencesUiTests.PumpUntilAsync(() => Choices(panel, ExternalRouteText.MicCapture).Items.Count == 2);
-        var guide = Assert.Single(PreferencesUiTests.Descendants(panel).OfType<TextBox>());
+        var guide = Assert.Single(PreferencesUiTests.Descendants(panel).OfType<TextBox>(), x => x.Multiline);
         Assert.Contains("cabo A → DSP → headset", guide.Text);
         Assert.Contains("cabo B → fonte do OBS", guide.Text);
         Assert.Equal(0, Choices(panel, ExternalRouteText.BrowserCapture).SelectedIndex);

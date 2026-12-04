@@ -2,6 +2,12 @@
 
 A [validação integrada local de 24/11](PHYSICAL_VALIDATION.md) reúne a regressão Release no Windows real, o ensaio de leitura dos medidores, a pré-verificação do VB-CABLE e a matriz de testes físicos pendentes por fase.
 
+## Fonte por processo e rota Personal agregada
+
+Os substitutos WASAPI verificam ativação e formato da árvore escolhida, identidade por PID e criação, nenhuma chamada de Start na consulta, cancelamento, descarte da captura inválida, liberação antes de entregar amostras e retenção do owner diante de limpeza incerta. O ensaio agregado usa pares e seis padrões injetados. Alterar um pino alternativo para padrão invalida a geração. O relógio injetado verifica expiração irreversível da evidência. Os owners sintéticos entregam PCM processado por mais de cinco segundos simulados e devolvem com SILENT o buffer adquirido durante uma revogação.
+
+As provas Explicit de hardware conservam suas regras de consentimento. Essa regressão cobre o contrato dos substitutos. A compatibilidade nativa por build e a duração de monitoramento sob drift real são medidas próprias.
+
 ## Sincronização e regressão no PC do proprietário (04/12/2026)
 
 `scripts/Sincronizar-PC.ps1` roda num clone limpo dedicado a testes. Ele recusa alteração local ou commit não publicado e atualiza a branch (padrão `main`) somente por avanço rápido. Depois executa os mesmos comandos do CI: restore locked com auditoria NuGet, build `-warnaserror --no-incremental` e `dotnet test ... --culture pt-BR --explicit off --seed <20261114|20261113> --timeout 330s --long-running 10`, repetidos com `-Repeticoes`. O relatório e os logs ficam em `artifacts\sync-pc\<data-hora>\`, ignorados pelo Git. `-PastaAntiga` apenas lê outra pasta e lista trabalho não publicado. `-AbrirApp` abre o executável compilado para o teste manual. Testes Explicit, mudanças de dispositivos ou volumes e operações destrutivas de Git ficam fora. A execução no PC complementa o CI e não o substitui; resultados físicos continuam registrados na PR ou na Issue #2.

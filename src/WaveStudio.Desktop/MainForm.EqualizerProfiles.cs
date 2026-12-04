@@ -18,6 +18,7 @@ internal sealed partial class MainForm
                 settings = settings with { Equalizer = values, EqualizerPreview = preview };
                 equalizerSavePending = true;
             }
+            ApplyPersonalPlaybackSettings();
             ScheduleEqualizerSave(saveNow);
         };
         microphoneTest.AdvancedPreferencesChanged += effects =>
@@ -28,6 +29,7 @@ internal sealed partial class MainForm
                 settings = settings with { AdvancedEffects = effects };
                 equalizerSavePending = true;
             }
+            ApplyPersonalPlaybackSettings();
             ScheduleEqualizerSave(saveNow: false);
         };
         microphoneTest.VoiceChainPreferencesChanged += voice =>
@@ -69,6 +71,14 @@ internal sealed partial class MainForm
         microphoneTest.Equalizer.LoadPreferences(settings.Equalizer, store.CanSave, settings.EqualizerPreview);
         microphoneTest.LoadAdvancedPreferences(settings.AdvancedEffects, store.CanSave);
         microphoneTest.LoadVoiceChainPreferences(settings.MicrophoneVoiceChain, store.CanSave);
+        ApplyPersonalPlaybackSettings();
+    }
+
+    private void ApplyPersonalPlaybackSettings()
+    {
+        var graphic = settings.EqualizerPreview.Mode == WaveStudio.Audio.Dsp.GraphicEqualizerMode.Advanced
+            ? settings.EqualizerPreview.Advanced : settings.Equalizer;
+        routeReadiness.SetPersonalEffects(graphic.Current.ToDsp(), settings.AdvancedEffects.ToDsp());
     }
     private void FlushEqualizerPreferences()
     {

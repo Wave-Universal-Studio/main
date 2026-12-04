@@ -213,12 +213,17 @@ internal sealed partial class MainForm : Form
 
     private void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs args)
     {
-        if (args.Mode is PowerModes.Suspend or PowerModes.Resume) _ = microphoneTest.InvalidateAsync();
+        if (args.Mode is PowerModes.Suspend or PowerModes.Resume)
+        {
+            routeReadiness.RevokePersonalPlaybackOnDeviceChange();
+            _ = microphoneTest.InvalidateAsync();
+        }
         if (args.Mode == PowerModes.Resume) watch.Recover();
     }
 
     private void OnCatalogChanged(bool resetControls)
     {
+        routeReadiness.RevokePersonalPlaybackOnDeviceChange();
         if (resetControls) _ = microphoneTest.InvalidateAsync();
         try
         {

@@ -1727,4 +1727,91 @@ Salida: {2}{3}</value>
   <data name="AdvancedPreview.SettingsSaved" xml:space="preserve">
     <value>Ajustes de efectos avanzados guardados en este equipo.</value>
   </data>
+  <data name="PersonalReadiness.LiveStart" xml:space="preserve">
+    <value>Iniciar Personal</value>
+  </data>
+  <data name="PersonalReadiness.LiveStop" xml:space="preserve">
+    <value>Detener Personal</value>
+  </data>
+  <data name="PersonalReadiness.LiveBypass" xml:space="preserve">
+    <value>Omitir efectos</value>
+  </data>
+  <data name="PersonalReadiness.LiveMode" xml:space="preserve">
+    <value>Ecualizador de la ruta Personal</value>
+  </data>
+  <data name="PersonalReadiness.LiveGraphic" xml:space="preserve">
+    <value>EQ gráfico actual</value>
+  </data>
+  <data name="PersonalReadiness.LiveParametric" xml:space="preserve">
+    <value>EQ paramétrico actual</value>
+  </data>
+  <data name="PersonalReadiness.LiveExplanation" xml:space="preserve">
+    <value>Personal monitoriza la mezcla del cable dedicado en los auriculares elegidos y sigue activo al cambiar de pestaña. Ajusta los efectos en Probar micrófono.</value>
+  </data>
+  <data name="PersonalReadiness.LiveConsent" xml:space="preserve">
+    <value>Confirma que los auriculares tienen un volumen cómodo. ¿Quieres oír toda la mezcla del cable dedicado? Puede incluir el micrófono, el chat y los sonidos del sistema enviados al cable. Desactiva los retornos de los auriculares al cable. La sesión sigue activa al cambiar de pestaña y se detiene si los relojes o el búfer superan sus límites.</value>
+  </data>
+  <data name="PersonalReadiness.LiveReady" xml:space="preserve">
+    <value>Personal espera tu orden.</value>
+  </data>
+  <data name="PersonalReadiness.LiveChecking" xml:space="preserve">
+    <value>Comprobando el cable dedicado y los relojes de audio.</value>
+  </data>
+  <data name="PersonalReadiness.LivePlaying" xml:space="preserve">
+    <value>Personal activo. Fuente agregada del cable dedicado.</value>
+  </data>
+  <data name="PersonalReadiness.LiveStopping" xml:space="preserve">
+    <value>Deteniendo y liberando la ruta Personal.</value>
+  </data>
+  <data name="PersonalReadiness.LiveStopped" xml:space="preserve">
+    <value>Personal detenido.</value>
+  </data>
+  <data name="PersonalReadiness.LiveAuthorizationLost" xml:space="preserve">
+    <value>Cambió el aislamiento de la ruta o su verificación. Personal se detuvo.</value>
+  </data>
+  <data name="PersonalReadiness.LiveInvalidRoute" xml:space="preserve">
+    <value>La selección no confirmó un cable dedicado y unos auriculares separados.</value>
+  </data>
+  <data name="PersonalReadiness.LiveTransportFailed" xml:space="preserve">
+    <value>Se interrumpió la reproducción Personal. Comprueba los dispositivos y la compatibilidad.</value>
+  </data>
+  <data name="PersonalReadiness.LiveCleanupUncertain" xml:space="preserve">
+    <value>La parada nativa aún no se ha confirmado. La ruta sigue bloqueada.</value>
+  </data>
+  <data name="PersonalReadiness.ProcessExplanation" xml:space="preserve">
+    <value>Busca el PID en la pestaña Detalles del Administrador de tareas. La comprobación prepara la fuente de audio sin iniciar la captura ni la reproducción.</value>
+  </data>
+  <data name="PersonalReadiness.ProcessPid" xml:space="preserve">
+    <value>PID de la aplicación</value>
+  </data>
+  <data name="PersonalReadiness.ProcessCheck" xml:space="preserve">
+    <value>Comprobar fuente por proceso</value>
+  </data>
+  <data name="PersonalReadiness.ProcessIdle" xml:space="preserve">
+    <value>Fuente por proceso pendiente de comprobar.</value>
+  </data>
+  <data name="PersonalReadiness.ProcessChecking" xml:space="preserve">
+    <value>Preparando la fuente sin iniciar el audio…</value>
+  </data>
+  <data name="PersonalReadiness.ProcessReady" xml:space="preserve">
+    <value>Fuente por proceso disponible. La reproducción sigue desactivada durante la comprobación.</value>
+  </data>
+  <data name="PersonalReadiness.ProcessTargetUnavailable" xml:space="preserve">
+    <value>El proceso ha finalizado o no está accesible.</value>
+  </data>
+  <data name="PersonalReadiness.ProcessUnsupported" xml:space="preserve">
+    <value>Windows rechazó el loopback por proceso en este entorno.</value>
+  </data>
+  <data name="PersonalReadiness.ProcessFailed" xml:space="preserve">
+    <value>Windows rechazó la preparación de la fuente o el formato.</value>
+  </data>
+  <data name="PersonalReadiness.ProcessBusy" xml:space="preserve">
+    <value>Otra operación está usando el audio.</value>
+  </data>
+  <data name="PersonalReadiness.ProcessTimeout" xml:space="preserve">
+    <value>La comprobación agotó el tiempo de espera. Windows podría estar finalizando la activación.</value>
+  </data>
+  <data name="PersonalReadiness.ProcessCancelled" xml:space="preserve">
+    <value>Comprobación cancelada.</value>
+  </data>
 </root>

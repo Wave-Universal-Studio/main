@@ -1725,4 +1725,91 @@ Saída: {2}{3}</value>
   <data name="AdvancedPreview.SettingsSaved" xml:space="preserve">
     <value>Ajustes avançados salvos neste computador.</value>
   </data>
+  <data name="PersonalReadiness.LiveStart" xml:space="preserve">
+    <value>Iniciar Personal</value>
+  </data>
+  <data name="PersonalReadiness.LiveStop" xml:space="preserve">
+    <value>Parar Personal</value>
+  </data>
+  <data name="PersonalReadiness.LiveBypass" xml:space="preserve">
+    <value>Ignorar efeitos</value>
+  </data>
+  <data name="PersonalReadiness.LiveMode" xml:space="preserve">
+    <value>Equalizador da rota Personal</value>
+  </data>
+  <data name="PersonalReadiness.LiveGraphic" xml:space="preserve">
+    <value>EQ gráfico atual</value>
+  </data>
+  <data name="PersonalReadiness.LiveParametric" xml:space="preserve">
+    <value>EQ paramétrico atual</value>
+  </data>
+  <data name="PersonalReadiness.LiveExplanation" xml:space="preserve">
+    <value>Personal monitora a mistura do cabo dedicado no headset escolhido e continua ativo ao mudar de aba. Ajuste os efeitos em Testar microfone.</value>
+  </data>
+  <data name="PersonalReadiness.LiveConsent" xml:space="preserve">
+    <value>Confirme o headset com volume confortável. Deseja ouvir toda a mistura do cabo dedicado? Ela pode incluir microfone, conversa e sons do sistema encaminhados ao cabo. Desative retornos do headset para o cabo. A sessão continua ao mudar de aba e termina se os relógios ou o buffer saírem dos limites.</value>
+  </data>
+  <data name="PersonalReadiness.LiveReady" xml:space="preserve">
+    <value>Personal aguarda seu comando.</value>
+  </data>
+  <data name="PersonalReadiness.LiveChecking" xml:space="preserve">
+    <value>Verificando o cabo dedicado e os relógios.</value>
+  </data>
+  <data name="PersonalReadiness.LivePlaying" xml:space="preserve">
+    <value>Personal ativo. Fonte agregada do cabo dedicado.</value>
+  </data>
+  <data name="PersonalReadiness.LiveStopping" xml:space="preserve">
+    <value>Parando e liberando a rota Personal.</value>
+  </data>
+  <data name="PersonalReadiness.LiveStopped" xml:space="preserve">
+    <value>Personal parado.</value>
+  </data>
+  <data name="PersonalReadiness.LiveAuthorizationLost" xml:space="preserve">
+    <value>O isolamento da rota ou sua verificação mudou. Personal interrompido.</value>
+  </data>
+  <data name="PersonalReadiness.LiveInvalidRoute" xml:space="preserve">
+    <value>A combinação selecionada não confirmou um cabo dedicado e um headset separados.</value>
+  </data>
+  <data name="PersonalReadiness.LiveTransportFailed" xml:space="preserve">
+    <value>A reprodução Personal foi interrompida. Confira os dispositivos e a compatibilidade.</value>
+  </data>
+  <data name="PersonalReadiness.LiveCleanupUncertain" xml:space="preserve">
+    <value>A parada nativa ainda não foi confirmada. A rota permanece bloqueada.</value>
+  </data>
+  <data name="PersonalReadiness.ProcessExplanation" xml:space="preserve">
+    <value>Informe o PID na aba Detalhes do Gerenciador de Tarefas. A verificação prepara a fonte de áudio, sem iniciar captura ou reprodução.</value>
+  </data>
+  <data name="PersonalReadiness.ProcessPid" xml:space="preserve">
+    <value>PID do aplicativo</value>
+  </data>
+  <data name="PersonalReadiness.ProcessCheck" xml:space="preserve">
+    <value>Verificar fonte por processo</value>
+  </data>
+  <data name="PersonalReadiness.ProcessIdle" xml:space="preserve">
+    <value>Fonte por processo ainda não verificada.</value>
+  </data>
+  <data name="PersonalReadiness.ProcessChecking" xml:space="preserve">
+    <value>Preparando a fonte sem iniciar áudio…</value>
+  </data>
+  <data name="PersonalReadiness.ProcessReady" xml:space="preserve">
+    <value>Fonte por processo disponível. Esta verificação mantém a reprodução desligada.</value>
+  </data>
+  <data name="PersonalReadiness.ProcessTargetUnavailable" xml:space="preserve">
+    <value>O processo saiu ou não está acessível.</value>
+  </data>
+  <data name="PersonalReadiness.ProcessUnsupported" xml:space="preserve">
+    <value>O Windows recusou o loopback por processo neste ambiente.</value>
+  </data>
+  <data name="PersonalReadiness.ProcessFailed" xml:space="preserve">
+    <value>O Windows recusou o preparo da fonte ou do formato.</value>
+  </data>
+  <data name="PersonalReadiness.ProcessBusy" xml:space="preserve">
+    <value>Outra operação está usando o áudio.</value>
+  </data>
+  <data name="PersonalReadiness.ProcessTimeout" xml:space="preserve">
+    <value>A verificação expirou. O Windows pode ainda estar concluindo a ativação.</value>
+  </data>
+  <data name="PersonalReadiness.ProcessCancelled" xml:space="preserve">
+    <value>Verificação cancelada.</value>
+  </data>
 </root>
