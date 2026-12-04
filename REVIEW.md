@@ -540,3 +540,18 @@ Revisor: a sessão Claude agendada que abriu a PR (revisão independente continu
 - Observações não bloqueantes: (1) uma captura com amostra em fundo de escala (|x| ≥ 1, por exemplo microfone saturado) invalida a calibração do AEC; isso é conservador e deve ser considerado ao ligar a cadeia; (2) a energia de referência do AEC é mantida por soma incremental em double, com limiar mínimo que impede divisão por valor desprezível; (3) os componentes são mono por instância, e a cadeia estéreo/ordem de aplicação será definida na ligação ao teste de microfone.
 
 Parecer: sem problema bloqueante. A integração ao produto, o alinhamento real da referência do AEC e a audição física continuam pendentes.
+
+## 04/12/2026 — revisão da PR #33 (F7, cadeia de voz no teste de microfone)
+
+Revisor: a sessão Claude agendada que abriu a PR (revisão independente continua bem-vinda), sem compilação ou teste local (ambiente Linux sem .NET). Escopo: `MicrophoneVoiceChain.cs` (novo), `BoundedTestAudio`, `MicrophoneTestEngine`, `MicrophoneTestSession`, duas chaves nas três culturas e `MicrophoneVoiceChainTests`.
+
+- Bypass inicial: `MicrophoneVoiceChainSettings.Off` e qualquer configuração sem `bypass: false` ficam inativas; o provedor nem cria a cadeia, e o teste compara byte a byte com o original em PCM16/float mono/estéreo.
+- Ordem fixa de-esser → AGC → dinâmica F7, verificada contra a composição manual dos componentes e contra a ordem inversa (resultado diferente). O limitador da dinâmica define o teto; o nível digital é aplicado uma única vez pelo caminho seguinte (EQ, efeitos ou original).
+- Divisão em blocos: buffer fixo de 1.024 frames por canal, criado com o provedor; leituras irregulares (1, 375, 5.000, 2 e 1.025 frames) reproduzem exatamente o processamento contínuo. A invariância por divisão da dinâmica já era coberta por `MicrophoneDynamicsTests`.
+- Estéreo: de-esser e AGC mono com uma instância por canal, sem vínculo (documentado). A dinâmica F7 continua vinculada.
+- Contadores: amostras inválidas são zeradas e somadas a `SanitizedSamples`; frames do limitador da cadeia somam a `LimiterFrames`; saturação de formato após a cadeia conta em `LimitedSamples`. Em PCM16 há requantização entre a cadeia e o EQ seguinte (documentado).
+- Formatos: cadeia ativa exige 44,1/48 kHz e 1–2 canais (`NotSupportedException`, tratada pelo `Fail` do motor como os demais efeitos); cadeia em bypass não restringe a taxa.
+- Fora do escopo, por exigirem dados que o teste ainda não coleta: supressor de ruído (perfil sem fala) e AEC (referência alinhada). Alocação na leitura não foi medida por teste; o caminho novo não aloca, mas o compressor do NAudio não foi auditado para isso.
+- Contagem nova: 10 `Fact` + 4 `InlineData` = 14, explicando 1.227 → 1.241 no Debug da primeira rodada.
+
+Parecer: sem problema bloqueante. Controles no desktop, preferências persistidas e audição física continuam pendentes.

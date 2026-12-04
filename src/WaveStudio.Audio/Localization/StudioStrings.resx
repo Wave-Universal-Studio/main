@@ -1518,6 +1518,12 @@ Saída: {2}{3}</value>
   <data name="AdvancedPreview.Processed" xml:space="preserve">
     <value>Processado com efeitos avançados</value>
   </data>
+  <data name="MicrophoneVoiceChain.Processed" xml:space="preserve">
+    <value>Processado com cadeia de voz</value>
+  </data>
+  <data name="MicrophoneVoiceChain.Combined" xml:space="preserve">
+    <value>{0}, após a cadeia de voz</value>
+  </data>
   <data name="AdvancedPreview.OneEqualizer" xml:space="preserve">
     <value>Escolha um equalizador por reprodução.</value>
   </data>
@@ -1622,11 +1628,5 @@ Saída: {2}{3}</value>
   </data>
   <data name="AdvancedPreview.SettingsSaved" xml:space="preserve">
     <value>Ajustes avançados salvos neste computador.</value>
-  </data>
-  <data name="MicrophoneVoiceChain.Processed" xml:space="preserve">
-    <value>Processado com cadeia de voz</value>
-  </data>
-  <data name="MicrophoneVoiceChain.Combined" xml:space="preserve">
-    <value>{0}, após a cadeia de voz</value>
   </data>
 </root>
