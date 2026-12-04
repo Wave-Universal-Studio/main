@@ -2,6 +2,13 @@
 
 ## Em desenvolvimento
 
+### Controles do perfil de ruído no teste de microfone (F7, [PR #39](https://github.com/Wave-Universal-Studio/main/pull/39))
+
+- O painel da cadeia de voz ganha a seção **Redução de ruído**: ativar redução, redução máxima (0–24 dB, padrão 12), instrução para gravar de 1 a 3 s sem falar, botão **Usar gravação como perfil de ruído** e o estado do perfil em memória, em pt-BR, en-US e es-ES.
+- O perfil só nasce por clique explícito, a partir da gravação atual; essa gravação é descartada e o perfil continua só em memória, descartado ao limpar, trocar o microfone ou encerrar.
+- A redução começa desligada a cada abertura e ainda não entra nas preferências do esquema 6. Sem perfil, ligar só a redução não libera **Ouvir com cadeia de voz** e o painel avisa que a etapa fica fora.
+- A PR #38 (núcleo do perfil de ruído) foi integrada em `aaad5ab`; CI da main 47391723233 com 1.301 comuns por configuração.
+
 ### Perfil de ruído do teste de microfone (F7, [PR #38](https://github.com/Wave-Universal-Studio/main/pull/38))
 
 - Uma gravação explícita sem fala do teste de microfone pode virar perfil de ruído (até 3 s, só em memória, zerado ao descartar). O clipe é descartado em seguida e o perfil some ao limpar, trocar a seleção ou encerrar o teste.
