@@ -1626,6 +1626,9 @@ Saída: {2}{3}</value>
   <data name="StudioSettings.InvalidAdvancedEffects" xml:space="preserve">
     <value>Ajustes dos efeitos avançados ausentes ou incompatíveis.</value>
   </data>
+  <data name="StudioSettings.InvalidMicrophoneVoiceChain" xml:space="preserve">
+    <value>Ajustes da cadeia de voz do microfone ausentes ou incompatíveis.</value>
+  </data>
   <data name="AdvancedPreview.SettingsSaved" xml:space="preserve">
     <value>Ajustes avançados salvos neste computador.</value>
   </data>

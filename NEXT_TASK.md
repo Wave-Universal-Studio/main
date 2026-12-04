@@ -15,13 +15,15 @@ Conectar a fonte e a seleção do destino a uma autorização revogável por ger
 
 ## Próxima integração da Fase 6
 
-O [teste de microfone](docs/EQ_PREVIEW.md) aplica efeitos em PCM e restaura o esquema 5. O encoder do barramento Personal já consome uma cadeia de uso exclusivo por geração. Cada atualização prepara os coeficientes fora do owner e troca de cadeia por uma rampa de 5 ms. A próxima integração liga a seleção persistida e os controles do desktop à rota Personal depois da admissão da fonte. Verificar cadência e desempenho do motor no destino real. O tratamento de microfone da Fase 7 depende dessa fronteira. [Plano mestre](docs/PRODUCT_MASTER_PLAN.md).
+O [teste de microfone](docs/EQ_PREVIEW.md) aplica efeitos em PCM e restaura o esquema 6. O encoder do barramento Personal já consome uma cadeia de uso exclusivo por geração. Cada atualização prepara os coeficientes fora do owner e troca de cadeia por uma rampa de 5 ms. A próxima integração liga a seleção persistida e os controles do desktop à rota Personal depois da admissão da fonte. Verificar cadência e desempenho do motor no destino real. O tratamento de microfone da Fase 7 depende dessa fronteira. [Plano mestre](docs/PRODUCT_MASTER_PLAN.md).
 
 ## Fase 7 — recuperação das branches publicadas (04/12/2026)
 
 A dinâmica de microfone (45b7cc7) foi integrada pela [PR #31](https://github.com/Wave-Universal-Studio/main/pull/31) em 82aaf6e, com [CI 47290578899](https://github.com/Wave-Universal-Studio/main/actions/runs/47290578899) verde no código `e9cf49f` (1.212 por configuração). A recuperação de `codex/f7-mic-noise-20261202` (a6134ba: AGC, de-esser, eco alinhado e ruído estacionário) está na [PR #32](https://github.com/Wave-Universal-Studio/main/pull/32), no mesmo padrão (merge da main 82aaf6e, revisão adversarial e CI Windows x64). Próximo incremento F7 depois dela: ligar as cadeias ao teste de microfone com bypass inicial e desligadas por padrão. O AEC exige uma referência real alinhada. A audição física fica pendente para o PC do proprietário.
 
 **Atualização 04/12/2026 (Claude):** #32 integrada em 028b8ef. A [PR #33](https://github.com/Wave-Universal-Studio/main/pull/33) (branch `claude/f7-mic-voice-chain-20261204`) liga o núcleo da cadeia de voz ao teste de microfone, sem UI: `MicrophoneVoiceChainSettings` começa em bypass com tudo desligado, ordem fixa de-esser → AGC → dinâmica F7 antes do EQ gráfico/efeitos avançados e nível digital aplicado uma vez. Próximo incremento F7: controles do desktop (pt-BR/en-US/es-ES) e preferências persistidas para a cadeia, com bypass inicial; depois captura explícita de um trecho sem fala para o perfil do supressor de ruído. O AEC continua dependente de referência real alinhada.
+
+**Atualização 04/12/2026, 12h45 UTC (Claude):** #33 integrada em bf60824. A [PR #34](https://github.com/Wave-Universal-Studio/main/pull/34) (branch `claude/f7-voice-chain-prefs-20261204`) cumpre a parte de preferências: esquema 6 com `microphoneVoiceChain` (bypass, de-esser, AGC e dinâmica F7), padrão e migração em bypass com tudo desligado. Próximo incremento F7: controles do desktop (pt-BR/en-US/es-ES) no teste de microfone que leiam e gravem esse bloco, mantendo o bypass inicial e a reprodução sob clique explícito; depois o trecho sem fala para o perfil do supressor de ruído.
 
 ## Faixa local prioritária — F2/F3 (01/12/2026)
 

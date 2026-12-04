@@ -555,3 +555,16 @@ Revisor: a sessão Claude agendada que abriu a PR (revisão independente continu
 - Contagem nova: 10 `Fact` + 4 `InlineData` = 14, explicando 1.227 → 1.241 no Debug da primeira rodada.
 
 Parecer: sem problema bloqueante. Controles no desktop, preferências persistidas e audição física continuam pendentes.
+
+## 04/12/2026 — revisão da PR #34 (F7, preferências da cadeia de voz, esquema 6)
+
+Revisor: a sessão Claude agendada que abriu a PR (revisão independente continua bem-vinda), sem compilação ou teste local (ambiente Linux sem .NET). Escopo: `MicrophoneVoiceChainPreferences.cs` (novo), `StudioSettings`/`SettingsJson`, uma chave nas três culturas, `MicrophoneVoiceChainPreferencesTests` (novo) e dois ajustes de fixture em testes de migração.
+
+- Padrão seguro: `new StudioSettings()` e toda migração 1–5 criam a cadeia com `bypass: true` e as cinco etapas desligadas (`IsActive` falso também no DSP). Nada é captado, reproduzido ou processado por esta PR.
+- Leitura estrita: as classes de preferência usam construtores sem valores padrão (`RespectRequiredConstructorParameters`), então qualquer campo ausente é rejeitado antes de um construtor DSP aplicar o próprio default; campos desconhecidos ou calculados (`isActive`) caem no `UnmappedMemberHandling.Disallow`; nulos e faixas inválidas lançam no construtor; bloco nulo é barrado no `Validate`. Os construtores criam os ajustes DSP imutáveis, então a validação é exatamente a dos componentes F7 (incluindo o alvo do AGC entre piso + 3 dB e teto − 3 dB e o release do limitador).
+- Migração: v5 passa pela mesma validação estrutural de efeitos avançados de antes e só recebe `microphoneVoiceChain`; v1–v4 recebem também os efeitos avançados padrão. Um arquivo antigo que já traga `microphoneVoiceChain` é rejeitado, como nas migrações anteriores. O arquivo original fica intacto até a primeira gravação válida, que gera o `.bak` (teste com `SettingsStore`).
+- Testes existentes: só fixtures de esquemas antigos mudaram. `AdvancedEffectsPreferencesTests` e `MixerAndLanguageTests` montam arquivos v4/v2 a partir do JSON atual e agora também removem o bloco que não existia nessas versões; o `Assert.Equal(5, …)` virou `StudioSettings.CurrentVersion`. Nenhum critério foi relaxado. A mesma adequação foi feita quando a v5 entrou.
+- Contagem nova: 3 `Fact` + 17 `InlineData` (13 + 2 + 2) = 20, explicando 1.241 → 1.261.
+- Limitações: sem UI ainda, então o usuário não altera a cadeia nesta entrega; um build anterior trata o arquivo v6 como incompatível (preservado, sem gravação), comportamento já existente para versões futuras. Trabalho F7 local no PC, se mexer no esquema, precisa ser reconciliado com o esquema 6.
+
+Parecer: sem problema bloqueante.

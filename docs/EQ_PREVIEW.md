@@ -10,13 +10,17 @@ Os efeitos usam snapshots fixos durante cada reprodução e aceitam PCM16 ou flo
 
 A curva em **Prévia avançada** mostra a resposta do EQ paramétrico de 10 Hz a 20 kHz conforme os filtros e o preamp. Usa a taxa do clipe quando compatível e identifica a referência de 48 kHz antes da gravação. A legenda informa a resposta plana, a faixa de ganhos amostrada e os casos fora da escala do gráfico (−36 a +24 dB). O cálculo usa os parâmetros na interface. Compressor, limitador e conteúdo da gravação ficam fora da curva.
 
-O esquema 5 guarda ajustes gráficos, filtros paramétricos, compressor e limitador. Configurações válidas dos esquemas 1 a 4 preservam os modos gráficos e os perfis existentes na migração. A restauração disponibiliza as configurações para o próximo clique em **Ouvir com efeitos avançados**. O trecho continua temporário em memória e é descartado conforme o ciclo do teste de microfone. Efeitos de áudio contínuo dependem do transporte da Fase 5.
+O esquema 5 guarda ajustes gráficos, filtros paramétricos, compressor e limitador; o esquema 6 acrescenta a cadeia de voz (seção abaixo). Configurações válidas dos esquemas 1 a 4 preservam os modos gráficos e os perfis existentes na migração. A restauração disponibiliza as configurações para o próximo clique em **Ouvir com efeitos avançados**. O trecho continua temporário em memória e é descartado conforme o ciclo do teste de microfone. Efeitos de áudio contínuo dependem do transporte da Fase 5.
 
 ## Cadeia de voz da Fase 7 — núcleo sem controles (04/12/2026)
 
 O motor do teste de microfone aceita uma cadeia de voz opcional antes do EQ gráfico ou dos efeitos avançados: de-esser, controle automático de ganho e a dinâmica F7 (gate, boost, compressor, saturação e limitador), nessa ordem. O limitador da dinâmica define o teto final da cadeia; o nível digital de teste é aplicado uma única vez, depois. As configurações começam em bypass e com cada etapa desligada; ligar uma etapa não basta sem retirar o bypass. Formatos: PCM16 ou float32 mono/estéreo a 44,1 ou 48 kHz; outras taxas recusam apenas uma cadeia ativa. De-esser e AGC são mono e recebem uma instância por canal em estéreo, sem vínculo entre canais. Em PCM16 o resultado da cadeia é requantizado em 16 bits antes do EQ seguinte. O processamento usa blocos fixos de 1.024 frames preparados com a reprodução e não altera o clipe original.
 
 Ainda não há controles nem preferências no desktop; a ligação é exercitada por testes com PCM sintético e backend simulado. O supressor de ruído estacionário exige um trecho sem fala para o perfil, e o AEC exige referência de playback real e alinhada; ambos ficam para incrementos próprios. Sem aceite auditivo.
+
+### Preferências da cadeia de voz — esquema 6 (04/12/2026)
+
+O arquivo de preferências passa ao esquema 6 com o bloco `microphoneVoiceChain`: `bypass` da cadeia, `deEsser` (7 campos), `automaticGain` (8 campos) e `dynamics` (bypass, boost, teto e release do limitador, `gate`, `compressor` e `saturation`). Todos os campos são gravados e exigidos na leitura, para que nenhum assuma em silêncio o padrão de um construtor DSP; as faixas são as dos componentes F7. Configurações válidas dos esquemas 1 a 5 migram com a cadeia em bypass e todas as etapas desligadas, e o arquivo original só é substituído (com backup) na primeira gravação válida. Um build anterior trata o esquema 6 como incompatível e preserva o arquivo. Os controles do desktop que vão ler e gravar esse bloco ainda não existem.
 
 ## Histórico da prévia de 14/11/2026
 
