@@ -568,3 +568,16 @@ Revisor: a sessão Claude agendada que abriu a PR (revisão independente continu
 - Limitações: sem UI ainda, então o usuário não altera a cadeia nesta entrega; um build anterior trata o arquivo v6 como incompatível (preservado, sem gravação), comportamento já existente para versões futuras. Trabalho F7 local no PC, se mexer no esquema, precisa ser reconciliado com o esquema 6.
 
 Parecer: sem problema bloqueante.
+
+## 04/12/2026 — revisão da PR #35 (F7, controles da cadeia de voz no desktop)
+
+Revisor: a sessão Claude agendada que abriu a PR (revisão independente continua bem-vinda), sem compilação ou teste local (ambiente Linux sem .NET). Escopo: `MicrophoneVoiceChainPanel.cs` (novo), `MicrophoneTestPanel`, `MainForm.EqualizerProfiles`, 26 chaves nas três culturas e `MicrophoneVoiceChainUiTests` (novo).
+
+- Padrão seguro: o painel só existe depois de **Configurar cadeia de voz**; até lá valem as preferências carregadas (padrão em bypass, tudo desligado). **Ouvir com cadeia de voz** exige gravação pronta, taxa suportada (44,1/48 kHz, a mesma regra do EQ), `IsActive` (bypass desmarcado e ao menos uma etapa ativa) e clique; expandir, carregar ou editar não abre captura nem reprodução (testes conferem `Playback.Starts`).
+- Preservação: os controles cobrem só parte dos campos do esquema 6; `CapturePreferences` reconstrói os ajustes DSP a partir das últimas preferências carregadas, mantendo os campos ocultos (teste carrega valores não padrão em todos eles e compara campo a campo). Os construtores DSP revalidam tudo; as faixas dos controles são as dos componentes, e a do alvo do AGC é recalculada a cada carga a partir do piso e do teto preservados, então um arquivo válido sempre cabe nos controles.
+- Persistência: mesmo caminho dos efeitos avançados (evento ignorado durante parada, carga ou recuperação; `FlushEqualizerPreferences` captura no salvamento; status de pendente, protegido, falha e salvo). Carregar preferências não dispara evento nem gravação (teste).
+- Reprodução: só a cadeia, sem EQ ou efeitos avançados; o modo mostra “Processado com cadeia de voz” (teste). Durante gravação/reprodução o painel fica desabilitado (teste aguarda a condição).
+- Limitações: a ligação no `MainForm` não tem teste de formulário inteiro, por decisão de não ampliar os testes de UI que já ficam perto do prazo de 20 s em runners lentos (ver PR #30); ela repete linha a linha o fluxo dos efeitos avançados, coberto por `ReopeningRestoresEffectsAndKeepsPlaybackExplicit`. Layout verificado por teste a 480 px só no painel novo e na cultura padrão.
+- Contagem nova: 5 `Fact`, explicando 1.261 → 1.266.
+
+Parecer: sem problema bloqueante. Audição física e reabertura do app no PC continuam pendentes.
