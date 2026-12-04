@@ -30,13 +30,14 @@ public sealed class AdvancedEffectsPreferencesTests
         var json = JsonNode.Parse(SettingsJson.Encode(original))!.AsObject();
         json["schemaVersion"] = 4;
         json.Remove("advancedEffects");
+        json.Remove("microphoneVoiceChain");
         byte[] versionFour = Encoding.UTF8.GetBytes(json.ToJsonString());
         File.WriteAllBytes(directory.FilePath, versionFour);
 
         var store = new SettingsStore(directory.FilePath);
         var loaded = await store.LoadAsync(TestContext.Current.CancellationToken);
         Assert.Equal(SettingsFileState.Ready, loaded.State);
-        Assert.Equal(5, loaded.Settings.SchemaVersion);
+        Assert.Equal(StudioSettings.CurrentVersion, loaded.Settings.SchemaVersion);
         Assert.True(graphics.SameAs(loaded.Settings.Equalizer));
         Assert.True(original.EqualizerPreview.SameAs(loaded.Settings.EqualizerPreview));
         Assert.Equal("es-ES", loaded.Settings.Language);
