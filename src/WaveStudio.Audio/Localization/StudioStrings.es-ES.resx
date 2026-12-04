@@ -1526,6 +1526,18 @@ Salida: {2}{3}</value>
   <data name="MicrophoneVoiceChain.Combined" xml:space="preserve">
     <value>{0}, tras la cadena de voz</value>
   </data>
+  <data name="MicrophoneNoiseProfile.Ready" xml:space="preserve">
+    <value>Perfil de ruido listo ({0:0.0} s, solo en memoria). La grabación sin voz se descartó; grabe ahora una prueba con su voz.</value>
+  </data>
+  <data name="MicrophoneNoiseProfile.TooShort" xml:space="preserve">
+    <value>El fragmento sin voz es demasiado corto para el perfil de ruido. Grabe de nuevo, en silencio, durante al menos 1 segundo.</value>
+  </data>
+  <data name="MicrophoneNoiseProfile.UnsupportedRate" xml:space="preserve">
+    <value>La reducción de ruido de la prueba requiere 44,1 o 48 kHz; la grabación está a {0:N0} Hz.</value>
+  </data>
+  <data name="MicrophoneNoiseProfile.Missing" xml:space="preserve">
+    <value>Reducción de ruido desactivada: no hay perfil de ruido de este micrófono.</value>
+  </data>
   <data name="MicrophoneVoiceChain.Title" xml:space="preserve">
     <value>Cadena de voz del micrófono</value>
   </data>

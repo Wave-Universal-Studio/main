@@ -13,6 +13,8 @@ internal sealed class MicrophoneTestEngine(IMicrophoneTestBackend backend, Func<
     private ITestPlayback? playback;
     private BoundedTestAudio? clip;
     private BoundedTestAudio.ClipProvider? playbackSource;
+    // Perfil de ruído aprendido de um trecho sem fala; só em memória, descartado ao limpar ou trocar a seleção.
+    private MicrophoneNoiseProfile? noiseProfile;
     private long limitedSamples, sanitizedSamples, limiterFrames;
     private string? playbackMode;
     private string? captureId;
@@ -34,7 +36,13 @@ internal sealed class MicrophoneTestEngine(IMicrophoneTestBackend backend, Func<
         clip is not null && GraphicEqualizerSettings.SupportsRate(clip.Format.SampleRate), playbackMode,
         playbackSource?.LimitedSamples ?? limitedSamples, playbackSource?.SanitizedSamples ?? sanitizedSamples,
         Busy && stopRequested, false, primaryError is null ? null : Describe(primaryError),
-        cleanupError is null ? null : Describe(cleanupError)) { LimiterFrames = playbackSource?.LimiterFrames ?? limiterFrames };
+        cleanupError is null ? null : Describe(cleanupError))
+    {
+        LimiterFrames = playbackSource?.LimiterFrames ?? limiterFrames,
+        NoiseProfileDuration = noiseProfile?.Duration,
+        CanLearnNoiseProfile = !Busy && cleanupError is null && clip is { Length: > 0 } &&
+            State != MicrophoneTestState.Disposed && PreviewDsp.SupportsRate(clip.Format.SampleRate)
+    };
 
     internal void Select(string? input, string? output, long revision)
     {
@@ -70,6 +78,32 @@ internal sealed class MicrophoneTestEngine(IMicrophoneTestBackend backend, Func<
         catch (Exception error) { Fail(error, true); }
     }
 
+    // Usa a gravação atual, feita sem fala por clique explícito, como perfil de ruído do microfone selecionado.
+    // Não abre dispositivo: o trecho é copiado em memória e o clipe é descartado em seguida,
+    // para que a próxima gravação seja a da voz. Um perfil anterior só é trocado quando o novo é válido.
+    internal void LearnNoiseProfile(long revision, Func<bool>? requested = null)
+    {
+        if (Busy || !Valid(revision) || !(requested?.Invoke() ?? true) || cleanupError is not null ||
+            clip?.Length is not > 0) return;
+        if (!PreviewDsp.SupportsRate(clip.Format.SampleRate))
+        {
+            message = StudioStrings.Format("MicrophoneNoiseProfile.UnsupportedRate", clip.Format.SampleRate);
+            return;
+        }
+        var learned = clip.CreateNoiseProfile();
+        if (learned is null)
+        {
+            message = StudioStrings.Get("MicrophoneNoiseProfile.TooShort");
+            return;
+        }
+        DropNoiseProfile();
+        noiseProfile = learned;
+        DropClip();
+        primaryError = null;
+        State = MicrophoneTestState.Idle;
+        message = StudioStrings.Format("MicrophoneNoiseProfile.Ready", learned.Duration.TotalSeconds);
+    }
+
     internal void Play(long revision, float level, TimeSpan now, Func<bool>? requested = null,
         GraphicEqualizerSettings? equalizer = null, PreviewEffectsSettings? effects = null,
         MicrophoneVoiceChainSettings? voice = null)
@@ -81,9 +115,13 @@ internal sealed class MicrophoneTestEngine(IMicrophoneTestBackend backend, Func<
         if (!AcquireActivity()) return;
         ResetFailure();
         epoch = Interlocked.Increment(ref deliveryEpoch);
+        // Sem perfil compatível a redução de ruído sai da cadeia e a mensagem avisa; as demais etapas seguem.
+        bool noiseUnavailable = voice?.IsActive == true && voice.NoiseSuppression.IsActive &&
+            noiseProfile?.Matches(clip.Format.SampleRate, clip.Format.Channels) != true;
+        if (noiseUnavailable) voice = voice!.WithoutNoiseSuppression();
         try
         {
-            playbackSource = clip.CreatePlayback(level, Current, equalizer, effects, voice);
+            playbackSource = clip.CreatePlayback(level, Current, equalizer, effects, voice, noiseProfile);
             limitedSamples = sanitizedSamples = limiterFrames = 0;
             string? processing = effects?.Enabled == true ? StudioStrings.Get("AdvancedPreview.Processed") :
                 equalizer?.Enabled == true ? StudioStrings.Get("MicrophoneTestEngine.ProcessadoComEQ") : null;
@@ -98,7 +136,8 @@ internal sealed class MicrophoneTestEngine(IMicrophoneTestBackend backend, Func<
             playbackStarted = true;
             playback.Start();
             State = MicrophoneTestState.Playing;
-            message = StudioStrings.Format("MicrophoneTestEngine.0ReproduzindoNaSaidaSelecionada", playbackMode);
+            message = StudioStrings.Format("MicrophoneTestEngine.0ReproduzindoNaSaidaSelecionada", playbackMode) +
+                (noiseUnavailable ? " " + StudioStrings.Get("MicrophoneNoiseProfile.Missing") : "");
         }
         catch (Exception error) { Fail(error, false); }
     }
@@ -118,6 +157,7 @@ internal sealed class MicrophoneTestEngine(IMicrophoneTestBackend backend, Func<
     {
         reason ??= StudioStrings.Get("MicrophoneTestEngine.TesteApagadoDaMemoriaNenhuma");
         discard = true;
+        DropNoiseProfile();
         clip?.Seal();
         if (Busy)
         {
@@ -195,6 +235,7 @@ internal sealed class MicrophoneTestEngine(IMicrophoneTestBackend backend, Func<
     {
         if (Busy) throw new InvalidOperationException(StudioStrings.Get("MicrophoneTestEngine.EncerreOsStreamsAntesDo"));
         DropClip();
+        DropNoiseProfile();
         State = MicrophoneTestState.Disposed;
         message = StudioStrings.Get("MicrophoneTestEngine.TesteEncerradoEAudioDescartado") + (primaryError is not null || cleanupError is not null ? " " + FailureMessage() : "");
     }
@@ -205,6 +246,7 @@ internal sealed class MicrophoneTestEngine(IMicrophoneTestBackend backend, Func<
         try { if (captureStarted) capture?.RequestStop(); } catch (Exception error) { ReportControlFailure(error); }
         try { if (playbackStarted) playback?.RequestStop(); } catch (Exception error) { ReportControlFailure(error); }
     }
+    private void DropNoiseProfile() { noiseProfile?.Dispose(); noiseProfile = null; }
     private void DropClip() { clip?.Dispose(); clip = null; ResetPlayback(); elapsed = TimeSpan.Zero; }
     private void ReleaseCapture()
     {

@@ -1526,6 +1526,18 @@ Output: {2}{3}</value>
   <data name="MicrophoneVoiceChain.Combined" xml:space="preserve">
     <value>{0}, after the voice chain</value>
   </data>
+  <data name="MicrophoneNoiseProfile.Ready" xml:space="preserve">
+    <value>Noise profile ready ({0:0.0} s, memory only). The silent recording was discarded; now record a test with your voice.</value>
+  </data>
+  <data name="MicrophoneNoiseProfile.TooShort" xml:space="preserve">
+    <value>The silent take is too short for a noise profile. Record again, without speaking, for at least 1 second.</value>
+  </data>
+  <data name="MicrophoneNoiseProfile.UnsupportedRate" xml:space="preserve">
+    <value>Test noise reduction requires 44.1 or 48 kHz; the recording is at {0:N0} Hz.</value>
+  </data>
+  <data name="MicrophoneNoiseProfile.Missing" xml:space="preserve">
+    <value>Noise reduction off: there is no noise profile for this microphone.</value>
+  </data>
   <data name="MicrophoneVoiceChain.Title" xml:space="preserve">
     <value>Microphone voice chain</value>
   </data>

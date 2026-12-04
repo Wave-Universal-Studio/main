@@ -53,11 +53,34 @@ internal sealed class BoundedTestAudio : IDisposable
     public void Seal() { lock (sync) sealedBuffer = true; }
 
     public ClipProvider CreatePlayback(float level, Func<bool> isCurrent, GraphicEqualizerSettings? equalizer = null,
-        PreviewEffectsSettings? effects = null, MicrophoneVoiceChainSettings? voice = null)
+        PreviewEffectsSettings? effects = null, MicrophoneVoiceChainSettings? voice = null,
+        MicrophoneNoiseProfile? noiseProfile = null)
     {
         if (!float.IsFinite(level) || level is < 0 or > 1) throw new ArgumentOutOfRangeException(nameof(level));
         Seal();
-        return new ClipProvider(this, level, isCurrent, equalizer, effects, voice);
+        return new ClipProvider(this, level, isCurrent, equalizer, effects, voice, noiseProfile);
+    }
+
+    // Copia o início do clipe (até MicrophoneNoiseProfile.MaximumSeconds) como perfil de ruído, só em memória.
+    // O chamador garante que a gravação foi feita sem fala; devolve null se o trecho não basta.
+    internal MicrophoneNoiseProfile? CreateNoiseProfile()
+    {
+        Seal();
+        bool floatingPoint = Format.Encoding == WaveFormatEncoding.IeeeFloat;
+        int sampleSize = floatingPoint ? sizeof(float) : sizeof(short);
+        float[] interleaved;
+        lock (sync)
+        {
+            int frames = Math.Min(length / Format.BlockAlign, MicrophoneNoiseProfile.MaximumSeconds * Format.SampleRate);
+            interleaved = new float[frames * Format.Channels];
+            for (int index = 0; index < interleaved.Length; index++)
+            {
+                var data = samples.AsSpan(index * sampleSize);
+                interleaved[index] = floatingPoint ? BinaryPrimitives.ReadSingleLittleEndian(data)
+                    : BinaryPrimitives.ReadInt16LittleEndian(data) / 32768f;
+            }
+        }
+        return MicrophoneNoiseProfile.TryCreate(Format.SampleRate, Format.Channels, interleaved);
     }
 
     public void Dispose()
@@ -88,13 +111,15 @@ internal sealed class BoundedTestAudio : IDisposable
             (equalizer?.SanitizedSamples ?? effects?.SanitizedSamples ?? 0);
         public WaveFormat WaveFormat => clip.Format;
         public ClipProvider(BoundedTestAudio clip, float level, Func<bool> isCurrent, GraphicEqualizerSettings? settings,
-            PreviewEffectsSettings? advanced, MicrophoneVoiceChainSettings? voiceChain = null)
+            PreviewEffectsSettings? advanced, MicrophoneVoiceChainSettings? voiceChain = null,
+            MicrophoneNoiseProfile? noiseProfile = null)
         {
             this.clip = clip; this.level = level; this.isCurrent = isCurrent;
             // A cadeia de voz vem antes do EQ e dos efeitos, como num canal de microfone. Em bypass não entra.
+            // Com redução de ruído, o início sai atrasado pela janela espectral e o final dessa janela não é ouvido.
             if (voiceChain?.IsActive == true)
             {
-                voice = new(clip.Format.SampleRate, clip.Format.Channels, voiceChain);
+                voice = new(clip.Format.SampleRate, clip.Format.Channels, voiceChain, noiseProfile);
                 voiceBlock = new float[VoiceBlockFrames * clip.Format.Channels];
             }
             if (settings?.Enabled == true) equalizer = new(clip.Format.SampleRate, clip.Format.Channels, settings);
