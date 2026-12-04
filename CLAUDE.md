@@ -27,6 +27,10 @@ Ao assumir a sessão local solicitada pelo proprietário, consulte [docs/F2_F3_C
 
 Preserve sempre o ID da tarefa, SHA base e final, agente responsável/PR, restrições e autorizações consumidas, contagens e links CI, testes físicos versus simulação, pendências de privacidade/segurança e próxima ação. Releia arquivos versionados após compactar ou trocar de sessão. Não guardar a única cópia de uma decisão em memória privada.
 
-## Ponto de partida
+## Ponto de partida vigente — 02/12/2026
+
+O proprietário está transferindo temporariamente o desenvolvimento devido ao limite do Codex. **Leia integralmente a seção 0 de [CHAT_CONTINUITY.md](CHAT_CONTINUITY.md), especialmente o inventário de ideias e os documentos normativos referenciados.** Base integrada 56afd8d (#29), 1.186 comuns por configuração. PR #30 aberta em codex/personal-source-20261202, CI de compilação falha por xUnit2031; recuperar e corrigir antes do merge. Trabalho F7 relatado localmente não localizado remotamente: se houver acesso à máquina, inspecionar e preservar worktrees antes de editar; se não houver, declarar limite. Não recomeçar o projeto, não repetir aceites físicos e não apagar ideias. Siga [NEXT_TASK](NEXT_TASK.md) e confira HEAD atual. A documentação de passagem não é teste novo.
+
+## Ponto de partida histórico
 
 O checkpoint confirmado de 26/11/2026 é PR #20 / a5acc16, com 1.026 testes comuns aprovados por configuração (oito Explicit excluídos). A documentação de 30/11 sincroniza a próxima entrega, não implementa código novo. O estado vivo é [NEXT_TASK.md](NEXT_TASK.md) e HEAD atual. Não repetir as PRs #18–20. A Fase 5 ainda não é áudio global ou barramentos físicos homologados. Se o usuário pedir apenas leitura/revisão, não executar código ou publicar sem escopo delegado.

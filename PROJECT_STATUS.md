@@ -1,5 +1,10 @@
 # Status do Wave Studio
 
+## Passagem após interrupção Codex — 02/12/2026
+
+Base funcional integrada [PR #29 / 56afd8d](https://github.com/Wave-Universal-Studio/main/commit/56afd8dd4e12ce3f80117f960a584744040a82bb), [CI 46799586504](https://github.com/Wave-Universal-Studio/main/actions/runs/46799586504) verde, 1.186 comuns por configuração, dez Explicit excluídos. [PR #30](https://github.com/Wave-Universal-Studio/main/pull/30) aberta, branch codex/personal-source-20261202 / 76a67bf, monitor Personal agregado e fonte por processo; [CI 46802660824](https://github.com/Wave-Universal-Studio/main/actions/runs/46802660824) falhou no build por xUnit2031 no log Release, regressão pulada. Não integrar sem correção e checks verdes. Trabalho F7 local relatado, não localizado remotamente; recuperar worktrees antes de duplicar. Aceites funcionais F2/F3 mantidos. [Guia integral e ideias](CHAT_CONTINUITY.md) e [próxima tarefa](NEXT_TASK.md) registram a retomada. Nenhum teste novo foi realizado nesta atualização documental.
+
+
 Atualizado em 02/12/2026.
 
 ## Continuidade do motor F5/F6
@@ -13,6 +18,10 @@ O encoder Personal aceita uma cadeia DSP de uso exclusivo por geração. EQ grá
 O teste de microfone permite comparar o original, o EQ gráfico de 10 ou 31 bandas e a prévia avançada com EQ paramétrico, compressor e limitador. Os quatro presets e os perfis personalizados atuam sobre cada modo gráfico. As preferências válidas dos esquemas 1 a 4 migram para o esquema 5. Ajustes de EQ paramétrico, compressor e limitador são restaurados entre aberturas, ao lado dos modos gráficos. A curva do EQ paramétrico acompanha a taxa gravada e traz uma legenda de resposta. A interface está coberta em português brasileiro, inglês e espanhol.
 
 A proteção de pico continua ativa. A margem do EQ de 31 bandas considera a resposta em frequência dos filtros, evitando a atenuação excessiva encontrada na revisão. Os efeitos são aplicados somente à reprodução explícita do trecho temporário. A ligação dos efeitos aos barramentos contínuos depende da admissão e do isolamento da Fase 5. A entrega anterior, PR #27 integrada em `a7a8e92`, passou 1.158 testes comuns em cada configuração Windows x64, com dez Explicit excluídos. [CI #27](https://github.com/Wave-Universal-Studio/main/actions/runs/46794671386) · [Guia da prévia](docs/EQ_PREVIEW.md).
+
+## Fase 7 — dinâmica do microfone em PCM (04/12/2026)
+
+A [PR #31](https://github.com/Wave-Universal-Studio/main/pull/31) recupera a dinâmica de microfone publicada pelo Codex em `codex/f7-mic-dynamics-20261202` (45b7cc7). Inclui gate, boost, compressor, saturação com oversampling e limitador, além de medidores, e é exercitada com PCM sintético. [CI 47290578899](https://github.com/Wave-Universal-Studio/main/actions/runs/47290578899) no código `e9cf49f`: 1.212 comuns aprovados por configuração (1.186 + 26), dez Explicit excluídos. A cadeia ainda não está ligada ao teste de microfone, a um endpoint virtual ou ao motor, e não há aceite auditivo. `codex/f7-mic-noise-20261202` (a6134ba: AGC, de-esser, eco e ruído estacionário) segue pendente de PR própria.
 
 ## Fase 5 — prontidão Personal no desktop
 

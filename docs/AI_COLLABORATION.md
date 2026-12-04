@@ -1,5 +1,10 @@
 # Wave Studio — colaboração entre ChatGPT, Claude, Codex e outros agentes
 
+
+## Retomada vigente — 02/12/2026
+
+A transferência temporária após limite Codex está em [CHAT_CONTINUITY.md, seção 0](../CHAT_CONTINUITY.md), com inventário de ideias, PR #30 e trabalho F7 local a recuperar. A base funcional anterior à passagem é #29/56afd8d. Consultar HEAD/PR/CI reais, preservar worktrees, não duplicar implementação, não repetir aceites físicos e não interpretar documentação como teste novo. [NEXT_TASK](../NEXT_TASK.md) define prioridade. A coordenação vale também quando o proprietário alterna entre IAs por limite de uso.
+
 ## Finalidade e modelo de integração
 
 GitHub é a memória operacional compartilhada, não um canal de comunicação instantânea entre modelos. Este protocolo funciona com qualquer agente que tenha acesso autorizado ao repositório e capacidade de ler/editar, revisar PRs ou executar testes. A conexão Claude ↔ GitHub precisa ser feita pelo proprietário; nenhum token, integração externa, workflow pago ou permissão foi criado por esta documentação. Claude Code lê CLAUDE.md na raiz; no Claude em modo chat, indique manualmente o mesmo arquivo e confirme que o repositório foi realmente lido. Não afirmar que uma IA leu a conversa privada de outra.

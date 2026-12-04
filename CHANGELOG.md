@@ -8,6 +8,11 @@
 - O adaptador Personal aplica EQ de 10 ou 31 bandas ou EQ paramétrico, compressor e limitador com transição de 5 ms. A publicação dos parâmetros acontece fora do owner. A ligação foi validada com pacotes simulados.
 - O teste de transporte SILENT espera evidência dos dois relógios no backend simulado, preservando a duração e as tolerâncias das provas nativas.
 
+### 2026-12-04 — Fase 7: dinâmica do microfone em PCM (recuperada)
+
+- PR #31 recupera o commit 45b7cc7 da branch `codex/f7-mic-dynamics-20261202`: gate com histerese e hold, boost até 30 dB, compressor com knee e makeup, saturação com oversampling 2× e limitador de pico com medidores. DSP puro, ainda sem ligação ao microfone real ou ao desktop.
+- O prazo global da regressão passa a 330 s, com o mesmo conteúdo da PR #30. [CI 47290578899](https://github.com/Wave-Universal-Studio/main/actions/runs/47290578899) no código `e9cf49f`: 1.212 comuns aprovados em Debug e em Release (1.186 da main + 26 novos), dez Explicit excluídos, builds sem avisos. O Debug levou 2m47s242.
+
 ### 2026-12-01 — preferências da prévia avançada
 
 - O teste de microfone guarda os ajustes de EQ paramétrico, compressor e limitador entre aberturas. A migração preserva os dois modos gráficos e seus perfis. A reprodução continua sob comando explícito.

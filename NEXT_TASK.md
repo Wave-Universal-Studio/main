@@ -1,5 +1,10 @@
 # Wave Studio — próxima entrega
 
+## Prioridade vigente — 02/12/2026
+
+Ler primeiro [CHAT_CONTINUITY.md, seção 0](CHAT_CONTINUITY.md), que preserva a visão completa, as ideias e o checkpoint após interrupção do Codex. Base funcional #29 / 56afd8d, 1.186 comuns Debug e Release, CI verde. **Recuperar a PR #30 existente e o trabalho local F7 antes de reimplementar.** PR #30 aberta em codex/personal-source-20261202 / 76a67bf; CI 46802660824 falhou na compilação (xUnit2031, ExternalRouteReadinessUiTests.cs linhas 30 e 113 no log Release; Assert.Single com predicado). Não suprimir analyzer; corrigir, reconciliar docs, obter regressão e CI verde no SHA final. F7 local relatada na tela, sem confirmação remota; preservar worktrees, alterações e commits não publicados. Não usar reset/clean/force push. Se sem acesso local, registrar limite. Depois integrar monitor Personal, fonte por processo com cadência/isolamento/sem duplicação, rota agregada segura para Windows 10, perfis, drift somente com evidência, e desenvolver componentes F7 independentes; não bloquear todo o produto por Windows ou medições F2/F3. Preservar aceites funcionais, sem repetir testes físicos aprovados. O texto abaixo é histórico quando conflitar com esta prioridade; requisitos, gates de segurança e CI permanecem vigentes.
+
+
 **Checkpoint de continuidade F5/F6.** A F5-I2D está disponível no desktop para compatibilidade e preparo sem áudio. O motor protege a entrega por geração e o adaptador Personal já aceita ajustes e dinâmica em tempo real. A prévia local mantém seus perfis e preferências. Consultar [Issue #2](https://github.com/Wave-Universal-Studio/main/issues/2), branches e PRs antes da próxima entrega. Esforço Extra High quando configurável.
 
 ## Próxima entrega da Fase 5
@@ -11,6 +16,10 @@ Conectar a fonte e a seleção do destino a uma autorização revogável por ger
 ## Próxima integração da Fase 6
 
 O [teste de microfone](docs/EQ_PREVIEW.md) aplica efeitos em PCM e restaura o esquema 5. O encoder do barramento Personal já consome uma cadeia de uso exclusivo por geração. Cada atualização prepara os coeficientes fora do owner e troca de cadeia por uma rampa de 5 ms. A próxima integração liga a seleção persistida e os controles do desktop à rota Personal depois da admissão da fonte. Verificar cadência e desempenho do motor no destino real. O tratamento de microfone da Fase 7 depende dessa fronteira. [Plano mestre](docs/PRODUCT_MASTER_PLAN.md).
+
+## Fase 7 — recuperação das branches publicadas (04/12/2026)
+
+A dinâmica de microfone (45b7cc7) está na [PR #31](https://github.com/Wave-Universal-Studio/main/pull/31), com [CI 47290578899](https://github.com/Wave-Universal-Studio/main/actions/runs/47290578899) verde no código `e9cf49f` (1.212 por configuração). Próximo incremento F7: abrir PR para `codex/f7-mic-noise-20261202` (a6134ba) no mesmo padrão: merge da main, revisão adversarial e CI Windows x64. Depois, ligar as cadeias ao teste de microfone com bypass inicial e desligadas por padrão. O AEC exige uma referência real alinhada. A audição física fica pendente para o PC do proprietário.
 
 ## Faixa local prioritária — F2/F3 (01/12/2026)
 

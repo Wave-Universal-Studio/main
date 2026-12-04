@@ -514,3 +514,15 @@ A revisão adversarial identificou cancelamento ou expiração dentro da última
 O clock intermitente foi reproduzido com atraso no fake de captura. A espera adicional é exclusiva do backend simulado. A cadeia DSP foi validada isoladamente e na saída Personal com PCM sintético. Em um microbenchmark de blocos de 10 ms a 48 kHz estéreo, 31 bandas, dinâmica e troca por bloco tiveram p95 de 350,3 µs e zero bytes alocados na thread de DSP. O número exclui I/O WASAPI e preparo dos coeficientes.
 
 A revisão também encontrou PCM acima do teto configurado nas primeiras amostras do fade inicial. O primeiro bloco agora recebe a cadeia selecionada, e o teste mede o pico de todo o pacote. A instância DSP é reservada após o interlock e antes de abrir endpoints. Cada tentativa de entrega usa estado novo.
+
+## 04/12/2026 — revisão independente da PR #31 (F7, dinâmica do microfone)
+
+Revisor: sessão Claude agendada distinta da que abriu a PR, sem compilação ou teste local (ambiente Linux sem .NET). Escopo revisado: `MicrophoneDynamics`, `MicrophoneDynamicsGate`, `MicrophoneDynamicsSaturation`, `MicrophoneDynamicsSettings`, `MicrophoneDynamicsTests`, o prazo global de 330 s no workflow e no TEST_PLAN, e os registros documentais.
+
+- A cadeia segue a ordem gate na entrada limpa → boost → compressor → saturação → limitador de pico. Os ajustes são validados por faixa e capturados na construção. `Off`, bypass e controles neutros não criam processadores e só substituem NaN/∞ por zero. Não há alocação no `Process`: o `stackalloc` fica fora do laço e `Reset` recria o limitador fora do bloco, conforme documentado.
+- O gate usa detecção ligada nos dois canais, histerese, hold de frames consecutivos e rampas de um polo. No ramo sem intensidade, o ganho linear da saturação equivale à fórmula seca/processada (`1 + (10^((in+out)/20) − 1)·mix`). Com intensidade, o sinal seco e o processado passam pelo mesmo filtro de decimação.
+- Nenhum acesso a dispositivo, COM, desktop ou motor, e nenhum teste Explicit. A contagem nova (7 `Fact` + 19 `InlineData` = 26) explica exatamente 1.186 → 1.212.
+- Evidência conferida nos logs do SHA final `1968daf` ([run 47291275697](https://github.com/Wave-Universal-Studio/main/actions/runs/47291275697)): restore `--locked-mode` com auditoria NuGet, builds Debug e Release com 0 avisos e 0 erros, 1.212 aprovados, 0 falhas e 10 excluídos nas duas configurações (Debug 1m31s868, Release 2m13s250). No código `e9cf49f`, o Debug levou 2m47s242, acima do prazo anterior de 165 s, o que confirma o ajuste para 330 s sem alterar testes ou critérios.
+- Observações não bloqueantes: `NotSupportedException` para canais fora de 1/2 não tem mensagem, e com os ajustes desligados não há teto de saída, o que é intencional porque nada eleva o ganho. A audição com microfone real fica pendente para quando a cadeia for ligada ao teste de microfone.
+
+Parecer: aprovada para integração. `merge-tree` com a PR #30 não apresentou conflitos.
