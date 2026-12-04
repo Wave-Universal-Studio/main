@@ -1526,6 +1526,27 @@ Salida: {2}{3}</value>
   <data name="MicrophoneVoiceChain.Combined" xml:space="preserve">
     <value>{0}, tras la cadena de voz</value>
   </data>
+  <data name="MicrophoneVoiceChain.NoiseReduction" xml:space="preserve">
+    <value>Reducción de ruido</value>
+  </data>
+  <data name="MicrophoneVoiceChain.EnableNoiseReduction" xml:space="preserve">
+    <value>Activar reducción de ruido</value>
+  </data>
+  <data name="MicrophoneVoiceChain.NoiseReductionMaximum" xml:space="preserve">
+    <value>Reducción máxima de ruido (dB)</value>
+  </data>
+  <data name="MicrophoneVoiceChain.LearnNoiseProfile" xml:space="preserve">
+    <value>Usar grabación como perfil de ruido</value>
+  </data>
+  <data name="MicrophoneVoiceChain.NoiseProfileInstructions" xml:space="preserve">
+    <value>Para crear el perfil, grabe de 1 a 3 segundos sin hablar, con el ambiente como de costumbre, y haga clic en Usar grabación como perfil de ruido. Esa grabación se descarta y el perfil queda solo en memoria hasta borrar la prueba, cambiar el micrófono o cerrar. La reducción de ruido no se guarda en las preferencias.</value>
+  </data>
+  <data name="MicrophoneVoiceChain.NoiseProfileNone" xml:space="preserve">
+    <value>Perfil de ruido: ninguno.</value>
+  </data>
+  <data name="MicrophoneVoiceChain.NoiseProfileReady" xml:space="preserve">
+    <value>Perfil de ruido en memoria: {0:0.0} s.</value>
+  </data>
   <data name="MicrophoneNoiseProfile.Ready" xml:space="preserve">
     <value>Perfil de ruido listo ({0:0.0} s, solo en memoria). La grabación sin voz se descartó; grabe ahora una prueba con su voz.</value>
   </data>
@@ -1554,7 +1575,7 @@ Salida: {2}{3}</value>
     <value>Cadena en bypass (sin procesamiento)</value>
   </data>
   <data name="MicrophoneVoiceChain.Order" xml:space="preserve">
-    <value>Orden fijo: de-esser, AGC y dinámica (puerta, realce, compresor, saturación y limitador). Ataques, liberaciones y demás ajustes guardados se conservan.</value>
+    <value>Orden fijo: reducción de ruido (con perfil), de-esser, AGC y dinámica (puerta, realce, compresor, saturación y limitador). Ataques, liberaciones y demás ajustes guardados se conservan.</value>
   </data>
   <data name="MicrophoneVoiceChain.DeEsser" xml:space="preserve">
     <value>De-esser</value>

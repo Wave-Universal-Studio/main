@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using WaveStudio.Audio;
 using WaveStudio.Audio.Dsp;
 using WaveStudio.Audio.Localization;
@@ -285,6 +286,143 @@ public sealed class MicrophoneVoiceChainUiTests
         backend.Playback.RequestStop();
         await PreferencesUiTests.PumpUntilAsync(() => panel.PlayButton.Enabled);
     });
+
+    [Fact]
+    public Task NoiseReductionStartsOffAndIsEditedWithoutTouchingThePreferences() => PreferencesUiTests.OnSta(() =>
+    {
+        using var panel = new MicrophoneVoiceChainPanel();
+        using var host = Show(panel);
+        int preferenceChanges = 0, noiseChanges = 0, learnRequests = 0;
+        panel.SettingsChanged += (_, _) => preferenceChanges++;
+        panel.NoiseReductionChanged += (_, _) => noiseChanges++;
+        panel.LearnNoiseProfileRequested += (_, _) => learnRequests++;
+
+        var initial = panel.CaptureNoiseReduction();
+        Assert.False(initial.Enabled);
+        Assert.False(initial.IsActive);
+        Assert.Equal(12, initial.MaximumReductionDb);
+        var learn = Assert.Single(PreferencesUiTests.Descendants(panel).OfType<Button>(),
+            button => button.AccessibleName == StudioStrings.Get("MicrophoneVoiceChain.LearnNoiseProfile"));
+        Assert.False(learn.Enabled);
+        var status = NoiseStatus(panel);
+        Assert.Equal(StudioStrings.Get("MicrophoneVoiceChain.NoiseProfileNone"), status.Text);
+        Assert.Contains(PreferencesUiTests.Descendants(panel).OfType<Label>(),
+            label => label.Text == StudioStrings.Get("MicrophoneVoiceChain.NoiseProfileInstructions"));
+
+        // Ligar sem perfil avisa que a etapa fica fora; nada vai para as preferências gravadas.
+        ControlByName<CheckBox>(panel, "EnableNoiseReduction").Checked = true;
+        ControlByName<NumericUpDown>(panel, "NoiseReductionMaximum").Value = 18;
+        Assert.Equal(2, noiseChanges);
+        Assert.Equal(0, preferenceChanges);
+        Assert.True(new MicrophoneVoiceChainPreferences().SameAs(panel.CapturePreferences()));
+        var edited = panel.CaptureNoiseReduction();
+        Assert.True(edited.Enabled);
+        Assert.Equal(18, edited.MaximumReductionDb);
+        Assert.Equal(StudioStrings.Get("MicrophoneVoiceChain.NoiseProfileNone") + Environment.NewLine +
+            StudioStrings.Get("MicrophoneNoiseProfile.Missing"), status.Text);
+
+        // O estado do perfil vem do dono do teste; o clique apenas pede o aprendizado.
+        panel.SetNoiseProfileState(null, canLearn: true);
+        Assert.True(learn.Enabled);
+        learn.PerformClick();
+        Assert.Equal(1, learnRequests);
+        panel.SetNoiseProfileState(TimeSpan.FromSeconds(1.5), canLearn: false);
+        Assert.False(learn.Enabled);
+        Assert.Equal(StudioStrings.Format("MicrophoneVoiceChain.NoiseProfileReady", 1.5), status.Text);
+
+        // Recarregar não dispara eventos e devolve os mesmos valores.
+        panel.LoadNoiseReduction(new MicrophoneNoiseSuppressionSettings(false, 6));
+        Assert.Equal(2, noiseChanges);
+        Assert.False(panel.CaptureNoiseReduction().Enabled);
+        Assert.Equal(6, panel.CaptureNoiseReduction().MaximumReductionDb);
+        Assert.Equal(0, preferenceChanges);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task NoiseProfileIsLearnedOnlyOnExplicitClickAndDiscardedOnClear() => MicrophoneTestUiTests.OnSta(async (panel, backend) =>
+    {
+        var playVoice = panel.PlayWithVoiceChainButton;
+        int notifications = 0;
+        panel.VoiceChainPreferencesChanged += _ => notifications++;
+        panel.VoiceChainControlsToggle.Checked = true;
+        var editor = Assert.Single(PreferencesUiTests.Descendants(panel).OfType<MicrophoneVoiceChainPanel>());
+        var learn = Assert.Single(PreferencesUiTests.Descendants(editor).OfType<Button>(),
+            button => button.AccessibleName == StudioStrings.Get("MicrophoneVoiceChain.LearnNoiseProfile"));
+        var status = NoiseStatus(editor);
+        Assert.False(learn.Enabled);
+
+        // Só a redução de ruído, sem perfil: nada para ouvir mesmo fora do bypass.
+        ControlByName<CheckBox>(editor, "EnableNoiseReduction").Checked = true;
+        ControlByName<CheckBox>(editor, "Bypass").Checked = false;
+        Assert.Equal(1, notifications);
+
+        // Trecho sem fala gravado por clique explícito; o perfil só nasce no clique do botão.
+        await RecordAsync(panel, backend, Noise(48_000, .05, 31));
+        await PreferencesUiTests.PumpUntilAsync(() => learn.Enabled);
+        Assert.False(playVoice.Enabled);
+        Assert.False(panel.Snapshot.NoiseProfileDuration.HasValue);
+        learn.PerformClick();
+        await PreferencesUiTests.PumpUntilAsync(() => panel.Snapshot.NoiseProfileDuration is not null && !learn.Enabled);
+        Assert.Equal(TimeSpan.FromSeconds(1), panel.Snapshot.NoiseProfileDuration);
+        Assert.Equal(StudioStrings.Format("MicrophoneNoiseProfile.Ready", 1.0), panel.Snapshot.Message);
+        Assert.Equal(StudioStrings.Format("MicrophoneVoiceChain.NoiseProfileReady", 1.0), status.Text);
+        // A gravação sem fala foi descartada: não há o que ouvir até gravar a voz.
+        Assert.False(panel.PlayButton.Enabled);
+        Assert.False(playVoice.Enabled);
+        Assert.Equal(0, backend.Playback.Starts);
+
+        // Com o perfil, a redução sozinha já forma uma cadeia ativa para a próxima gravação.
+        await RecordAsync(panel, backend, Noise(9_600, .2, 32));
+        await PreferencesUiTests.PumpUntilAsync(() => playVoice.Enabled);
+        Assert.Equal(0, backend.Playback.Starts);
+        playVoice.PerformClick();
+        await PreferencesUiTests.PumpUntilAsync(() => panel.Snapshot.State == MicrophoneTestState.Playing && !learn.Enabled);
+        Assert.Equal(1, backend.Playback.Starts);
+        Assert.Equal(StudioStrings.Get("MicrophoneVoiceChain.Processed"), panel.Snapshot.PlaybackMode);
+        Assert.DoesNotContain(StudioStrings.Get("MicrophoneNoiseProfile.Missing"), panel.Snapshot.Message);
+        backend.Playback.RequestStop();
+        await PreferencesUiTests.PumpUntilAsync(() => panel.PlayButton.Enabled);
+
+        // Limpar descarta o perfil e volta a bloquear a cadeia formada só pela redução.
+        var clear = Assert.Single(PreferencesUiTests.Descendants(panel).OfType<Button>(),
+            button => button.Text == StudioStrings.Get("MicrophoneTestPanel.LimparTeste"));
+        await PreferencesUiTests.PumpUntilAsync(() => clear.Enabled);
+        clear.PerformClick();
+        await PreferencesUiTests.PumpUntilAsync(() => panel.Snapshot.NoiseProfileDuration is null &&
+            status.Text.StartsWith(StudioStrings.Get("MicrophoneVoiceChain.NoiseProfileNone"), StringComparison.Ordinal));
+        Assert.False(playVoice.Enabled);
+        Assert.False(learn.Enabled);
+        Assert.Equal(1, backend.Playback.Starts);
+        // A redução de ruído nunca entrou nas preferências gravadas.
+        Assert.Equal(1, notifications);
+        Assert.True(new MicrophoneVoiceChainPreferences(false, new(), new(), new()).SameAs(panel.CaptureVoiceChainPreferences()!));
+    });
+
+    private static async Task RecordAsync(MicrophoneTestPanel panel, MicrophoneTestTests.FakeBackend backend, float[] samples)
+    {
+        await PreferencesUiTests.PumpUntilAsync(() => panel.RecordButton.Enabled);
+        // A captura simulada é a mesma em todas as gravações: rearma antes de iniciar a próxima.
+        backend.Capture.Completed = false;
+        panel.RecordButton.PerformClick();
+        await PreferencesUiTests.PumpUntilAsync(() => panel.Snapshot.State == MicrophoneTestState.Recording);
+        var bytes = new byte[samples.Length * sizeof(float)];
+        for (int index = 0; index < samples.Length; index++)
+            BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(index * sizeof(float)), samples[index]);
+        backend.Capture.Receive!(bytes);
+        backend.Capture.RequestStop();
+        await PreferencesUiTests.PumpUntilAsync(() => panel.PlayButton.Enabled);
+    }
+
+    private static float[] Noise(int samples, double amplitude, int seed)
+    {
+        var random = new Random(seed);
+        return Enumerable.Range(0, samples).Select(_ => (float)((random.NextDouble() * 2 - 1) * amplitude)).ToArray();
+    }
+
+    private static Label NoiseStatus(Control root) => Assert.Single(PreferencesUiTests.Descendants(root).OfType<Label>(),
+        label => label.Text.StartsWith(StudioStrings.Get("MicrophoneVoiceChain.NoiseProfileNone"), StringComparison.Ordinal) ||
+            label.Text == StudioStrings.Format("MicrophoneVoiceChain.NoiseProfileReady", 1.0));
 
     private static MicrophoneVoiceChainPreferences Custom() => new(true,
         new(new MicrophoneDeEsserSettings(false, 5_000, 3, -20, 10, 4, 90)),
