@@ -37,6 +37,14 @@ internal sealed class MicrophoneTestPanel : UserControl
     private MicrophoneVoiceChainPanel? voiceChain;
     private MicrophoneVoiceChainPreferences voiceChainPreferences = new();
     private string voiceChainSaveStatus = "";
+    // Etapa opcional depois da cadeia de voz na mesma reprodução. Começa em "somente a cadeia", vale
+    // apenas nesta abertura (não é gravada nas preferências) e só é lida no clique explícito.
+    private readonly ComboBox voiceChainFollow = new()
+    {
+        DropDownStyle = ComboBoxStyle.DropDownList, Width = 260,
+        AccessibleName = StudioStrings.Get("MicrophoneVoiceChain.Follow")
+    };
+    private readonly Label voiceChainFollowHint = new() { AutoSize = true, MaximumSize = new Size(700, 0) };
     private readonly Label protection = new() { AutoSize = true, MaximumSize = new Size(700, 0) };
     private readonly Button stopPlayback = new() { Text = StudioStrings.Get("MicrophoneTestPanel.PararReproducao"), AutoSize = true };
     private readonly Button clear = new() { Text = StudioStrings.Get("MicrophoneTestPanel.LimparTeste"), AutoSize = true };
@@ -59,6 +67,8 @@ internal sealed class MicrophoneTestPanel : UserControl
     internal CheckBox AdvancedControlsToggle => advancedControls;
     internal CheckBox VoiceChainControlsToggle => voiceChainControls;
     internal Button PlayWithVoiceChainButton => playWithVoiceChain;
+    internal ComboBox VoiceChainFollowSelector => voiceChainFollow;
+    internal Label VoiceChainFollowHint => voiceChainFollowHint;
     internal MicrophoneInputMeter InputMeter => inputMeter;
     internal event Action<AdvancedEffectsPreferences>? AdvancedPreferencesChanged;
     internal event Action<MicrophoneVoiceChainPreferences>? VoiceChainPreferencesChanged;
@@ -80,6 +90,16 @@ internal sealed class MicrophoneTestPanel : UserControl
         var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true };
         buttons.Controls.AddRange([record, stop, play, playEqualized, playWithEffects, playWithVoiceChain, stopPlayback, clear]);
         Add(buttons);
+        // A ordem dos itens segue VoiceChainFollow: nada, EQ gráfico, efeitos avançados.
+        voiceChainFollow.Items.AddRange([StudioStrings.Get("MicrophoneVoiceChain.FollowNone"),
+            StudioStrings.Get("MicrophoneVoiceChain.FollowEqualizer"), StudioStrings.Get("MicrophoneVoiceChain.FollowEffects")]);
+        voiceChainFollow.SelectedIndex = (int)VoiceChainFollow.None;
+        var follow = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true };
+        follow.Controls.AddRange([
+            new Label { Text = StudioStrings.Get("MicrophoneVoiceChain.Follow"), AutoSize = true, Anchor = AnchorStyles.Left,
+                Margin = new Padding(3, 7, 3, 3) },
+            voiceChainFollow, voiceChainFollowHint]);
+        Add(follow);
         Add(new Label { Text = StudioStrings.Get("MicrophoneTestPanel.OuvirGravacaoOriginalSemEQ"), AutoSize = true, MaximumSize = new Size(700, 0) });
         Add(new Label { Text = StudioStrings.Get("MicrophoneTestPanel.NivelDigitalParaOuvirO"), AutoSize = true, MaximumSize = new Size(700, 0), Margin = new Padding(3, 16, 3, 3) });
         var levels = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill };
@@ -108,12 +128,17 @@ internal sealed class MicrophoneTestPanel : UserControl
             var settings = (advanced?.CapturePreferences() ?? advancedPreferences).ToDsp();
             await RunAsync(() => this.session.PlayWithEffectsAsync(level.Value / 100f, settings));
         };
-        // Somente a cadeia de voz, sem EQ nem efeitos avançados; o clique é sempre explícito.
+        // A cadeia de voz vem primeiro; depois, no máximo uma etapa escolhida (EQ gráfico ou efeitos
+        // avançados), nunca as duas. Tudo é lido no clique, que é sempre explícito.
         playWithVoiceChain.Click += async (_, _) =>
         {
             var settings = (voiceChain?.CapturePreferences() ?? voiceChainPreferences).ToDsp();
-            await RunAsync(() => this.session.PlayWithVoiceChainAsync(level.Value / 100f, settings));
+            var next = SelectedVoiceChainFollow;
+            var graphic = next == VoiceChainFollow.Equalizer ? equalizer.Settings : null;
+            var effects = next == VoiceChainFollow.Effects ? (advanced?.CapturePreferences() ?? advancedPreferences).ToDsp() : null;
+            await RunAsync(() => this.session.PlayWithVoiceChainAsync(level.Value / 100f, settings, graphic, effects));
         };
+        voiceChainFollow.SelectedIndexChanged += (_, _) => ShowSnapshot();
         advancedControls.CheckedChanged += (_, _) => SetAdvancedVisibility();
         voiceChainControls.CheckedChanged += (_, _) => SetVoiceChainVisibility();
         stopPlayback.Click += async (_, _) => await RunAsync(this.session.StopAsync);
@@ -279,7 +304,16 @@ internal sealed class MicrophoneTestPanel : UserControl
         // em bypass ou sem etapa ativa não há o que ouvir.
         voiceChainControls.Enabled = advancedControls.Enabled;
         if (voiceChain is not null) voiceChain.Enabled = voiceChainControls.Enabled;
-        playWithVoiceChain.Enabled = play.Enabled && eqSupported && voiceChainPreferences.IsActive;
+        voiceChainFollow.Enabled = voiceChainControls.Enabled;
+        // A etapa escolhida precisa estar ligada; caso contrário o botão fica bloqueado e o aviso explica.
+        bool followReady = SelectedVoiceChainFollow switch
+        {
+            VoiceChainFollow.Equalizer => equalizer.Activate.Checked,
+            VoiceChainFollow.Effects => advancedPreferences.HasEffects,
+            _ => true
+        };
+        voiceChainFollowHint.Text = followReady ? "" : StudioStrings.Get("MicrophoneVoiceChain.FollowInactive");
+        playWithVoiceChain.Enabled = play.Enabled && eqSupported && voiceChainPreferences.IsActive && followReady;
         clear.Enabled = pending == 0 && !stopped && value.CanClear;
         stop.Enabled = !stopped && value.State == MicrophoneTestState.Recording;
         stopPlayback.Enabled = !stopped && value.State == MicrophoneTestState.Playing;
@@ -291,6 +325,15 @@ internal sealed class MicrophoneTestPanel : UserControl
         if (value.LimiterFrames > 0)
             protection.Text += Environment.NewLine + StudioStrings.Format("AdvancedPreview.LimiterFrames", value.LimiterFrames);
     }
+
+    private VoiceChainFollow SelectedVoiceChainFollow => voiceChainFollow.SelectedIndex switch
+    {
+        (int)VoiceChainFollow.Equalizer => VoiceChainFollow.Equalizer,
+        (int)VoiceChainFollow.Effects => VoiceChainFollow.Effects,
+        _ => VoiceChainFollow.None
+    };
+
+    private enum VoiceChainFollow { None, Equalizer, Effects }
 
     public async ValueTask StopAsync()
     {

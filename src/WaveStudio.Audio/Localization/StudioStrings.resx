@@ -1602,6 +1602,21 @@ Saída: {2}{3}</value>
   <data name="MicrophoneVoiceChain.SettingsSaved" xml:space="preserve">
     <value>Ajustes da cadeia de voz salvos neste computador.</value>
   </data>
+  <data name="MicrophoneVoiceChain.Follow" xml:space="preserve">
+    <value>Depois da cadeia de voz:</value>
+  </data>
+  <data name="MicrophoneVoiceChain.FollowNone" xml:space="preserve">
+    <value>Nada (somente a cadeia)</value>
+  </data>
+  <data name="MicrophoneVoiceChain.FollowEqualizer" xml:space="preserve">
+    <value>EQ gráfico</value>
+  </data>
+  <data name="MicrophoneVoiceChain.FollowEffects" xml:space="preserve">
+    <value>Efeitos avançados</value>
+  </data>
+  <data name="MicrophoneVoiceChain.FollowInactive" xml:space="preserve">
+    <value>A etapa escolhida está desligada; ative-a para ouvir a combinação.</value>
+  </data>
   <data name="AdvancedPreview.OneEqualizer" xml:space="preserve">
     <value>Escolha um equalizador por reprodução.</value>
   </data>
