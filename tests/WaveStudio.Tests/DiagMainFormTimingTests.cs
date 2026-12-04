@@ -36,6 +36,7 @@ public sealed class DiagMainFormTimingTests
                 try
                 {
                     for (int round = 0; round < 6; round++) await Round(round, report);
+                    await PanelOnly(report);
                 }
                 catch (Exception error) { report.Append("ERRO ").Append(error.GetType().Name).Append(' ').Append(error.Message); }
                 finally { context.ExitThread(); }
@@ -43,6 +44,25 @@ public sealed class DiagMainFormTimingTests
             Application.Run(context);
         }
         catch (Exception error) { report.Append("ERRO-STA ").Append(error.Message); }
+    }
+
+    private static async Task PanelOnly(StringBuilder report)
+    {
+        var ctor = new List<double>(); var shown = new List<double>();
+        for (int i = 0; i < 12; i++)
+        {
+            var watch = Stopwatch.StartNew();
+            using var panel = new ExternalRouteReadinessPanel(new ExternalRouteReadinessService());
+            ctor.Add(watch.Elapsed.TotalMilliseconds);
+            using var host = new Form { ShowInTaskbar = false, Opacity = 0, ClientSize = new Size(900, 700) };
+            watch.Restart();
+            host.Controls.Add(panel);
+            host.Show();
+            await Task.Yield();
+            shown.Add(watch.Elapsed.TotalMilliseconds);
+            host.Close();
+        }
+        report.Append($"PAINEL ctor[{string.Join(',', ctor.Select(v => v.ToString("F0")))}] show[{string.Join(',', shown.Select(v => v.ToString("F0")))}] ");
     }
 
     private static async Task Round(int round, StringBuilder report)
