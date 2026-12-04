@@ -63,6 +63,14 @@ public sealed class MicrophoneTestSession : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(settings);
         return Submit((target, value, requested) => target.Play(value, digitalLevel, clock.Elapsed, requested, effects: settings));
     }
+    // A cadeia de voz processa o mesmo clipe antes do EQ gráfico ou dos efeitos avançados opcionais.
+    internal Task PlayWithVoiceChainAsync(float digitalLevel, MicrophoneVoiceChainSettings voice,
+        GraphicEqualizerSettings? equalizer = null, PreviewEffectsSettings? effects = null)
+    {
+        ArgumentNullException.ThrowIfNull(voice);
+        return Submit((target, value, requested) =>
+            target.Play(value, digitalLevel, clock.Elapsed, requested, equalizer, effects, voice));
+    }
     public Task StopAsync() => Submit((target, _, _) => target.Stop(), cancel: true);
     public Task ClearAsync() => Submit((target, _, _) => target.Clear(), cancel: true);
 

@@ -552,3 +552,44 @@ Revisor: a sessão Claude agendada que abriu a PR (revisão independente continu
 - Observações não bloqueantes: (1) uma captura com amostra em fundo de escala (|x| ≥ 1, por exemplo microfone saturado) invalida a calibração do AEC; isso é conservador e deve ser considerado ao ligar a cadeia; (2) a energia de referência do AEC é mantida por soma incremental em double, com limiar mínimo que impede divisão por valor desprezível; (3) os componentes são mono por instância, e a cadeia estéreo/ordem de aplicação será definida na ligação ao teste de microfone.
 
 Parecer: sem problema bloqueante. A integração ao produto, o alinhamento real da referência do AEC e a audição física continuam pendentes.
+
+## 04/12/2026 — revisão da PR #33 (F7, cadeia de voz no teste de microfone)
+
+Revisor: a sessão Claude agendada que abriu a PR (revisão independente continua bem-vinda), sem compilação ou teste local (ambiente Linux sem .NET). Escopo: `MicrophoneVoiceChain.cs` (novo), `BoundedTestAudio`, `MicrophoneTestEngine`, `MicrophoneTestSession`, duas chaves nas três culturas e `MicrophoneVoiceChainTests`.
+
+- Bypass inicial: `MicrophoneVoiceChainSettings.Off` e qualquer configuração sem `bypass: false` ficam inativas; o provedor nem cria a cadeia, e o teste compara byte a byte com o original em PCM16/float mono/estéreo.
+- Ordem fixa de-esser → AGC → dinâmica F7, verificada contra a composição manual dos componentes e contra a ordem inversa (resultado diferente). O limitador da dinâmica define o teto; o nível digital é aplicado uma única vez pelo caminho seguinte (EQ, efeitos ou original).
+- Divisão em blocos: buffer fixo de 1.024 frames por canal, criado com o provedor; leituras irregulares (1, 375, 5.000, 2 e 1.025 frames) reproduzem exatamente o processamento contínuo. A invariância por divisão da dinâmica já era coberta por `MicrophoneDynamicsTests`.
+- Estéreo: de-esser e AGC mono com uma instância por canal, sem vínculo (documentado). A dinâmica F7 continua vinculada.
+- Contadores: amostras inválidas são zeradas e somadas a `SanitizedSamples`; frames do limitador da cadeia somam a `LimiterFrames`; saturação de formato após a cadeia conta em `LimitedSamples`. Em PCM16 há requantização entre a cadeia e o EQ seguinte (documentado).
+- Formatos: cadeia ativa exige 44,1/48 kHz e 1–2 canais (`NotSupportedException`, tratada pelo `Fail` do motor como os demais efeitos); cadeia em bypass não restringe a taxa.
+- Fora do escopo, por exigirem dados que o teste ainda não coleta: supressor de ruído (perfil sem fala) e AEC (referência alinhada). Alocação na leitura não foi medida por teste; o caminho novo não aloca, mas o compressor do NAudio não foi auditado para isso.
+- Contagem nova: 10 `Fact` + 4 `InlineData` = 14, explicando 1.227 → 1.241 no Debug da primeira rodada.
+
+Parecer: sem problema bloqueante. Controles no desktop, preferências persistidas e audição física continuam pendentes.
+
+## 04/12/2026 — revisão da PR #34 (F7, preferências da cadeia de voz, esquema 6)
+
+Revisor: a sessão Claude agendada que abriu a PR (revisão independente continua bem-vinda), sem compilação ou teste local (ambiente Linux sem .NET). Escopo: `MicrophoneVoiceChainPreferences.cs` (novo), `StudioSettings`/`SettingsJson`, uma chave nas três culturas, `MicrophoneVoiceChainPreferencesTests` (novo) e dois ajustes de fixture em testes de migração.
+
+- Padrão seguro: `new StudioSettings()` e toda migração 1–5 criam a cadeia com `bypass: true` e as cinco etapas desligadas (`IsActive` falso também no DSP). Nada é captado, reproduzido ou processado por esta PR.
+- Leitura estrita: as classes de preferência usam construtores sem valores padrão (`RespectRequiredConstructorParameters`), então qualquer campo ausente é rejeitado antes de um construtor DSP aplicar o próprio default; campos desconhecidos ou calculados (`isActive`) caem no `UnmappedMemberHandling.Disallow`; nulos e faixas inválidas lançam no construtor; bloco nulo é barrado no `Validate`. Os construtores criam os ajustes DSP imutáveis, então a validação é exatamente a dos componentes F7 (incluindo o alvo do AGC entre piso + 3 dB e teto − 3 dB e o release do limitador).
+- Migração: v5 passa pela mesma validação estrutural de efeitos avançados de antes e só recebe `microphoneVoiceChain`; v1–v4 recebem também os efeitos avançados padrão. Um arquivo antigo que já traga `microphoneVoiceChain` é rejeitado, como nas migrações anteriores. O arquivo original fica intacto até a primeira gravação válida, que gera o `.bak` (teste com `SettingsStore`).
+- Testes existentes: só fixtures de esquemas antigos mudaram. `AdvancedEffectsPreferencesTests` e `MixerAndLanguageTests` montam arquivos v4/v2 a partir do JSON atual e agora também removem o bloco que não existia nessas versões; o `Assert.Equal(5, …)` virou `StudioSettings.CurrentVersion`. Nenhum critério foi relaxado. A mesma adequação foi feita quando a v5 entrou.
+- Contagem nova: 3 `Fact` + 17 `InlineData` (13 + 2 + 2) = 20, explicando 1.241 → 1.261.
+- Limitações: sem UI ainda, então o usuário não altera a cadeia nesta entrega; um build anterior trata o arquivo v6 como incompatível (preservado, sem gravação), comportamento já existente para versões futuras. Trabalho F7 local no PC, se mexer no esquema, precisa ser reconciliado com o esquema 6.
+
+Parecer: sem problema bloqueante.
+
+## 04/12/2026 — revisão da PR #35 (F7, controles da cadeia de voz no desktop)
+
+Revisor: a sessão Claude agendada que abriu a PR (revisão independente continua bem-vinda), sem compilação ou teste local (ambiente Linux sem .NET). Escopo: `MicrophoneVoiceChainPanel.cs` (novo), `MicrophoneTestPanel`, `MainForm.EqualizerProfiles`, 26 chaves nas três culturas e `MicrophoneVoiceChainUiTests` (novo).
+
+- Padrão seguro: o painel só existe depois de **Configurar cadeia de voz**; até lá valem as preferências carregadas (padrão em bypass, tudo desligado). **Ouvir com cadeia de voz** exige gravação pronta, taxa suportada (44,1/48 kHz, a mesma regra do EQ), `IsActive` (bypass desmarcado e ao menos uma etapa ativa) e clique; expandir, carregar ou editar não abre captura nem reprodução (testes conferem `Playback.Starts`).
+- Preservação: os controles cobrem só parte dos campos do esquema 6; `CapturePreferences` reconstrói os ajustes DSP a partir das últimas preferências carregadas, mantendo os campos ocultos (teste carrega valores não padrão em todos eles e compara campo a campo). Os construtores DSP revalidam tudo; as faixas dos controles são as dos componentes, e a do alvo do AGC é recalculada a cada carga a partir do piso e do teto preservados, então um arquivo válido sempre cabe nos controles.
+- Persistência: mesmo caminho dos efeitos avançados (evento ignorado durante parada, carga ou recuperação; `FlushEqualizerPreferences` captura no salvamento; status de pendente, protegido, falha e salvo). Carregar preferências não dispara evento nem gravação (teste).
+- Reprodução: só a cadeia, sem EQ ou efeitos avançados; o modo mostra “Processado com cadeia de voz” (teste). Durante gravação/reprodução o painel fica desabilitado (teste aguarda a condição).
+- Limitações: a ligação no `MainForm` não tem teste de formulário inteiro, por decisão de não ampliar os testes de UI que já ficam perto do prazo de 20 s em runners lentos (ver PR #30); ela repete linha a linha o fluxo dos efeitos avançados, coberto por `ReopeningRestoresEffectsAndKeepsPlaybackExplicit`. Layout verificado por teste a 480 px só no painel novo e na cultura padrão.
+- Contagem nova: 5 `Fact`, explicando 1.261 → 1.266.
+
+Parecer: sem problema bloqueante. Audição física e reabertura do app no PC continuam pendentes.

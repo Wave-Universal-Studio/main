@@ -1518,6 +1518,90 @@ Saída: {2}{3}</value>
   <data name="AdvancedPreview.Processed" xml:space="preserve">
     <value>Processado com efeitos avançados</value>
   </data>
+  <data name="MicrophoneVoiceChain.Processed" xml:space="preserve">
+    <value>Processado com cadeia de voz</value>
+  </data>
+  <data name="MicrophoneVoiceChain.Combined" xml:space="preserve">
+    <value>{0}, após a cadeia de voz</value>
+  </data>
+  <data name="MicrophoneVoiceChain.Title" xml:space="preserve">
+    <value>Cadeia de voz do microfone</value>
+  </data>
+  <data name="MicrophoneVoiceChain.Expand" xml:space="preserve">
+    <value>Configurar cadeia de voz</value>
+  </data>
+  <data name="MicrophoneVoiceChain.Collapse" xml:space="preserve">
+    <value>Recolher cadeia de voz</value>
+  </data>
+  <data name="MicrophoneVoiceChain.Play" xml:space="preserve">
+    <value>Ouvir com cadeia de voz</value>
+  </data>
+  <data name="MicrophoneVoiceChain.Bypass" xml:space="preserve">
+    <value>Cadeia em bypass (sem processamento)</value>
+  </data>
+  <data name="MicrophoneVoiceChain.Order" xml:space="preserve">
+    <value>Ordem fixa: de-esser, AGC e dinâmica (gate, boost, compressor, saturação e limitador). Ataques, releases e demais ajustes salvos são preservados.</value>
+  </data>
+  <data name="MicrophoneVoiceChain.DeEsser" xml:space="preserve">
+    <value>De-esser</value>
+  </data>
+  <data name="MicrophoneVoiceChain.EnableDeEsser" xml:space="preserve">
+    <value>Ativar de-esser</value>
+  </data>
+  <data name="MicrophoneVoiceChain.DeEsserFrequency" xml:space="preserve">
+    <value>Frequência do de-esser (Hz)</value>
+  </data>
+  <data name="MicrophoneVoiceChain.DeEsserThreshold" xml:space="preserve">
+    <value>Limiar do de-esser (dB)</value>
+  </data>
+  <data name="MicrophoneVoiceChain.DeEsserReduction" xml:space="preserve">
+    <value>Redução máxima (dB)</value>
+  </data>
+  <data name="MicrophoneVoiceChain.AutomaticGain" xml:space="preserve">
+    <value>Controle automático de ganho (AGC)</value>
+  </data>
+  <data name="MicrophoneVoiceChain.EnableAutomaticGain" xml:space="preserve">
+    <value>Ativar AGC</value>
+  </data>
+  <data name="MicrophoneVoiceChain.AutomaticGainTarget" xml:space="preserve">
+    <value>Alvo do AGC (dBFS)</value>
+  </data>
+  <data name="MicrophoneVoiceChain.AutomaticGainBoost" xml:space="preserve">
+    <value>Ganho máximo do AGC (dB)</value>
+  </data>
+  <data name="MicrophoneVoiceChain.Dynamics" xml:space="preserve">
+    <value>Dinâmica de voz</value>
+  </data>
+  <data name="MicrophoneVoiceChain.EnableGate" xml:space="preserve">
+    <value>Ativar gate</value>
+  </data>
+  <data name="MicrophoneVoiceChain.GateThreshold" xml:space="preserve">
+    <value>Limiar do gate (dB)</value>
+  </data>
+  <data name="MicrophoneVoiceChain.Boost" xml:space="preserve">
+    <value>Boost (dB)</value>
+  </data>
+  <data name="MicrophoneVoiceChain.EnableCompressor" xml:space="preserve">
+    <value>Ativar compressor de voz</value>
+  </data>
+  <data name="MicrophoneVoiceChain.CompressorThreshold" xml:space="preserve">
+    <value>Limiar do compressor (dB)</value>
+  </data>
+  <data name="MicrophoneVoiceChain.CompressorRatio" xml:space="preserve">
+    <value>Razão do compressor</value>
+  </data>
+  <data name="MicrophoneVoiceChain.EnableSaturation" xml:space="preserve">
+    <value>Ativar saturação</value>
+  </data>
+  <data name="MicrophoneVoiceChain.SaturationDrive" xml:space="preserve">
+    <value>Drive da saturação (dB)</value>
+  </data>
+  <data name="MicrophoneVoiceChain.Ceiling" xml:space="preserve">
+    <value>Teto do limitador (dBFS)</value>
+  </data>
+  <data name="MicrophoneVoiceChain.SettingsSaved" xml:space="preserve">
+    <value>Ajustes da cadeia de voz salvos neste computador.</value>
+  </data>
   <data name="AdvancedPreview.OneEqualizer" xml:space="preserve">
     <value>Escolha um equalizador por reprodução.</value>
   </data>
@@ -1619,6 +1703,9 @@ Saída: {2}{3}</value>
   </data>
   <data name="StudioSettings.InvalidAdvancedEffects" xml:space="preserve">
     <value>Ajustes dos efeitos avançados ausentes ou incompatíveis.</value>
+  </data>
+  <data name="StudioSettings.InvalidMicrophoneVoiceChain" xml:space="preserve">
+    <value>Ajustes da cadeia de voz do microfone ausentes ou incompatíveis.</value>
   </data>
   <data name="AdvancedPreview.SettingsSaved" xml:space="preserve">
     <value>Ajustes avançados salvos neste computador.</value>

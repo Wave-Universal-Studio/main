@@ -53,11 +53,11 @@ internal sealed class BoundedTestAudio : IDisposable
     public void Seal() { lock (sync) sealedBuffer = true; }
 
     public ClipProvider CreatePlayback(float level, Func<bool> isCurrent, GraphicEqualizerSettings? equalizer = null,
-        PreviewEffectsSettings? effects = null)
+        PreviewEffectsSettings? effects = null, MicrophoneVoiceChainSettings? voice = null)
     {
         if (!float.IsFinite(level) || level is < 0 or > 1) throw new ArgumentOutOfRangeException(nameof(level));
         Seal();
-        return new ClipProvider(this, level, isCurrent, equalizer, effects);
+        return new ClipProvider(this, level, isCurrent, equalizer, effects, voice);
     }
 
     public void Dispose()
@@ -72,21 +72,31 @@ internal sealed class BoundedTestAudio : IDisposable
 
     internal sealed class ClipProvider : IWaveProvider
     {
+        internal const int VoiceBlockFrames = 1024;
         private readonly BoundedTestAudio clip;
         private readonly float level;
         private readonly Func<bool> isCurrent;
         private readonly GraphicEqualizer? equalizer;
         private readonly PreviewEffects? effects;
+        private readonly MicrophoneVoiceChain? voice;
+        private readonly float[]? voiceBlock;
         private long limited;
         private int position;
         public long LimitedSamples => Volatile.Read(ref limited);
-        public long LimiterFrames => effects?.LimiterFrames ?? 0;
-        public long SanitizedSamples => equalizer?.SanitizedSamples ?? effects?.SanitizedSamples ?? 0;
+        public long LimiterFrames => (effects?.LimiterFrames ?? 0) + (voice?.LimitedFrames ?? 0);
+        public long SanitizedSamples => (voice?.SanitizedSamples ?? 0) +
+            (equalizer?.SanitizedSamples ?? effects?.SanitizedSamples ?? 0);
         public WaveFormat WaveFormat => clip.Format;
         public ClipProvider(BoundedTestAudio clip, float level, Func<bool> isCurrent, GraphicEqualizerSettings? settings,
-            PreviewEffectsSettings? advanced)
+            PreviewEffectsSettings? advanced, MicrophoneVoiceChainSettings? voiceChain = null)
         {
             this.clip = clip; this.level = level; this.isCurrent = isCurrent;
+            // A cadeia de voz vem antes do EQ e dos efeitos, como num canal de microfone. Em bypass não entra.
+            if (voiceChain?.IsActive == true)
+            {
+                voice = new(clip.Format.SampleRate, clip.Format.Channels, voiceChain);
+                voiceBlock = new float[VoiceBlockFrames * clip.Format.Channels];
+            }
             if (settings?.Enabled == true) equalizer = new(clip.Format.SampleRate, clip.Format.Channels, settings);
             if (advanced?.Enabled == true)
             {
@@ -101,6 +111,7 @@ internal sealed class BoundedTestAudio : IDisposable
             size -= size % WaveFormat.BlockAlign;
             var destination = buffer[..size];
             clip.samples.AsSpan(position, size).CopyTo(destination);
+            if (voice is not null) ApplyVoiceChain(destination, voice, voiceBlock!);
             if (effects is not null) ApplyEffects(destination, effects);
             else if (WaveFormat.Encoding == WaveFormatEncoding.IeeeFloat)
             {
@@ -129,6 +140,23 @@ internal sealed class BoundedTestAudio : IDisposable
             // A invalidação durante uma leitura também suprime o pacote já copiado.
             if (!isCurrent()) { destination.Clear(); return 0; }
             return size;
+        }
+
+        // Converte o pacote em blocos limitados e preparados na criação, sem alocação durante a leitura.
+        // O nível digital continua sendo aplicado uma única vez, pelo caminho seguinte.
+        private void ApplyVoiceChain(Span<byte> destination, MicrophoneVoiceChain processor, float[] block)
+        {
+            bool floatingPoint = WaveFormat.Encoding == WaveFormatEncoding.IeeeFloat;
+            int sampleSize = floatingPoint ? sizeof(float) : sizeof(short);
+            int blockBytes = block.Length * sampleSize;
+            for (int start = 0; start < destination.Length; start += blockBytes)
+            {
+                var bytes = destination.Slice(start, Math.Min(blockBytes, destination.Length - start));
+                var samples = block.AsSpan(0, bytes.Length / sampleSize);
+                for (int i = 0; i < samples.Length; i++) samples[i] = ReadSample(bytes[(i * sampleSize)..], floatingPoint);
+                processor.Process(samples);
+                for (int i = 0; i < samples.Length; i++) WriteSample(bytes[(i * sampleSize)..], samples[i], floatingPoint);
+            }
         }
 
         private void ApplyEffects(Span<byte> destination, PreviewEffects processor)

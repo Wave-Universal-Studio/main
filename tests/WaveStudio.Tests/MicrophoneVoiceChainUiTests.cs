@@ -1,0 +1,240 @@
+using WaveStudio.Audio;
+using WaveStudio.Audio.Dsp;
+using WaveStudio.Audio.Localization;
+using WaveStudio.Desktop;
+using WaveStudio.Desktop.Settings;
+using Xunit;
+
+namespace WaveStudio.Tests;
+
+// Controles da cadeia de voz F7 no teste de microfone. Áudio e dispositivos são simulados;
+// nenhum teste abre captura ou reprodução física.
+public sealed class MicrophoneVoiceChainUiTests
+{
+    [Fact]
+    public Task NewPanelStartsBypassedWithEveryStageOff() => PreferencesUiTests.OnSta(() =>
+    {
+        using var panel = new MicrophoneVoiceChainPanel();
+        using var host = Show(panel);
+
+        var captured = panel.CapturePreferences();
+        Assert.True(captured.Bypass);
+        Assert.False(captured.IsActive);
+        Assert.False(captured.DeEsser.Enabled);
+        Assert.False(captured.AutomaticGain.Enabled);
+        Assert.False(captured.Dynamics.Gate.Enabled);
+        Assert.False(captured.Dynamics.Compressor.Enabled);
+        Assert.False(captured.Dynamics.Saturation.Enabled);
+        Assert.Equal(0, captured.Dynamics.BoostDb);
+        Assert.True(new MicrophoneVoiceChainPreferences().SameAs(captured));
+        Assert.True(ControlByName<CheckBox>(panel, "Bypass").Checked);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task VisibleEditsReachThePreferencesAndHiddenFieldsArePreserved() => PreferencesUiTests.OnSta(() =>
+    {
+        using var panel = new MicrophoneVoiceChainPanel();
+        using var host = Show(panel);
+        var loaded = Custom();
+        int changes = 0;
+        panel.SettingsChanged += (_, _) => changes++;
+        panel.LoadPreferences(loaded);
+        Assert.Equal(0, changes);
+        Assert.True(loaded.SameAs(panel.CapturePreferences()));
+
+        // A faixa do alvo do AGC acompanha o piso (-60) e o teto (-2) preservados.
+        var target = ControlByName<NumericUpDown>(panel, "AutomaticGainTarget");
+        Assert.Equal(-57, target.Minimum);
+        Assert.Equal(-5, target.Maximum);
+
+        ControlByName<CheckBox>(panel, "Bypass").Checked = false;
+        ControlByName<CheckBox>(panel, "EnableDeEsser").Checked = true;
+        ControlByName<NumericUpDown>(panel, "DeEsserFrequency").Value = 7_500;
+        ControlByName<NumericUpDown>(panel, "DeEsserThreshold").Value = -30;
+        ControlByName<NumericUpDown>(panel, "DeEsserReduction").Value = 9;
+        ControlByName<CheckBox>(panel, "EnableAutomaticGain").Checked = true;
+        target.Value = -20;
+        ControlByName<NumericUpDown>(panel, "AutomaticGainBoost").Value = 6;
+        ControlByName<CheckBox>(panel, "EnableGate").Checked = true;
+        ControlByName<NumericUpDown>(panel, "GateThreshold").Value = -50;
+        ControlByName<NumericUpDown>(panel, "Boost").Value = 3;
+        ControlByName<CheckBox>(panel, "EnableCompressor").Checked = true;
+        ControlByName<NumericUpDown>(panel, "CompressorThreshold").Value = -22;
+        ControlByName<NumericUpDown>(panel, "CompressorRatio").Value = 4;
+        ControlByName<CheckBox>(panel, "EnableSaturation").Checked = true;
+        ControlByName<NumericUpDown>(panel, "SaturationDrive").Value = 10;
+        ControlByName<NumericUpDown>(panel, "Ceiling").Value = -3;
+        Assert.True(changes > 0);
+
+        var result = panel.CapturePreferences();
+        Assert.False(result.Bypass);
+        Assert.True(result.IsActive);
+        Assert.True(result.DeEsser.Enabled);
+        Assert.Equal(7_500, result.DeEsser.FrequencyHz);
+        Assert.Equal(-30, result.DeEsser.ThresholdDb);
+        Assert.Equal(9, result.DeEsser.MaximumReductionDb);
+        Assert.True(result.AutomaticGain.Enabled);
+        Assert.Equal(-20, result.AutomaticGain.TargetDb);
+        Assert.Equal(6, result.AutomaticGain.MaximumBoostDb);
+        Assert.True(result.Dynamics.Gate.Enabled);
+        Assert.Equal(-50, result.Dynamics.Gate.ThresholdDb);
+        Assert.Equal(3, result.Dynamics.BoostDb);
+        Assert.True(result.Dynamics.Compressor.Enabled);
+        Assert.Equal(-22, result.Dynamics.Compressor.ThresholdDb);
+        Assert.Equal(4, result.Dynamics.Compressor.Ratio);
+        Assert.True(result.Dynamics.Saturation.Enabled);
+        Assert.Equal(10, result.Dynamics.Saturation.DriveDb);
+        Assert.Equal(-3, result.Dynamics.CeilingDb);
+
+        // Campos sem controle visível continuam exatamente como foram carregados.
+        Assert.Equal(loaded.DeEsser.Q, result.DeEsser.Q);
+        Assert.Equal(loaded.DeEsser.AttackMs, result.DeEsser.AttackMs);
+        Assert.Equal(loaded.DeEsser.ReleaseMs, result.DeEsser.ReleaseMs);
+        Assert.Equal(loaded.AutomaticGain.ActivityFloorDb, result.AutomaticGain.ActivityFloorDb);
+        Assert.Equal(loaded.AutomaticGain.CeilingDb, result.AutomaticGain.CeilingDb);
+        Assert.Equal(loaded.AutomaticGain.MaximumAttenuationDb, result.AutomaticGain.MaximumAttenuationDb);
+        Assert.Equal(loaded.AutomaticGain.AttenuationMs, result.AutomaticGain.AttenuationMs);
+        Assert.Equal(loaded.AutomaticGain.BoostMs, result.AutomaticGain.BoostMs);
+        Assert.Equal(loaded.Dynamics.Gate.AttackMs, result.Dynamics.Gate.AttackMs);
+        Assert.Equal(loaded.Dynamics.Gate.HoldMs, result.Dynamics.Gate.HoldMs);
+        Assert.Equal(loaded.Dynamics.Gate.ReleaseMs, result.Dynamics.Gate.ReleaseMs);
+        Assert.Equal(loaded.Dynamics.Gate.HysteresisDb, result.Dynamics.Gate.HysteresisDb);
+        Assert.Equal(loaded.Dynamics.Gate.RangeDb, result.Dynamics.Gate.RangeDb);
+        Assert.Equal(loaded.Dynamics.Compressor.AttackMs, result.Dynamics.Compressor.AttackMs);
+        Assert.Equal(loaded.Dynamics.Compressor.ReleaseMs, result.Dynamics.Compressor.ReleaseMs);
+        Assert.Equal(loaded.Dynamics.Compressor.KneeDb, result.Dynamics.Compressor.KneeDb);
+        Assert.Equal(loaded.Dynamics.Compressor.MakeupDb, result.Dynamics.Compressor.MakeupDb);
+        Assert.Equal(loaded.Dynamics.Saturation.InputDb, result.Dynamics.Saturation.InputDb);
+        Assert.Equal(loaded.Dynamics.Saturation.OutputDb, result.Dynamics.Saturation.OutputDb);
+        Assert.Equal(loaded.Dynamics.Saturation.Intensity, result.Dynamics.Saturation.Intensity);
+        Assert.Equal(loaded.Dynamics.Saturation.Mix, result.Dynamics.Saturation.Mix);
+        Assert.Equal(loaded.Dynamics.LimiterReleaseMs, result.Dynamics.LimiterReleaseMs);
+        Assert.Equal(loaded.Dynamics.Bypass, result.Dynamics.Bypass);
+
+        // Recarregar não dispara gravação e devolve os mesmos valores.
+        int before = changes;
+        panel.LoadPreferences(result);
+        Assert.Equal(before, changes);
+        Assert.True(result.SameAs(panel.CapturePreferences()));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task ControlsFitTheMinimumPreviewWidth() => PreferencesUiTests.OnSta(() =>
+    {
+        using var panel = new MicrophoneVoiceChainPanel();
+        using var host = Show(panel);
+        host.ClientSize = new Size(480, 620);
+
+        var area = panel.RectangleToScreen(panel.ClientRectangle);
+        var fields = PreferencesUiTests.Descendants(panel).Where(control => control is CheckBox or NumericUpDown);
+        Assert.All(fields, field =>
+        {
+            Assert.True(field.Visible);
+            var bounds = field.RectangleToScreen(field.ClientRectangle);
+            Assert.True(bounds.Width > 0 && bounds.Height > 0);
+            Assert.True(area.Contains(bounds), field.AccessibleName);
+        });
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task VoiceChainPlaysOnlyOnExplicitClickAfterLeavingBypass() => MicrophoneTestUiTests.OnSta(async (panel, backend) =>
+    {
+        var playVoice = panel.PlayWithVoiceChainButton;
+        Assert.Equal(StudioStrings.Get("MicrophoneVoiceChain.Play"), playVoice.Text);
+        Assert.False(playVoice.Enabled);
+        Assert.Empty(PreferencesUiTests.Descendants(panel).OfType<MicrophoneVoiceChainPanel>());
+        Assert.True(new MicrophoneVoiceChainPreferences().SameAs(panel.CaptureVoiceChainPreferences()!));
+
+        panel.RecordButton.PerformClick();
+        await PreferencesUiTests.PumpUntilAsync(() => panel.Snapshot.State == MicrophoneTestState.Recording);
+        backend.Capture.Emit(4800);
+        backend.Capture.RequestStop();
+        await PreferencesUiTests.PumpUntilAsync(() => panel.PlayButton.Enabled && panel.VoiceChainControlsToggle.Enabled);
+        // Gravação pronta, mas a cadeia segue em bypass: nada para ouvir e nenhuma reprodução iniciada.
+        Assert.False(playVoice.Enabled);
+        Assert.Equal(0, backend.Playback.Starts);
+
+        int notifications = 0;
+        MicrophoneVoiceChainPreferences? last = null;
+        panel.VoiceChainPreferencesChanged += value => { notifications++; last = value; };
+        panel.VoiceChainControlsToggle.Checked = true;
+        var editor = Assert.Single(PreferencesUiTests.Descendants(panel).OfType<MicrophoneVoiceChainPanel>());
+        Assert.Equal(StudioStrings.Get("MicrophoneVoiceChain.Collapse"), panel.VoiceChainControlsToggle.Text);
+        ControlByName<CheckBox>(editor, "EnableAutomaticGain").Checked = true;
+        Assert.False(playVoice.Enabled);
+        ControlByName<CheckBox>(editor, "Bypass").Checked = false;
+        Assert.True(playVoice.Enabled);
+        Assert.Equal(2, notifications);
+        Assert.True(last!.IsActive);
+        Assert.True(last.SameAs(panel.CaptureVoiceChainPreferences()!));
+        Assert.Equal(0, backend.Playback.Starts);
+
+        playVoice.PerformClick();
+        // Durante a reprodução o editor fica bloqueado, como os efeitos avançados.
+        await PreferencesUiTests.PumpUntilAsync(() => panel.Snapshot.State == MicrophoneTestState.Playing && !editor.Enabled);
+        Assert.Equal(1, backend.Playback.Starts);
+        Assert.Equal(StudioStrings.Get("MicrophoneVoiceChain.Processed"), panel.Snapshot.PlaybackMode);
+        backend.Playback.RequestStop();
+        await PreferencesUiTests.PumpUntilAsync(() => panel.PlayButton.Enabled && editor.Enabled);
+
+        // Recolher mantém o painel e os valores; a cadeia volta ao bypass sem tocar áudio.
+        panel.VoiceChainControlsToggle.Checked = false;
+        Assert.Equal(StudioStrings.Get("MicrophoneVoiceChain.Expand"), panel.VoiceChainControlsToggle.Text);
+        Assert.True(playVoice.Enabled);
+        ControlByName<CheckBox>(editor, "Bypass").Checked = true;
+        Assert.False(playVoice.Enabled);
+        Assert.Equal(1, backend.Playback.Starts);
+    });
+
+    [Fact]
+    public Task LoadedPreferencesDriveTheButtonWithoutCreatingTheEditor() => MicrophoneTestUiTests.OnSta(async (panel, backend) =>
+    {
+        var active = new MicrophoneVoiceChainPreferences(false, new(new MicrophoneDeEsserSettings(true)), new(), new());
+        int notifications = 0;
+        panel.VoiceChainPreferencesChanged += _ => notifications++;
+        panel.LoadVoiceChainPreferences(active, canSave: false);
+        Assert.Equal(0, notifications);
+        Assert.Same(active, panel.CaptureVoiceChainPreferences());
+        Assert.Empty(PreferencesUiTests.Descendants(panel).OfType<MicrophoneVoiceChainPanel>());
+
+        panel.RecordButton.PerformClick();
+        await PreferencesUiTests.PumpUntilAsync(() => panel.Snapshot.State == MicrophoneTestState.Recording);
+        backend.Capture.Emit(4800);
+        backend.Capture.RequestStop();
+        await PreferencesUiTests.PumpUntilAsync(() => panel.PlayWithVoiceChainButton.Enabled);
+        Assert.Equal(0, backend.Playback.Starts);
+
+        panel.VoiceChainControlsToggle.Checked = true;
+        var editor = Assert.Single(PreferencesUiTests.Descendants(panel).OfType<MicrophoneVoiceChainPanel>());
+        Assert.True(active.SameAs(editor.CapturePreferences()));
+        Assert.Contains(PreferencesUiTests.Descendants(editor).OfType<Label>(),
+            label => label.Text == StudioStrings.Get("EqualizerPreviewPanel.ArquivoProtegidoAjustesDestaAbertura"));
+        Assert.Equal(0, notifications);
+        Assert.Equal(0, backend.Playback.Starts);
+    });
+
+    private static MicrophoneVoiceChainPreferences Custom() => new(true,
+        new(new MicrophoneDeEsserSettings(false, 5_000, 3, -20, 10, 4, 90)),
+        new(new MicrophoneAutomaticGainSettings(false, -24, -60, 9, 20, -2, 60, 400)),
+        new(new MicrophoneDynamicsSettings(
+            new MicrophoneGateSettings(false, -40, 2, 120, 150, 4, 40),
+            0,
+            new MicrophoneCompressorSettings(false, -16, 2.5, 12, 140, 3, 2),
+            new MicrophoneSaturationSettings(false, 8, 1, -1, .6, .5),
+            -1.5, 120)));
+
+    private static T ControlByName<T>(Control root, string key) where T : Control =>
+        PreferencesUiTests.Descendants(root).OfType<T>()
+            .Single(control => control.AccessibleName == StudioStrings.Get("MicrophoneVoiceChain." + key));
+
+    private static Form Show(Control panel)
+    {
+        var host = new Form { ClientSize = new Size(720, 560), ShowInTaskbar = false, Opacity = 0 };
+        host.Controls.Add(panel);
+        host.Show();
+        return host;
+    }
+}
