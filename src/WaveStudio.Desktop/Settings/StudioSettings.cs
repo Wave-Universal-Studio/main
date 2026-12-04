@@ -29,7 +29,7 @@ internal sealed record EndpointPreference([property: JsonRequired] string Endpoi
 
 internal sealed record StudioSettings
 {
-    public const int CurrentVersion = 6;
+    public const int CurrentVersion = 7;
     public int SchemaVersion { get; init; } = CurrentVersion;
     [JsonRequired] public string Language { get; init; } = StudioLanguage.PortugueseBrazil;
     public SelectionPreference Playback { get; init; } = new();
@@ -40,6 +40,7 @@ internal sealed record StudioSettings
     [JsonRequired] public EqualizerPreviewPreferences EqualizerPreview { get; init; } = new();
     [JsonRequired] public AdvancedEffectsPreferences AdvancedEffects { get; init; } = new();
     // Esquema 6: cadeia de voz F7 do teste de microfone, em bypass e com todas as etapas desligadas por padrão.
+    // Esquema 7: a mesma cadeia passa a gravar a redução de ruído (desligada por padrão), nunca o perfil.
     [JsonRequired] public MicrophoneVoiceChainPreferences MicrophoneVoiceChain { get; init; } = new();
 
     public StudioSettings WithEndpoint(EndpointPreference preference) => this with
@@ -79,7 +80,7 @@ internal static class SettingsJson
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("schemaVersion", out var version)
             || version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out int number))
             throw new InvalidDataException(StudioStrings.Get("StudioSettings.AConfiguracaoPrecisaInformarSchemaVersion"));
-        if (number is not (1 or 2 or 3 or 4 or 5 or StudioSettings.CurrentVersion)) throw new NotSupportedException(StudioStrings.Get("StudioSettings.VersaoDeConfiguracaoIncompativelArquivo"));
+        if (number is not (1 or 2 or 3 or 4 or 5 or 6 or StudioSettings.CurrentVersion)) throw new NotSupportedException(StudioStrings.Get("StudioSettings.VersaoDeConfiguracaoIncompativelArquivo"));
         CheckDuplicateProperties(root);
         // Desde a v5 os efeitos avançados são gravados completos; a v5 continua validada antes de migrar.
         if (number >= 5) ValidateAdvancedEffectsShape(root);
@@ -92,7 +93,11 @@ internal static class SettingsJson
                 throw new InvalidDataException(StudioStrings.Get("EqualizerPreferences.IncompatibleMode"));
             if (number < 5 && root.TryGetProperty("advancedEffects", out _))
                 throw new InvalidDataException(StudioStrings.Get("StudioSettings.InvalidAdvancedEffects"));
-            if (root.TryGetProperty("microphoneVoiceChain", out _))
+            if (number < 6 && root.TryGetProperty("microphoneVoiceChain", out _))
+                throw new InvalidDataException(StudioStrings.Get("StudioSettings.InvalidMicrophoneVoiceChain"));
+            // A v6 não grava a redução de ruído; um arquivo v6 que já a traga não é aceito.
+            if (number == 6 && root.TryGetProperty("microphoneVoiceChain", out var voiceChain) &&
+                voiceChain.ValueKind == JsonValueKind.Object && voiceChain.TryGetProperty("noiseSuppression", out _))
                 throw new InvalidDataException(StudioStrings.Get("StudioSettings.InvalidMicrophoneVoiceChain"));
             // Migra em memória. SettingsStore conserva o arquivo original até a primeira gravação válida.
             using var migrated = new MemoryStream();
@@ -107,6 +112,18 @@ internal static class SettingsJson
                         // Na v1, a omissão de X/Y significava zero. Preenche explicitamente esses valores padrão do formato anterior.
                         writer.WritePropertyName("window");
                         JsonSerializer.Serialize(writer, property.Value.Deserialize<WindowPlacement>(LegacyWindowOptions), Options);
+                    }
+                    else if (number == 6 && property.Name == "microphoneVoiceChain" &&
+                             property.Value.ValueKind == JsonValueKind.Object)
+                    {
+                        // Copia a cadeia v6 como está e acrescenta a redução de ruído desligada.
+                        // Os demais campos continuam obrigatórios e são validados na desserialização.
+                        writer.WritePropertyName("microphoneVoiceChain");
+                        writer.WriteStartObject();
+                        foreach (var field in property.Value.EnumerateObject()) field.WriteTo(writer);
+                        writer.WritePropertyName("noiseSuppression");
+                        JsonSerializer.Serialize(writer, new MicrophoneNoiseSuppressionPreferences(), Options);
+                        writer.WriteEndObject();
                     }
                     else property.WriteTo(writer);
                 }
@@ -126,9 +143,12 @@ internal static class SettingsJson
                     writer.WritePropertyName("advancedEffects");
                     JsonSerializer.Serialize(writer, new AdvancedEffectsPreferences(), Options);
                 }
-                // A cadeia de voz entra desligada e em bypass; nada é reproduzido nem processado na migração.
-                writer.WritePropertyName("microphoneVoiceChain");
-                JsonSerializer.Serialize(writer, new MicrophoneVoiceChainPreferences(), Options);
+                if (number < 6)
+                {
+                    // A cadeia de voz entra desligada e em bypass; nada é reproduzido nem processado na migração.
+                    writer.WritePropertyName("microphoneVoiceChain");
+                    JsonSerializer.Serialize(writer, new MicrophoneVoiceChainPreferences(), Options);
+                }
                 writer.WriteEndObject();
             }
             payload = migrated.ToArray();

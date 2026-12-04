@@ -1539,7 +1539,7 @@ Output: {2}{3}</value>
     <value>Use recording as noise profile</value>
   </data>
   <data name="MicrophoneVoiceChain.NoiseProfileInstructions" xml:space="preserve">
-    <value>To create the profile, record 1 to 3 seconds without speaking, with the room as usual, and click Use recording as noise profile. That recording is discarded and the profile stays in memory only until you clear the test, change the microphone or close. Noise reduction is not saved in the preferences.</value>
+    <value>To create the profile, record 1 to 3 seconds without speaking, with the room as usual, and click Use recording as noise profile. That recording is discarded and the profile stays in memory only until you clear the test, change the microphone or close. Enable and maximum reduction are saved with the chain; the profile is never saved.</value>
   </data>
   <data name="MicrophoneVoiceChain.NoiseProfileNone" xml:space="preserve">
     <value>Noise profile: none.</value>

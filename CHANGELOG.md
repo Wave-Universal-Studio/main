@@ -2,6 +2,13 @@
 
 ## Em desenvolvimento
 
+### Redução de ruído nas preferências (F7, [PR #40](https://github.com/Wave-Universal-Studio/main/pull/40))
+
+- Esquema 7: `microphoneVoiceChain.noiseSuppression` grava **Ativar redução de ruído** e **Redução máxima de ruído (dB)** com o mesmo salvamento das outras etapas da cadeia. O perfil de ruído continua só em memória e nunca vai para o arquivo.
+- O esquema 6 migra preservando a cadeia e acrescentando a redução desligada (12 dB); os esquemas 1 a 5 recebem a cadeia em bypass. O original só é trocado, com backup, na primeira gravação válida.
+- Uma redução salva como ligada fica fora da reprodução até um novo perfil, com o aviso já existente; ligar só a redução continua sem liberar **Ouvir com cadeia de voz** sem perfil. Texto da instrução atualizado em pt-BR, en-US e es-ES.
+- A PR #39 (controles do perfil de ruído) foi integrada em `4676973`; CI da main 47401126644 com 1.303 comuns por configuração.
+
 ### Controles do perfil de ruído no teste de microfone (F7, [PR #39](https://github.com/Wave-Universal-Studio/main/pull/39))
 
 - O painel da cadeia de voz ganha a seção **Redução de ruído**: ativar redução, redução máxima (0–24 dB, padrão 12), instrução para gravar de 1 a 3 s sem falar, botão **Usar gravação como perfil de ruído** e o estado do perfil em memória, em pt-BR, en-US e es-ES.

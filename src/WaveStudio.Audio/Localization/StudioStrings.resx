@@ -1537,7 +1537,7 @@ Saída: {2}{3}</value>
     <value>Usar gravação como perfil de ruído</value>
   </data>
   <data name="MicrophoneVoiceChain.NoiseProfileInstructions" xml:space="preserve">
-    <value>Para criar o perfil, grave de 1 a 3 segundos sem falar, com o ambiente como de costume, e clique em Usar gravação como perfil de ruído. Essa gravação é descartada e o perfil fica só em memória até limpar o teste, trocar o microfone ou fechar. A redução de ruído não é salva nas preferências.</value>
+    <value>Para criar o perfil, grave de 1 a 3 segundos sem falar, com o ambiente como de costume, e clique em Usar gravação como perfil de ruído. Essa gravação é descartada e o perfil fica só em memória até limpar o teste, trocar o microfone ou fechar. Ativar e a redução máxima são salvos com a cadeia; o perfil nunca é salvo.</value>
   </data>
   <data name="MicrophoneVoiceChain.NoiseProfileNone" xml:space="preserve">
     <value>Perfil de ruído: nenhum.</value>
