@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### Sincronização após a PR #42 (documentação)
+
+- A PR #42 (testes de UI do `MainForm` em coleção serial) foi integrada em `19df934`; [CI da main](https://github.com/Wave-Universal-Studio/main/actions/runs/47434205644) com 1.313 comuns aprovados em Debug e Release, 0 falhas, dez Explicit excluídos. Sem mudança de código.
+
 ### Testes de UI do MainForm fora da fase paralela ([PR #42](https://github.com/Wave-Universal-Studio/main/pull/42))
 
 - Nova coleção xUnit `MainForm UI` (`DisableParallelization = true`) para as 7 classes que abrem o `MainForm` inteiro; prazos, asserções e código de produção não mudam. Na medição por teste, o máximo desses testes caiu de 7,8–23,2 s para 3,2–5,5 s (prazo do `OnSta`: 20 s).
