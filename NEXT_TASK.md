@@ -19,7 +19,7 @@ O [teste de microfone](docs/EQ_PREVIEW.md) aplica efeitos em PCM e restaura o es
 
 ## Fase 7 — recuperação das branches publicadas (04/12/2026)
 
-A dinâmica de microfone (45b7cc7) está na [PR #31](https://github.com/Wave-Universal-Studio/main/pull/31), com [CI 47290578899](https://github.com/Wave-Universal-Studio/main/actions/runs/47290578899) verde no código `e9cf49f` (1.212 por configuração). Próximo incremento F7: abrir PR para `codex/f7-mic-noise-20261202` (a6134ba) no mesmo padrão: merge da main, revisão adversarial e CI Windows x64. Depois, ligar as cadeias ao teste de microfone com bypass inicial e desligadas por padrão. O AEC exige uma referência real alinhada. A audição física fica pendente para o PC do proprietário.
+A dinâmica de microfone (45b7cc7) foi integrada pela [PR #31](https://github.com/Wave-Universal-Studio/main/pull/31) em 82aaf6e, com [CI 47290578899](https://github.com/Wave-Universal-Studio/main/actions/runs/47290578899) verde no código `e9cf49f` (1.212 por configuração). A recuperação de `codex/f7-mic-noise-20261202` (a6134ba: AGC, de-esser, eco alinhado e ruído estacionário) está na [PR #32](https://github.com/Wave-Universal-Studio/main/pull/32), no mesmo padrão (merge da main 82aaf6e, revisão adversarial e CI Windows x64). Próximo incremento F7 depois dela: ligar as cadeias ao teste de microfone com bypass inicial e desligadas por padrão. O AEC exige uma referência real alinhada. A audição física fica pendente para o PC do proprietário.
 
 ## Faixa local prioritária — F2/F3 (01/12/2026)
 
