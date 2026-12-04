@@ -127,13 +127,21 @@ internal sealed class MicrophoneStationaryNoiseSuppressor
 
     public void Reset()
     {
+        ResetStream();
+        Array.Clear(noisePower);
+        Array.Clear(calibration);
+        hopPosition = calibrationPosition = calibrationWindows = 0;
+    }
+
+    // Reinicia somente o sinal (janelas, sobreposição e ganhos) numa descontinuidade,
+    // preservando o perfil de ruído já aprendido. Chame no mesmo dono de Process.
+    public void ResetStream()
+    {
         Array.Clear(input);
         Array.Clear(output);
         Array.Clear(overlap);
-        Array.Clear(noisePower);
-        Array.Clear(calibration);
         Array.Fill(binGains, 1);
-        hopPosition = calibrationPosition = calibrationWindows = 0;
+        hopPosition = 0;
         hasPreviousHop = false;
     }
 }

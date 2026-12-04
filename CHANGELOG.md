@@ -2,8 +2,15 @@
 
 ## Em desenvolvimento
 
+### Perfil de ruído do teste de microfone (F7, [PR #38](https://github.com/Wave-Universal-Studio/main/pull/38))
+
+- Uma gravação explícita sem fala do teste de microfone pode virar perfil de ruído (até 3 s, só em memória, zerado ao descartar). O clipe é descartado em seguida e o perfil some ao limpar, trocar a seleção ou encerrar o teste.
+- A cadeia de voz ganha a redução de ruído estacionário antes de de-esser, AGC e dinâmica, desligada por padrão. Sem perfil compatível a etapa sai da cadeia e a mensagem avisa; com ela, a prévia ganha a latência da janela espectral (cerca de 10,7 ms a 48 kHz).
+- Sem UI nem preferências neste incremento; validação só com PCM sintético e backend simulado no CI Windows x64.
+
 ### Fontes WASAPI e monitor Personal
 
+- Integrada na `main` em `f0d6db9` (#30) com CI verde em Debug e Release no SHA final 1c475dc; CI da main 47380190609 com 1.292 comuns por configuração. Aceite físico pendente.
 - O CI Windows x64 usa prazo global de 330 s na regressão comum. A `main` já atingia 2m45s no Debug com o limite anterior de 165 s; os testes e critérios não mudaram.
 - Diagnóstico da intermitência Release (runs 47282470717 e 47283542659): os testes de UI do `MainForm` chegam perto do prazo de 20 s do `OnSta` também na `main` em runner lento; a hipótese de contenção pelas classes novas foi refutada. Sem mudança de código, testes ou prazos.
 - Incorpora a `main` 98c4899 (passagem documental após interrupção do Codex) sem perder o histórico de nenhum dos lados.

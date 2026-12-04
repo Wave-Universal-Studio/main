@@ -11,6 +11,9 @@ public sealed record MicrophoneTestSnapshot(MicrophoneTestState State, TimeSpan 
     bool ShutdownPending = false, string? PrimaryError = null, string? CleanupError = null)
 {
     public long LimiterFrames { get; init; }
+    // Duração do perfil de ruído em memória (null sem perfil) e se a gravação atual pode virar perfil.
+    public TimeSpan? NoiseProfileDuration { get; init; }
+    public bool CanLearnNoiseProfile { get; init; }
 }
 
 internal delegate void TestAudioData(ReadOnlySpan<byte> data);

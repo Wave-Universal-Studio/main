@@ -10,6 +10,8 @@ Atualização 04/12/2026, 16h30 UTC: PR #30 com a main aa1c70f incorporada, aind
 
 Atualização 04/12/2026, 16h45 UTC: PR #30 — construção tardia das seções Personal em `7c1cc58`: a reprodução Personal e a sonda por processo (cerca de 22 controles) só são criadas na primeira ativação da aba Roteamento (`SetActive(true)`, via `EnsurePersonalExtras`), já com o estado atual; testes, prazos e critérios não mudaram. Medição com o mesmo teste de diagnóstico, só na branch descartável `claude/diag-pr30-construcao-tardia` ([47377728606](https://github.com/Wave-Universal-Studio/main/actions/runs/47377728606), 4 jobs Release): normalizado pela fase da aba Testar microfone, o construtor do `ExternalRouteReadinessPanel` volta de ≈1,07 para ≈0,59–0,64 (main ≈0,62) e a abertura completa do `MainForm` volta ao nível da main; a primeira ativação da aba Roteamento passa a absorver o custo (≈+8% nessa fase). CI da PR em `7c1cc58` ([47377721678](https://github.com/Wave-Universal-Studio/main/actions/runs/47377721678)): Debug e Release verdes, 1.292 aprovados, 0 falhas, 10 Explicit excluídos (Debug 3m04s210, Release 2m29s635), restore locked auditado e builds com 0 avisos.
 
+Atualização 04/12/2026, 17h50 UTC: PR #30 integrada em `f0d6db9` (squash às 16:48 UTC); [CI da main](https://github.com/Wave-Universal-Studio/main/actions/runs/47380190609) verde em Debug e Release, 1.292 comuns aprovados por configuração, 0 falhas, dez Explicit excluídos, 0 avisos. Monitor Personal e sonda por processo seguem com aceite físico pendente. F7: [PR #38](https://github.com/Wave-Universal-Studio/main/pull/38) com o perfil de ruído em memória e a redução de ruído na cadeia de voz (núcleo, sem UI), validação no CI Windows x64.
+
 
 Atualizado em 04/12/2026.
 

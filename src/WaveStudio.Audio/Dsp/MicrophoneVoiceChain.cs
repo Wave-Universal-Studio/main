@@ -81,6 +81,28 @@ internal sealed class MicrophoneAutomaticGainSettings
         MaximumBoostDb, MaximumAttenuationDb, CeilingDb, AttenuationMs, BoostMs);
 }
 
+// Ajustes imutáveis da redução de ruído estacionário. A etapa só atua com um perfil de ruído
+// compatível, aprendido de um trecho sem fala gravado por clique explícito (MicrophoneNoiseProfile).
+internal sealed class MicrophoneNoiseSuppressionSettings
+{
+    internal static MicrophoneNoiseSuppressionSettings Off { get; } = new(false);
+
+    internal bool Enabled { get; }
+    internal double MaximumReductionDb { get; }
+
+    // Sem redução máxima a etapa apenas atrasaria o sinal; ela fica fora da cadeia.
+    internal bool IsActive => Enabled && MaximumReductionDb > 0;
+
+    internal MicrophoneNoiseSuppressionSettings(bool enabled, double maximumReductionDb = 12)
+    {
+        PreviewDsp.ValidateRange(maximumReductionDb, 0, 24);
+        Enabled = enabled;
+        MaximumReductionDb = maximumReductionDb;
+    }
+
+    internal MicrophoneStationaryNoiseSuppressor Create(int sampleRate) => new(sampleRate, MaximumReductionDb);
+}
+
 // Configuração da cadeia de voz. Na primeira abertura todas as etapas estão desligadas
 // e a própria cadeia começa em bypass; ligar uma etapa não basta sem retirar o bypass.
 internal sealed class MicrophoneVoiceChainSettings
@@ -90,29 +112,39 @@ internal sealed class MicrophoneVoiceChainSettings
     internal MicrophoneDeEsserSettings DeEsser { get; }
     internal MicrophoneAutomaticGainSettings AutomaticGain { get; }
     internal MicrophoneDynamicsSettings Dynamics { get; }
+    internal MicrophoneNoiseSuppressionSettings NoiseSuppression { get; }
     internal bool Bypass { get; }
     internal bool IsActive { get; }
 
     internal MicrophoneVoiceChainSettings(MicrophoneDeEsserSettings? deEsser = null,
         MicrophoneAutomaticGainSettings? automaticGain = null, MicrophoneDynamicsSettings? dynamics = null,
-        bool bypass = true)
+        bool bypass = true, MicrophoneNoiseSuppressionSettings? noiseSuppression = null)
     {
         DeEsser = deEsser ?? MicrophoneDeEsserSettings.Off;
         AutomaticGain = automaticGain ?? MicrophoneAutomaticGainSettings.Off;
         Dynamics = dynamics ?? MicrophoneDynamicsSettings.Off;
+        NoiseSuppression = noiseSuppression ?? MicrophoneNoiseSuppressionSettings.Off;
         Bypass = bypass;
-        IsActive = !bypass && (DeEsser.IsActive || AutomaticGain.IsActive || Dynamics.IsActive);
+        IsActive = !bypass && (NoiseSuppression.IsActive || DeEsser.IsActive || AutomaticGain.IsActive ||
+            Dynamics.IsActive);
     }
+
+    // Mesma configuração sem a redução de ruído, para quando não há perfil compatível.
+    internal MicrophoneVoiceChainSettings WithoutNoiseSuppression() =>
+        NoiseSuppression.Enabled ? new MicrophoneVoiceChainSettings(DeEsser, AutomaticGain, Dynamics, Bypass) : this;
 }
 
-// Ordem fixa: de-esser sobre a voz captada, AGC para nivelar e, por último, a dinâmica F7
-// (gate, boost, compressor, saturação e limitador), de modo que o teto final é sempre o do limitador.
-// De-esser e AGC são componentes mono: em estéreo cada canal recebe uma instância própria, sem vínculo.
+// Ordem fixa: redução de ruído estacionário (quando há perfil), de-esser sobre a voz captada,
+// AGC para nivelar e, por último, a dinâmica F7 (gate, boost, compressor, saturação e limitador),
+// de modo que o teto final é sempre o do limitador e o AGC não realça o ruído já reduzido.
+// Ruído, de-esser e AGC são componentes mono: em estéreo cada canal recebe uma instância própria, sem vínculo.
 // Uma instância por reprodução ou fluxo; o mesmo owner chama Process e Reset em série.
-// Sem latência adicional: as três etapas trabalham amostra a amostra, sem lookahead.
+// De-esser, AGC e dinâmica trabalham amostra a amostra, sem lookahead; só a redução de ruído
+// acrescenta a latência fixa da sua janela espectral (LatencyFrames).
 internal sealed class MicrophoneVoiceChain
 {
     private readonly int channels;
+    private readonly MicrophoneStationaryNoiseSuppressor[]? noiseSuppressors;
     private readonly MicrophoneDeEsser[]? deEssers;
     private readonly MicrophoneAutomaticGain[]? automaticGains;
     private readonly MicrophoneDynamics? dynamics;
@@ -121,15 +153,34 @@ internal sealed class MicrophoneVoiceChain
 
     internal long SanitizedSamples => Volatile.Read(ref sanitized);
     internal long LimitedFrames => Volatile.Read(ref limitedFrames);
-    internal int LatencyFrames => 0;
+    internal int LatencyFrames => noiseSuppressors?[0].LatencyFrames ?? 0;
 
-    internal MicrophoneVoiceChain(int sampleRate, int channels, MicrophoneVoiceChainSettings settings)
+    // O perfil só é lido aqui: cada supressor guarda a própria cópia aprendida, e o dono pode
+    // descartar o perfil depois sem afetar esta instância.
+    internal MicrophoneVoiceChain(int sampleRate, int channels, MicrophoneVoiceChainSettings settings,
+        MicrophoneNoiseProfile? noiseProfile = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         PreviewDsp.RequireSampleRate(sampleRate);
         if (channels is not (1 or 2)) throw new NotSupportedException();
         this.channels = channels;
         if (!settings.IsActive) return;
+
+        if (settings.NoiseSuppression.IsActive)
+        {
+            // Sem perfil compatível a etapa falha fechada; o chamador decide retirá-la e avisar.
+            if (noiseProfile is null || !noiseProfile.Matches(sampleRate, channels))
+                throw new ArgumentException("A redução de ruído exige um perfil compatível.", nameof(noiseProfile));
+            noiseSuppressors = new MicrophoneStationaryNoiseSuppressor[channels];
+            for (int channel = 0; channel < channels; channel++)
+            {
+                var stage = settings.NoiseSuppression.Create(sampleRate);
+                noiseProfile.Teach(stage, channel);
+                if (!stage.HasNoiseProfile)
+                    throw new ArgumentException("O perfil de ruído está incompleto.", nameof(noiseProfile));
+                noiseSuppressors[channel] = stage;
+            }
+        }
 
         if (settings.DeEsser.IsActive)
         {
@@ -160,15 +211,18 @@ internal sealed class MicrophoneVoiceChain
             Interlocked.Increment(ref sanitized);
         }
 
+        if (noiseSuppressors is not null)
+            ProcessPerChannel(interleaved, noiseSuppressors, static (stage, span) => stage.Process(span));
         if (deEssers is not null) ProcessPerChannel(interleaved, deEssers, static (stage, span) => stage.Process(span));
         if (automaticGains is not null)
             ProcessPerChannel(interleaved, automaticGains, static (stage, span) => stage.Process(span));
         if (dynamics is not null) Interlocked.Add(ref limitedFrames, dynamics.Process(interleaved).LimitedFrames);
     }
 
-    // Reinicia numa descontinuidade, fora do processamento de um bloco.
+    // Reinicia numa descontinuidade, fora do processamento de um bloco. O perfil de ruído aprendido continua.
     internal void Reset()
     {
+        if (noiseSuppressors is not null) foreach (var stage in noiseSuppressors) stage.ResetStream();
         if (deEssers is not null) foreach (var stage in deEssers) stage.Reset();
         if (automaticGains is not null) foreach (var stage in automaticGains) stage.Reset();
         dynamics?.Reset();

@@ -24,7 +24,7 @@ public sealed class MicrophoneTestSession : IAsyncDisposable
             var snapshot = Volatile.Read(ref latest);
             return Volatile.Read(ref stopping) && !completion.Task.IsCompleted
                 ? snapshot with { State = MicrophoneTestState.Stopping, CanRecord = false, CanPlay = false,
-                    ShutdownPending = true, ResourcesRetained = true,
+                    CanLearnNoiseProfile = false, ShutdownPending = true, ResourcesRetained = true,
                     Message = StudioStrings.Get("MicrophoneTestSession.EncerramentoAindaNaoConfirmadoRecursos") + snapshot.Message }
                 : snapshot;
         }
@@ -71,6 +71,9 @@ public sealed class MicrophoneTestSession : IAsyncDisposable
         return Submit((target, value, requested) =>
             target.Play(value, digitalLevel, clock.Elapsed, requested, equalizer, effects, voice));
     }
+    // Transforma a gravação atual, feita sem fala, no perfil de ruído em memória da cadeia de voz.
+    internal Task LearnNoiseProfileAsync() =>
+        Submit((target, value, requested) => target.LearnNoiseProfile(value, requested));
     public Task StopAsync() => Submit((target, _, _) => target.Stop(), cancel: true);
     public Task ClearAsync() => Submit((target, _, _) => target.Clear(), cancel: true);
 
@@ -147,7 +150,7 @@ public sealed class MicrophoneTestSession : IAsyncDisposable
         {
             Interlocked.Increment(ref revision);
             Volatile.Write(ref latest, latest with { State = MicrophoneTestState.Error, CanRecord = false, CanPlay = false,
-                ResourcesRetained = true, ShutdownPending = true, PrimaryError = error.GetType().Name,
+                CanLearnNoiseProfile = false, ResourcesRetained = true, ShutdownPending = true, PrimaryError = error.GetType().Name,
                 Message = StudioStrings.Get("MicrophoneTestSession.OWorkerFalhouEncerramentoNao") + error.GetType().Name });
             completion.TrySetException(error);
         }
