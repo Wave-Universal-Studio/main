@@ -593,3 +593,16 @@ Revisor: a sessão Claude agendada que abriu a PR (revisão independente continu
 - Contagem nova: 5 `Fact`, explicando 1.261 → 1.266.
 
 Parecer: sem problema bloqueante. Audição física e reabertura do app no PC continuam pendentes.
+
+## 04/12/2026 — revisão da PR #36 (F7, cadeia de voz seguida de EQ ou efeitos)
+
+Revisor: a sessão Claude agendada que abriu a PR (revisão independente continua bem-vinda), sem compilação ou teste local (ambiente Linux sem .NET). Escopo: `MicrophoneTestPanel`, 5 chaves nas três culturas e um `Fact` novo em `MicrophoneVoiceChainUiTests`. Motor, sessão e `BoundedTestAudio` não mudaram: `PlayWithVoiceChainAsync` já aceitava EQ gráfico ou efeitos depois da cadeia desde a PR #33.
+
+- Padrão seguro: o seletor começa em “somente a cadeia” a cada abertura e não é persistido; nada muda no esquema 6. Trocar a escolha só reavalia o estado dos botões, sem abrir captura ou reprodução (teste confere `Playback.Starts` antes de cada clique).
+- Exclusividade: a escolha passa no máximo um entre EQ gráfico e efeitos avançados, então o `ArgumentException` de “um equalizador por reprodução” do `ClipProvider` não é alcançável por esta UI; o teste deixa o EQ gráfico ligado ao ouvir com efeitos e confere que o modo é o dos efeitos.
+- Etapa desligada: com EQ gráfico escolhido e desativado, ou efeitos escolhidos sem efeito ativo (`HasEffects`, a mesma regra de **Ouvir com efeitos avançados**), o botão fica bloqueado e o aviso aparece (teste). Se a etapa for desligada entre o último tique de 100 ms e o clique, o motor toca só a cadeia e o modo informa isso com honestidade; é a mesma janela que **Ouvir com EQ** já tinha.
+- Bloqueio: o seletor segue a mesma habilitação do painel da cadeia (desabilitado durante gravação, reprodução, operação pendente ou antes de carregar as preferências; teste aguarda a condição na reprodução).
+- Limitações: layout do seletor não verificado a 480 px por teste próprio (linha com quebra automática, como as demais do painel); sem teste de `MainForm` inteiro, pela mesma razão da PR #35.
+- Contagem nova: 1 `Fact`, explicando 1.266 → 1.267.
+
+Parecer: sem problema bloqueante. Audição física das combinações no PC continua pendente.

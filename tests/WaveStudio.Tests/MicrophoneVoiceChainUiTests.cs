@@ -216,6 +216,76 @@ public sealed class MicrophoneVoiceChainUiTests
         Assert.Equal(0, backend.Playback.Starts);
     });
 
+    [Fact]
+    public Task VoiceChainCanBeFollowedByOneChosenStageOnExplicitClick() => MicrophoneTestUiTests.OnSta(async (panel, backend) =>
+    {
+        var follow = panel.VoiceChainFollowSelector;
+        var hint = panel.VoiceChainFollowHint;
+        var playVoice = panel.PlayWithVoiceChainButton;
+        Assert.Equal(ComboBoxStyle.DropDownList, follow.DropDownStyle);
+        Assert.Equal(new[]
+            {
+                StudioStrings.Get("MicrophoneVoiceChain.FollowNone"),
+                StudioStrings.Get("MicrophoneVoiceChain.FollowEqualizer"),
+                StudioStrings.Get("MicrophoneVoiceChain.FollowEffects")
+            },
+            follow.Items.Cast<string>());
+        Assert.Equal(0, follow.SelectedIndex);
+        Assert.Equal("", hint.Text);
+
+        var active = new MicrophoneVoiceChainPreferences(false, new(new MicrophoneDeEsserSettings(true)), new(), new());
+        panel.LoadVoiceChainPreferences(active, canSave: false);
+        panel.RecordButton.PerformClick();
+        await PreferencesUiTests.PumpUntilAsync(() => panel.Snapshot.State == MicrophoneTestState.Recording);
+        backend.Capture.Emit(4800);
+        backend.Capture.RequestStop();
+        await PreferencesUiTests.PumpUntilAsync(() => playVoice.Enabled && follow.Enabled);
+        Assert.Equal(0, backend.Playback.Starts);
+
+        // EQ gráfico escolhido, mas desligado: botão bloqueado, aviso visível e nenhuma reprodução.
+        follow.SelectedIndex = 1;
+        Assert.False(playVoice.Enabled);
+        Assert.Equal(StudioStrings.Get("MicrophoneVoiceChain.FollowInactive"), hint.Text);
+        panel.Equalizer.Activate.Checked = true;
+        await PreferencesUiTests.PumpUntilAsync(() => playVoice.Enabled);
+        Assert.Equal("", hint.Text);
+        Assert.Equal(0, backend.Playback.Starts);
+        playVoice.PerformClick();
+        await PreferencesUiTests.PumpUntilAsync(() => panel.Snapshot.State == MicrophoneTestState.Playing && !follow.Enabled);
+        Assert.Equal(1, backend.Playback.Starts);
+        Assert.Equal(StudioStrings.Format("MicrophoneVoiceChain.Combined", StudioStrings.Get("MicrophoneTestEngine.ProcessadoComEQ")),
+            panel.Snapshot.PlaybackMode);
+        backend.Playback.RequestStop();
+        await PreferencesUiTests.PumpUntilAsync(() => panel.PlayButton.Enabled && follow.Enabled);
+
+        // Efeitos avançados exigem efeito ativo; o EQ gráfico ligado não entra na mesma reprodução.
+        follow.SelectedIndex = 2;
+        Assert.False(playVoice.Enabled);
+        Assert.Equal(StudioStrings.Get("MicrophoneVoiceChain.FollowInactive"), hint.Text);
+        panel.LoadAdvancedPreferences(new AdvancedEffectsPreferences(ParametricEqualizerSettings.Off, CompressorSettings.Off,
+            new LimiterSettings(true)), canSave: false);
+        Assert.True(playVoice.Enabled);
+        Assert.Equal("", hint.Text);
+        Assert.Equal(1, backend.Playback.Starts);
+        playVoice.PerformClick();
+        await PreferencesUiTests.PumpUntilAsync(() => panel.Snapshot.State == MicrophoneTestState.Playing);
+        Assert.Equal(2, backend.Playback.Starts);
+        Assert.Equal(StudioStrings.Format("MicrophoneVoiceChain.Combined", StudioStrings.Get("AdvancedPreview.Processed")),
+            panel.Snapshot.PlaybackMode);
+        backend.Playback.RequestStop();
+        await PreferencesUiTests.PumpUntilAsync(() => panel.PlayButton.Enabled && follow.Enabled);
+
+        // De volta a "somente a cadeia": nem o EQ ligado nem os efeitos entram.
+        follow.SelectedIndex = 0;
+        Assert.True(playVoice.Enabled);
+        playVoice.PerformClick();
+        await PreferencesUiTests.PumpUntilAsync(() => panel.Snapshot.State == MicrophoneTestState.Playing);
+        Assert.Equal(3, backend.Playback.Starts);
+        Assert.Equal(StudioStrings.Get("MicrophoneVoiceChain.Processed"), panel.Snapshot.PlaybackMode);
+        backend.Playback.RequestStop();
+        await PreferencesUiTests.PumpUntilAsync(() => panel.PlayButton.Enabled);
+    });
+
     private static MicrophoneVoiceChainPreferences Custom() => new(true,
         new(new MicrophoneDeEsserSettings(false, 5_000, 3, -20, 10, 4, 90)),
         new(new MicrophoneAutomaticGainSettings(false, -24, -60, 9, 20, -2, 60, 400)),
