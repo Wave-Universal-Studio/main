@@ -6,11 +6,13 @@ namespace WaveStudio.Desktop;
 
 internal sealed partial class ExternalRouteReadinessPanel
 {
-    private readonly Button startLive = NewPersonalButton("LiveStart");
-    private readonly Button stopLive = NewPersonalButton("LiveStop");
-    private readonly CheckBox bypassLive = new() { AutoSize = true, Checked = true, Text = PersonalText("LiveBypass") };
-    private readonly ComboBox liveMode = NewChoice(PersonalText("LiveMode"));
-    private readonly Label liveStatus = NewLabel(PersonalText("LiveReady"));
+    // Criados só em BuildPersonalPlayback, na primeira ativação da aba Roteamento (EnsurePersonalExtras).
+    // Antes disso nenhum caminho os lê: as atualizações retornam cedo e o início exige o clique em startLive.
+    private Button startLive = null!;
+    private Button stopLive = null!;
+    private CheckBox bypassLive = null!;
+    private ComboBox liveMode = null!;
+    private Label liveStatus = null!;
     private readonly System.Windows.Forms.Timer liveTimer = new() { Interval = 250 };
     private GraphicEqualizerSettings? savedGraphic;
     private PreviewEffectsSettings? savedAdvanced;
@@ -22,6 +24,11 @@ internal sealed partial class ExternalRouteReadinessPanel
 
     private Control BuildPersonalPlayback()
     {
+        startLive = NewPersonalButton("LiveStart");
+        stopLive = NewPersonalButton("LiveStop");
+        bypassLive = new() { AutoSize = true, Checked = true, Text = PersonalText("LiveBypass") };
+        liveMode = NewChoice(PersonalText("LiveMode"));
+        liveStatus = NewLabel(PersonalText("LiveReady"));
         var layout = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, Dock = DockStyle.Top };
         var controls = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Top };
         liveMode.Items.AddRange([PersonalText("LiveGraphic"), PersonalText("LiveParametric")]);
@@ -110,7 +117,7 @@ internal sealed partial class ExternalRouteReadinessPanel
 
     private void UpdatePersonalPlayback()
     {
-        if (IsDisposed) return;
+        if (IsDisposed || !personalExtrasBuilt) return;
         startLive.Enabled = CanStartPlayback;
         stopLive.Enabled = liveCancellation is { IsCancellationRequested: false };
         liveMode.Enabled = bypassLive.Enabled = liveBindingsReady && !stopped && !personalQuarantined;

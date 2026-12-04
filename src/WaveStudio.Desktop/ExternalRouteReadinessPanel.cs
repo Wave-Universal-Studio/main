@@ -95,6 +95,7 @@ internal sealed partial class ExternalRouteReadinessPanel : UserControl
         if (stopped || active == visible) return;
         if (visible)
         {
+            EnsurePersonalExtras();
             active = true;
             InvalidatePersonalSelection(stopPlayback: false);
             RefreshInventory();

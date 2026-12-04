@@ -4,18 +4,22 @@ namespace WaveStudio.Desktop;
 
 internal sealed partial class ExternalRouteReadinessPanel
 {
-    private readonly NumericUpDown processPid = new()
-    {
-        Minimum = 1, Maximum = int.MaxValue, Value = 1, Width = 96,
-        AccessibleName = PersonalText("ProcessPid")
-    };
-    private readonly Button checkProcess = NewPersonalButton("ProcessCheck");
-    private readonly Label processStatus = NewLabel(PersonalText("ProcessIdle"));
+    // Criados só em BuildProcessProbe, na primeira ativação da aba Roteamento (EnsurePersonalExtras).
+    private NumericUpDown processPid = null!;
+    private Button checkProcess = null!;
+    private Label processStatus = null!;
     private CancellationTokenSource? processProbeCancellation;
     private Task processProbeOperation = Task.CompletedTask;
 
     private Control BuildProcessProbe()
     {
+        processPid = new()
+        {
+            Minimum = 1, Maximum = int.MaxValue, Value = 1, Width = 96,
+            AccessibleName = PersonalText("ProcessPid")
+        };
+        checkProcess = NewPersonalButton("ProcessCheck");
+        processStatus = NewLabel(PersonalText("ProcessIdle"));
         var layout = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, Dock = DockStyle.Top };
         var controls = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Top };
         controls.Controls.AddRange([NewLabel(PersonalText("ProcessPid")), processPid, checkProcess]);
@@ -30,7 +34,11 @@ internal sealed partial class ExternalRouteReadinessPanel
     private bool CanProbeProcess => active && !stopped && !personalQuarantined &&
         personalRequest is null && liveCancellation is null && processProbeCancellation is null;
 
-    private void UpdateProcessProbe() => processPid.Enabled = checkProcess.Enabled = CanProbeProcess;
+    private void UpdateProcessProbe()
+    {
+        if (!personalExtrasBuilt) return;
+        processPid.Enabled = checkProcess.Enabled = CanProbeProcess;
+    }
 
     private void CancelProcessProbe() => processProbeCancellation?.Cancel();
 
