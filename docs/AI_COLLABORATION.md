@@ -67,8 +67,8 @@ Conferir o workflow atual. Em Windows x64, na raiz, a configuração registrada 
 dotnet restore WaveStudio.slnx --locked-mode -p:NuGetAudit=true -p:NuGetAuditMode=all -p:WarningsAsErrors=NU1900
 dotnet build WaveStudio.slnx -c Debug --no-restore --no-incremental -warnaserror --nologo
 dotnet build WaveStudio.slnx -c Release --no-restore --no-incremental -warnaserror --nologo
-dotnet test --solution WaveStudio.slnx -c Debug --no-build -- --culture pt-BR --explicit off --seed 20261114 --timeout 165s --long-running 10
-dotnet test --solution WaveStudio.slnx -c Release --no-build -- --culture pt-BR --explicit off --seed 20261113 --timeout 165s --long-running 10
+dotnet test --solution WaveStudio.slnx -c Debug --no-build -- --culture pt-BR --explicit off --seed 20261114 --timeout 330s --long-running 10
+dotnet test --solution WaveStudio.slnx -c Release --no-build -- --culture pt-BR --explicit off --seed 20261113 --timeout 330s --long-running 10
 ```
 
 Não executar testes Explicit, runners físicos ou reprodução/captura sem consentimento específico e preflight. Nenhum agente deve habilitar permissões amplas, instalar MCP, criar credenciais ou modificar settings locais automaticamente apenas para facilitar o handoff.
