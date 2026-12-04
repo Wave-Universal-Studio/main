@@ -12,6 +12,7 @@ using Xunit;
 
 namespace WaveStudio.Tests;
 
+[Collection("MainForm UI")]
 public sealed class StudioLanguageTests
 {
     [Theory]
