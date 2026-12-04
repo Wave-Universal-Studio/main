@@ -17,6 +17,7 @@ internal sealed partial class ExternalRouteReadinessPanel
     private Control BuildProcessProbe()
     {
         var layout = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, Dock = DockStyle.Top };
+        layout.SuspendLayout();
         var controls = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Top };
         controls.Controls.AddRange([NewLabel(PersonalText("ProcessPid")), processPid, checkProcess]);
         layout.Controls.Add(NewLabel(PersonalText("ProcessExplanation")), 0, 0);
@@ -24,6 +25,7 @@ internal sealed partial class ExternalRouteReadinessPanel
         layout.Controls.Add(processStatus, 0, 2);
         checkProcess.Click += (_, _) => BeginProcessProbe();
         processPid.ValueChanged += (_, _) => ShowStatus(processStatus, PersonalText("ProcessIdle"));
+        layout.ResumeLayout(true);
         return layout;
     }
 

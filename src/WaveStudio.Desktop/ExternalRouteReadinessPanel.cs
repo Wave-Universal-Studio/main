@@ -41,6 +41,10 @@ internal sealed partial class ExternalRouteReadinessPanel : UserControl
         Dock = DockStyle.Fill;
         AutoScroll = true;
         AccessibleName = ExternalRouteText.Title;
+        // Cada Controls.Add em um TableLayoutPanel com AutoSize mediria de novo todos os rótulos já
+        // adicionados. A árvore é montada com o layout suspenso e medida uma vez no fim.
+        SuspendLayout();
+        layout.SuspendLayout();
 
         choices = [
             new(ExternalRouteText.SingleRender, EndpointDirection.Playback),
@@ -79,6 +83,8 @@ internal sealed partial class ExternalRouteReadinessPanel : UserControl
             NewLabel(ExternalRouteText.BootEvidence) })
             layout.Controls.Add(control);
         Controls.Add(layout);
+        layout.ResumeLayout(true);
+        ResumeLayout(true);
 
         Layout += (_, _) => UpdateWidths();
         mode.SelectedIndexChanged += (_, _) => SelectMode();

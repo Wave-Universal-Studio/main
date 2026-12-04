@@ -23,6 +23,7 @@ internal sealed partial class ExternalRouteReadinessPanel
     private Control BuildPersonalSection()
     {
         var section = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, Dock = DockStyle.Top };
+        section.SuspendLayout();
         section.ColumnStyles.Add(new(SizeType.Percent, 100));
         var actions = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Top };
         actions.Controls.AddRange([checkPersonal, preparePersonal, cancelPersonal]);
@@ -33,6 +34,7 @@ internal sealed partial class ExternalRouteReadinessPanel
         checkPersonal.Click += (_, _) => BeginPersonalCheck(prepare: false);
         preparePersonal.Click += (_, _) => BeginPersonalCheck(prepare: true);
         cancelPersonal.Click += (_, _) => CancelPersonalCheck();
+        section.ResumeLayout(true);
         return section;
     }
 

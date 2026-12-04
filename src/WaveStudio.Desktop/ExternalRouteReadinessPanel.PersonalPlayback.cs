@@ -23,6 +23,7 @@ internal sealed partial class ExternalRouteReadinessPanel
     private Control BuildPersonalPlayback()
     {
         var layout = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, Dock = DockStyle.Top };
+        layout.SuspendLayout();
         var controls = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Top };
         liveMode.Items.AddRange([PersonalText("LiveGraphic"), PersonalText("LiveParametric")]);
         liveMode.SelectedIndex = 0;
@@ -35,6 +36,7 @@ internal sealed partial class ExternalRouteReadinessPanel
         liveMode.SelectedIndexChanged += (_, _) => ApplyPersonalEffects();
         bypassLive.CheckedChanged += (_, _) => ApplyPersonalEffects();
         liveTimer.Tick += (_, _) => UpdatePersonalPlayback();
+        layout.ResumeLayout(true);
         return layout;
     }
 
