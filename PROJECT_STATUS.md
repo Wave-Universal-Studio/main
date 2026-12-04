@@ -1,5 +1,10 @@
 # Status do Wave Studio
 
+## Passagem após interrupção Codex — 02/12/2026
+
+Base funcional integrada [PR #29 / 56afd8d](https://github.com/Wave-Universal-Studio/main/commit/56afd8dd4e12ce3f80117f960a584744040a82bb), [CI 46799586504](https://github.com/Wave-Universal-Studio/main/actions/runs/46799586504) verde, 1.186 comuns por configuração, dez Explicit excluídos. [PR #30](https://github.com/Wave-Universal-Studio/main/pull/30) aberta, branch codex/personal-source-20261202 / 76a67bf, monitor Personal agregado e fonte por processo; [CI 46802660824](https://github.com/Wave-Universal-Studio/main/actions/runs/46802660824) falhou no build por xUnit2031 no log Release, regressão pulada. Não integrar sem correção e checks verdes. Trabalho F7 local relatado, não localizado remotamente; recuperar worktrees antes de duplicar. Aceites funcionais F2/F3 mantidos. [Guia integral e ideias](CHAT_CONTINUITY.md) e [próxima tarefa](NEXT_TASK.md) registram a retomada. Nenhum teste novo foi realizado nesta atualização documental.
+
+
 Atualizado em 02/12/2026.
 
 ## Continuidade do motor F5/F6
