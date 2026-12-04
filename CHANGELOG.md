@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### 2026-12-04 — Sincronização e testes no PC
+
+- `scripts/Sincronizar-PC.ps1` atualiza um clone limpo de testes pela `main` (ou por `-Branch`), recusa alteração local ou commit não publicado sem mexer em nada, repete os comandos do CI (restore locked auditado, build sem avisos e regressão comum sem Explicit) e grava um relatório em `artifacts\sync-pc\`. `-PastaAntiga` lê outra pasta sem alterá-la e lista trabalho não publicado. O README traz o prompt pronto para o agente local e foi atualizado para o estado atual (base #36, F7 integrada, situação da PR #30). O script não foi executado neste ambiente (Linux sem PowerShell): a primeira execução no PC é a validação.
+
 ### Revogação de entrega Personal e efeitos no motor
 
 - O owner reconfere a autorização da geração até a devolução de cada buffer. Prazo ou cancelamento durante a última consulta ainda impedem a entrega de PCM.
