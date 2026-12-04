@@ -37,9 +37,6 @@ internal sealed class MicrophoneTestPanel : UserControl
     private MicrophoneVoiceChainPanel? voiceChain;
     private MicrophoneVoiceChainPreferences voiceChainPreferences = new();
     private string voiceChainSaveStatus = "";
-    // Redução de ruído da cadeia: desligada a cada abertura e ainda fora das preferências gravadas.
-    // Só atua com o perfil em memória aprendido de uma gravação sem fala, por clique explícito.
-    private MicrophoneNoiseSuppressionSettings noiseReduction = MicrophoneNoiseSuppressionSettings.Off;
     // Etapa opcional depois da cadeia de voz na mesma reprodução. Começa em "somente a cadeia", vale
     // apenas nesta abertura (não é gravada nas preferências) e só é lida no clique explícito.
     private readonly ComboBox voiceChainFollow = new()
@@ -135,9 +132,9 @@ internal sealed class MicrophoneTestPanel : UserControl
         // avançados), nunca as duas. Tudo é lido no clique, que é sempre explícito.
         playWithVoiceChain.Click += async (_, _) =>
         {
-            // Sem perfil compatível o motor retira a redução de ruído e avisa; as demais etapas seguem.
-            var settings = VoiceChainSettings(voiceChain?.CapturePreferences() ?? voiceChainPreferences,
-                voiceChain?.CaptureNoiseReduction() ?? noiseReduction);
+            // A redução de ruído gravada só atua com o perfil em memória aprendido de uma gravação sem fala;
+            // sem perfil compatível o motor retira essa etapa e avisa, e as demais seguem.
+            var settings = (voiceChain?.CapturePreferences() ?? voiceChainPreferences).ToDsp();
             var next = SelectedVoiceChainFollow;
             var graphic = next == VoiceChainFollow.Equalizer ? equalizer.Settings : null;
             var effects = next == VoiceChainFollow.Effects ? (advanced?.CapturePreferences() ?? advancedPreferences).ToDsp() : null;
@@ -205,7 +202,6 @@ internal sealed class MicrophoneTestPanel : UserControl
         {
             var panel = new MicrophoneVoiceChainPanel();
             panel.LoadPreferences(voiceChainPreferences);
-            panel.LoadNoiseReduction(noiseReduction);
             panel.SetSaveStatus(voiceChainSaveStatus);
             voiceChain = panel;
             voiceChainHost.Controls.Add(panel);
@@ -213,12 +209,6 @@ internal sealed class MicrophoneTestPanel : UserControl
             {
                 voiceChainPreferences = panel.CapturePreferences();
                 VoiceChainPreferencesChanged?.Invoke(voiceChainPreferences);
-                ShowSnapshot();
-            };
-            // Não grava preferências: a redução de ruído vale só nesta abertura.
-            panel.NoiseReductionChanged += (_, _) =>
-            {
-                noiseReduction = panel.CaptureNoiseReduction();
                 ShowSnapshot();
             };
             // Clique explícito: a gravação atual, feita sem fala, vira perfil em memória e é descartada.
@@ -333,7 +323,7 @@ internal sealed class MicrophoneTestPanel : UserControl
         };
         voiceChainFollowHint.Text = followReady ? "" : StudioStrings.Get("MicrophoneVoiceChain.FollowInactive");
         // Sem perfil em memória a redução de ruído não conta: ligar só ela não libera o botão.
-        var voiceSettings = VoiceChainSettings(voiceChainPreferences, noiseReduction);
+        var voiceSettings = voiceChainPreferences.ToDsp();
         if (value.NoiseProfileDuration is null) voiceSettings = voiceSettings.WithoutNoiseSuppression();
         playWithVoiceChain.Enabled = play.Enabled && eqSupported && voiceSettings.IsActive && followReady;
         clear.Enabled = pending == 0 && !stopped && value.CanClear;
@@ -356,14 +346,6 @@ internal sealed class MicrophoneTestPanel : UserControl
     };
 
     private enum VoiceChainFollow { None, Equalizer, Effects }
-
-    // Cadeia gravada nas preferências mais a redução de ruído desta abertura, com o mesmo bypass.
-    private static MicrophoneVoiceChainSettings VoiceChainSettings(MicrophoneVoiceChainPreferences preferences,
-        MicrophoneNoiseSuppressionSettings noise)
-    {
-        var saved = preferences.ToDsp();
-        return new(saved.DeEsser, saved.AutomaticGain, saved.Dynamics, saved.Bypass, noise);
-    }
 
     public async ValueTask StopAsync()
     {

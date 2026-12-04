@@ -6,7 +6,8 @@ using Xunit;
 
 namespace WaveStudio.Tests;
 
-// Preferências persistidas da cadeia de voz F7 (esquema 6). Somente JSON e arquivos temporários:
+// Preferências persistidas da cadeia de voz F7 (esquema 6; redução de ruído desde o esquema 7).
+// Somente JSON e arquivos temporários:
 // nenhum dispositivo é aberto e nenhum PCM é captado ou reproduzido.
 public sealed class MicrophoneVoiceChainPreferencesTests
 {
@@ -24,11 +25,18 @@ public sealed class MicrophoneVoiceChainPreferencesTests
         Assert.False(defaults.Dynamics.Gate.Enabled);
         Assert.False(defaults.Dynamics.Compressor.Enabled);
         Assert.False(defaults.Dynamics.Saturation.Enabled);
+        Assert.False(defaults.NoiseSuppression.Enabled);
+        Assert.Equal(12, defaults.NoiseSuppression.MaximumReductionDb);
+        Assert.False(defaults.ToDsp().NoiseSuppression.Enabled);
 
         var root = JsonNode.Parse(SettingsJson.Encode(new StudioSettings()))!.AsObject();
         Assert.Equal(StudioSettings.CurrentVersion, root["schemaVersion"]!.GetValue<int>());
         var chain = root["microphoneVoiceChain"]!.AsObject();
-        Assert.Equal(new[] { "bypass", "deEsser", "automaticGain", "dynamics" }, chain.Select(property => property.Key));
+        Assert.Equal(new[] { "bypass", "deEsser", "automaticGain", "dynamics", "noiseSuppression" },
+            chain.Select(property => property.Key));
+        // Só a escolha da redução é gravada; nenhum dado do perfil de ruído entra no arquivo.
+        Assert.Equal(new[] { "enabled", "maximumReductionDb" },
+            chain["noiseSuppression"]!.AsObject().Select(property => property.Key));
         Assert.Equal(7, chain["deEsser"]!.AsObject().Count);
         Assert.Equal(8, chain["automaticGain"]!.AsObject().Count);
         var dynamics = chain["dynamics"]!.AsObject();
@@ -63,15 +71,86 @@ public sealed class MicrophoneVoiceChainPreferencesTests
         Assert.Equal(40, dsp.Dynamics.Gate.RangeDb);
         Assert.Equal(2, dsp.Dynamics.Compressor.MakeupDb);
         Assert.Equal(.4, dsp.Dynamics.Saturation.Mix);
+        Assert.True(dsp.NoiseSuppression.Enabled);
+        Assert.Equal(18, dsp.NoiseSuppression.MaximumReductionDb);
+        // Sem perfil em memória a cadeia descarta só a redução; as demais etapas continuam.
+        Assert.False(dsp.WithoutNoiseSuppression().NoiseSuppression.Enabled);
+        Assert.True(dsp.WithoutNoiseSuppression().IsActive);
 
         // Com o bypass da cadeia as etapas guardam seus valores, mas nada é processado.
-        var bypassed = new MicrophoneVoiceChainPreferences(true, custom.DeEsser, custom.AutomaticGain, custom.Dynamics);
+        var bypassed = new MicrophoneVoiceChainPreferences(true, custom.DeEsser, custom.AutomaticGain, custom.Dynamics,
+            custom.NoiseSuppression);
         Assert.False(bypassed.IsActive);
         Assert.False(bypassed.SameAs(custom));
         var reopened = SettingsJson.Decode(SettingsJson.Encode(new StudioSettings { MicrophoneVoiceChain = bypassed })).MicrophoneVoiceChain;
         Assert.True(bypassed.SameAs(reopened));
         Assert.False(reopened.ToDsp().IsActive);
         Assert.True(reopened.DeEsser.SameAs(custom.DeEsser));
+        Assert.True(reopened.NoiseSuppression.SameAs(custom.NoiseSuppression));
+
+        // Mudar apenas a redução de ruído é uma alteração das preferências.
+        var otherNoise = new MicrophoneVoiceChainPreferences(false, custom.DeEsser, custom.AutomaticGain, custom.Dynamics,
+            new MicrophoneNoiseSuppressionPreferences(true, 6));
+        Assert.False(otherNoise.SameAs(custom));
+    }
+
+    [Fact]
+    public async Task VersionSixMigratesWithNoiseReductionOffKeepingTheChainAndBacksUpOnlyWhenSaved()
+    {
+        using var directory = new TemporarySettingsDirectory();
+        var chain = Custom();
+        var json = JsonNode.Parse(SettingsJson.Encode(new StudioSettings { Language = "en-US", MicrophoneVoiceChain = chain }))!
+            .AsObject();
+        json["schemaVersion"] = 6;
+        json["microphoneVoiceChain"]!.AsObject().Remove("noiseSuppression");
+        byte[] versionSix = Encoding.UTF8.GetBytes(json.ToJsonString());
+        File.WriteAllBytes(directory.FilePath, versionSix);
+
+        var store = new SettingsStore(directory.FilePath);
+        var loaded = await store.LoadAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(SettingsFileState.Ready, loaded.State);
+        Assert.Equal(StudioSettings.CurrentVersion, loaded.Settings.SchemaVersion);
+        Assert.Equal("en-US", loaded.Settings.Language);
+        var migrated = loaded.Settings.MicrophoneVoiceChain;
+        // A cadeia v6 é preservada inteira e só ganha a redução de ruído desligada.
+        Assert.Equal(chain.Bypass, migrated.Bypass);
+        Assert.True(chain.DeEsser.SameAs(migrated.DeEsser));
+        Assert.True(chain.AutomaticGain.SameAs(migrated.AutomaticGain));
+        Assert.True(chain.Dynamics.SameAs(migrated.Dynamics));
+        Assert.True(new MicrophoneNoiseSuppressionPreferences().SameAs(migrated.NoiseSuppression));
+        Assert.False(migrated.ToDsp().NoiseSuppression.Enabled);
+        Assert.Equal(versionSix, File.ReadAllBytes(directory.FilePath));
+        Assert.False(File.Exists(directory.FilePath + ".bak"));
+
+        Assert.True((await store.SaveAsync(loaded.Settings with { MicrophoneVoiceChain = chain },
+            TestContext.Current.CancellationToken)).Success);
+        var reopened = await new SettingsStore(directory.FilePath).LoadAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(SettingsFileState.Ready, reopened.State);
+        Assert.True(chain.SameAs(reopened.Settings.MicrophoneVoiceChain));
+        Assert.Equal(versionSix, File.ReadAllBytes(directory.FilePath + ".bak"));
+    }
+
+    [Theory]
+    [InlineData("carriesNoiseSuppression")]
+    [InlineData("missingChain")]
+    [InlineData("nullChain")]
+    [InlineData("missingDeEsser")]
+    public void VersionSixRejectsNoiseReductionOrAnIncompleteChain(string invalid)
+    {
+        var root = JsonNode.Parse(SettingsJson.Encode(new StudioSettings { MicrophoneVoiceChain = Custom() }))!.AsObject();
+        root["schemaVersion"] = 6;
+        var chain = root["microphoneVoiceChain"]!.AsObject();
+        if (invalid != "carriesNoiseSuppression") chain.Remove("noiseSuppression");
+        switch (invalid)
+        {
+            case "missingChain": root.Remove("microphoneVoiceChain"); break;
+            case "nullChain": root["microphoneVoiceChain"] = null; break;
+            case "missingDeEsser": chain.Remove("deEsser"); break;
+        }
+
+        var error = Record.Exception(() => SettingsJson.Decode(Encoding.UTF8.GetBytes(root.ToJsonString())));
+        Assert.NotNull(error);
+        Assert.True(SettingsJson.IsValidationError(error));
     }
 
     [Fact]
@@ -122,6 +201,11 @@ public sealed class MicrophoneVoiceChainPreferencesTests
     [InlineData("automaticGainTarget")]
     [InlineData("limiterRelease")]
     [InlineData("saturationMix")]
+    [InlineData("missingNoiseSuppression")]
+    [InlineData("nullNoiseSuppression")]
+    [InlineData("missingNoiseField")]
+    [InlineData("noiseRange")]
+    [InlineData("noiseProfileData")]
     public void CurrentSchemaRejectsMissingOrInvalidVoiceChain(string invalid)
     {
         var root = JsonNode.Parse(SettingsJson.Encode(new StudioSettings { MicrophoneVoiceChain = Custom() }))!.AsObject();
@@ -141,6 +225,12 @@ public sealed class MicrophoneVoiceChainPreferencesTests
             case "automaticGainTarget": chain["automaticGain"]!["targetDb"] = 0; break;
             case "limiterRelease": chain["dynamics"]!["limiterReleaseMs"] = 0; break;
             case "saturationMix": chain["dynamics"]!["saturation"]!["mix"] = 2; break;
+            case "missingNoiseSuppression": chain.Remove("noiseSuppression"); break;
+            case "nullNoiseSuppression": chain["noiseSuppression"] = null; break;
+            case "missingNoiseField": chain["noiseSuppression"]!.AsObject().Remove("maximumReductionDb"); break;
+            case "noiseRange": chain["noiseSuppression"]!["maximumReductionDb"] = 30; break;
+            // O perfil de ruído nunca é gravado: nenhum campo extra é aceito na etapa.
+            case "noiseProfileData": chain["noiseSuppression"]!["profile"] = "não permitido"; break;
         }
 
         var error = Record.Exception(() => SettingsJson.Decode(Encoding.UTF8.GetBytes(root.ToJsonString())));
@@ -186,5 +276,6 @@ public sealed class MicrophoneVoiceChainPreferencesTests
         new MicrophoneDynamicsPreferences(false, 3, -2, 60,
             new MicrophoneGatePreferences(true, -50, 4, 120, 150, 5, 40),
             new MicrophoneCompressorPreferences(true, -22, 4, 8, 120, 4, 2),
-            new MicrophoneSaturationPreferences(true, 8, -1, -2, .5, .4)));
+            new MicrophoneSaturationPreferences(true, 8, -1, -2, .5, .4)),
+        new MicrophoneNoiseSuppressionPreferences(true, 18));
 }

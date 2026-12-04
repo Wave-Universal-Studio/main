@@ -3,11 +3,11 @@ using WaveStudio.Audio.Dsp;
 
 namespace WaveStudio.Desktop.Settings;
 
-// Preferências persistidas da cadeia de voz F7 do teste de microfone (esquema 6).
-// Todos os campos são gravados e nenhum pode faltar na leitura: um campo omitido não deve assumir
-// silenciosamente o padrão de um construtor DSP. Cada construtor revalida as faixas do componente
-// criando os ajustes DSP imutáveis correspondentes. Na primeira abertura a cadeia fica em bypass,
-// com todas as etapas desligadas.
+// Preferências persistidas da cadeia de voz F7 do teste de microfone (esquema 6; redução de ruído
+// desde o esquema 7). Todos os campos são gravados e nenhum pode faltar na leitura: um campo omitido
+// não deve assumir silenciosamente o padrão de um construtor DSP. Cada construtor revalida as faixas
+// do componente criando os ajustes DSP imutáveis correspondentes. Na primeira abertura a cadeia fica
+// em bypass, com todas as etapas desligadas.
 internal sealed class MicrophoneVoiceChainPreferences
 {
     private readonly MicrophoneVoiceChainSettings settings;
@@ -15,28 +15,60 @@ internal sealed class MicrophoneVoiceChainPreferences
     public MicrophoneDeEsserPreferences DeEsser { get; }
     public MicrophoneAutomaticGainPreferences AutomaticGain { get; }
     public MicrophoneDynamicsPreferences Dynamics { get; }
+    // Esquema 7: só a escolha (ativada e redução máxima). O perfil de ruído nunca é gravado;
+    // sem perfil em memória a etapa continua fora da reprodução.
+    public MicrophoneNoiseSuppressionPreferences NoiseSuppression { get; }
     internal bool IsActive => settings.IsActive;
 
-    internal MicrophoneVoiceChainPreferences() : this(true, new(), new(), new()) { }
+    internal MicrophoneVoiceChainPreferences() : this(true, new(), new(), new(), new()) { }
 
     [JsonConstructor]
     public MicrophoneVoiceChainPreferences(bool bypass, MicrophoneDeEsserPreferences deEsser,
-        MicrophoneAutomaticGainPreferences automaticGain, MicrophoneDynamicsPreferences dynamics)
+        MicrophoneAutomaticGainPreferences automaticGain, MicrophoneDynamicsPreferences dynamics,
+        MicrophoneNoiseSuppressionPreferences noiseSuppression)
     {
         ArgumentNullException.ThrowIfNull(deEsser);
         ArgumentNullException.ThrowIfNull(automaticGain);
         ArgumentNullException.ThrowIfNull(dynamics);
+        ArgumentNullException.ThrowIfNull(noiseSuppression);
         DeEsser = deEsser;
         AutomaticGain = automaticGain;
         Dynamics = dynamics;
-        settings = new(deEsser.ToDsp(), automaticGain.ToDsp(), dynamics.ToDsp(), bypass);
+        NoiseSuppression = noiseSuppression;
+        settings = new(deEsser.ToDsp(), automaticGain.ToDsp(), dynamics.ToDsp(), bypass, noiseSuppression.ToDsp());
     }
 
     internal MicrophoneVoiceChainSettings ToDsp() => settings;
 
     internal bool SameAs(MicrophoneVoiceChainPreferences other) =>
         Bypass == other.Bypass && DeEsser.SameAs(other.DeEsser) && AutomaticGain.SameAs(other.AutomaticGain) &&
-        Dynamics.SameAs(other.Dynamics);
+        Dynamics.SameAs(other.Dynamics) && NoiseSuppression.SameAs(other.NoiseSuppression);
+}
+
+// Redução de ruído estacionário da cadeia de voz (esquema 7): desligada e com 12 dB de redução máxima
+// por padrão. O construtor DSP revalida a faixa de 0 a 24 dB.
+internal sealed class MicrophoneNoiseSuppressionPreferences
+{
+    private readonly MicrophoneNoiseSuppressionSettings settings;
+    public bool Enabled => settings.Enabled;
+    public double MaximumReductionDb => settings.MaximumReductionDb;
+
+    internal MicrophoneNoiseSuppressionPreferences() : this(MicrophoneNoiseSuppressionSettings.Off) { }
+
+    [JsonConstructor]
+    public MicrophoneNoiseSuppressionPreferences(bool enabled, double maximumReductionDb)
+        : this(new MicrophoneNoiseSuppressionSettings(enabled, maximumReductionDb)) { }
+
+    internal MicrophoneNoiseSuppressionPreferences(MicrophoneNoiseSuppressionSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        this.settings = settings;
+    }
+
+    internal MicrophoneNoiseSuppressionSettings ToDsp() => settings;
+
+    internal bool SameAs(MicrophoneNoiseSuppressionPreferences other) =>
+        Enabled == other.Enabled && MaximumReductionDb == other.MaximumReductionDb;
 }
 
 internal sealed class MicrophoneDeEsserPreferences

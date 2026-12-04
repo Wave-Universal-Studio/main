@@ -6,10 +6,10 @@ namespace WaveStudio.Desktop;
 // Controles da cadeia de voz F7 do teste de microfone. O painel só edita ajustes: nada é
 // capturado nem reproduzido por ele. A cadeia começa em bypass e cada etapa começa desligada.
 // Os ajustes que não aparecem aqui (ataques, releases, Q, histerese, faixa do gate, piso e teto
-// do AGC e demais campos do esquema 6) são preservados a partir das últimas preferências carregadas.
-// A redução de ruído ainda não faz parte do esquema 6: vale só nesta abertura e começa desligada.
-// O botão do perfil apenas pede ao dono do teste que transforme a gravação atual, feita sem fala,
-// em perfil em memória; o painel não lê áudio.
+// do AGC e demais campos do esquema 7) são preservados a partir das últimas preferências carregadas.
+// A redução de ruído (ativada e redução máxima) é gravada com a cadeia desde o esquema 7 e começa
+// desligada; o perfil de ruído nunca é gravado. O botão do perfil apenas pede ao dono do teste que
+// transforme a gravação atual, feita sem fala, em perfil em memória; o painel não lê áudio.
 internal sealed class MicrophoneVoiceChainPanel : UserControl
 {
     private readonly CheckBox bypass = Toggle("Bypass");
@@ -67,17 +67,16 @@ internal sealed class MicrophoneVoiceChainPanel : UserControl
             Flow(saturation, Field(saturationDrive), Field(ceiling)));
         Controls.Add(Stack(bypass, order, noiseSection, deEsserSection, automaticGainSection, dynamicsSection, saveStatus));
 
-        foreach (var toggle in new[] { bypass, deEsser, automaticGain, gate, compressor, saturation })
+        foreach (var toggle in new[] { bypass, noiseReduction, deEsser, automaticGain, gate, compressor, saturation })
             toggle.CheckedChanged += (_, _) => NotifySettingsChanged();
         foreach (var number in new[]
                  {
-                     deEsserFrequency, deEsserThreshold, deEsserReduction, automaticGainTarget, automaticGainBoost,
-                     gateThreshold, boost, compressorThreshold, compressorRatio, saturationDrive, ceiling
+                     noiseReductionMaximum, deEsserFrequency, deEsserThreshold, deEsserReduction, automaticGainTarget,
+                     automaticGainBoost, gateThreshold, boost, compressorThreshold, compressorRatio, saturationDrive, ceiling
                  })
             number.ValueChanged += (_, _) => NotifySettingsChanged();
-        // A redução de ruído não é gravada: avisa por um evento próprio, sem acionar a gravação das preferências.
-        noiseReduction.CheckedChanged += (_, _) => NotifyNoiseReductionChanged();
-        noiseReductionMaximum.ValueChanged += (_, _) => NotifyNoiseReductionChanged();
+        // O aviso de etapa sem perfil acompanha a caixa, inclusive ao carregar preferências.
+        noiseReduction.CheckedChanged += (_, _) => ShowNoiseProfile();
         learnNoiseProfile.Click += (_, _) => LearnNoiseProfileRequested?.Invoke(this, EventArgs.Empty);
 
         LoadPreferences(baseline);
@@ -86,24 +85,7 @@ internal sealed class MicrophoneVoiceChainPanel : UserControl
     }
 
     internal event EventHandler? SettingsChanged;
-    internal event EventHandler? NoiseReductionChanged;
     internal event EventHandler? LearnNoiseProfileRequested;
-
-    internal void LoadNoiseReduction(MicrophoneNoiseSuppressionSettings settings)
-    {
-        ArgumentNullException.ThrowIfNull(settings);
-        loadingPreferences = true;
-        try
-        {
-            noiseReduction.Checked = settings.Enabled;
-            noiseReductionMaximum.Value = (decimal)settings.MaximumReductionDb;
-        }
-        finally { loadingPreferences = false; }
-        ShowNoiseProfile();
-    }
-
-    internal MicrophoneNoiseSuppressionSettings CaptureNoiseReduction() =>
-        new(noiseReduction.Checked, (double)noiseReductionMaximum.Value);
 
     // Estado vindo do dono do teste: duração do perfil em memória e se a gravação atual pode virar perfil.
     internal void SetNoiseProfileState(TimeSpan? duration, bool canLearn)
@@ -125,13 +107,6 @@ internal sealed class MicrophoneVoiceChainPanel : UserControl
         noiseProfileStatus.Text = text;
     }
 
-    private void NotifyNoiseReductionChanged()
-    {
-        if (loadingPreferences) return;
-        ShowNoiseProfile();
-        NoiseReductionChanged?.Invoke(this, EventArgs.Empty);
-    }
-
     internal void LoadPreferences(MicrophoneVoiceChainPreferences preferences)
     {
         ArgumentNullException.ThrowIfNull(preferences);
@@ -140,6 +115,8 @@ internal sealed class MicrophoneVoiceChainPanel : UserControl
         {
             baseline = preferences;
             bypass.Checked = preferences.Bypass;
+            noiseReduction.Checked = preferences.NoiseSuppression.Enabled;
+            noiseReductionMaximum.Value = (decimal)preferences.NoiseSuppression.MaximumReductionDb;
 
             var deEsserValues = preferences.DeEsser;
             deEsser.Checked = deEsserValues.Enabled;
@@ -198,7 +175,8 @@ internal sealed class MicrophoneVoiceChainPanel : UserControl
             (double)ceiling.Value, oldDynamics.LimiterReleaseMs, oldDynamics.Bypass);
 
         return new(bypass.Checked, new MicrophoneDeEsserPreferences(newDeEsser),
-            new MicrophoneAutomaticGainPreferences(newGain), new MicrophoneDynamicsPreferences(newDynamics));
+            new MicrophoneAutomaticGainPreferences(newGain), new MicrophoneDynamicsPreferences(newDynamics),
+            new MicrophoneNoiseSuppressionPreferences(noiseReduction.Checked, (double)noiseReductionMaximum.Value));
     }
 
     internal void SetSaveStatus(string message) => saveStatus.Text = message;
