@@ -17,3 +17,7 @@ Preparação futura: ICO para instalador/atalhos; PNGs para download, Releases e
 Metadados: produto/título `Wave Studio`, assembly/executável `WaveStudio`, descrição de gerenciamento de áudio para Windows, versão informativa `0.1.0-alpha`, assembly/arquivo `0.1.0.0`, identificação `Wave-Universal-Studio/main` e URL do repositório. Company identifica a organização do projeto, sem afirmar razão social ou assinatura digital. A Alpha continua em desenvolvimento.
 
 Autorização de uso como identidade concedida pelo proprietário. Não foi inferida licença para uso da marca por terceiros ou registro de marca. Política de distribuição pública do produto permanece pendente.
+
+## Variações
+
+`variants/` guarda variações de logo (`WaveLogo2.png`, `WaveLogo3.png`, `WaveStudio-Logo.png`) trazidas da pasta de arte do proprietário. São apenas referência: a identidade oficial continua sendo `original/WaveStudio.png`, e nenhuma variação é usada no aplicativo.
