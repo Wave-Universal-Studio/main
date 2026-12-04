@@ -8,6 +8,10 @@ Os substitutos WASAPI verificam ativação e formato da árvore escolhida, ident
 
 As provas Explicit de hardware conservam suas regras de consentimento. Essa regressão cobre o contrato dos substitutos. A compatibilidade nativa por build e a duração de monitoramento sob drift real são medidas próprias.
 
+## Sincronização e regressão no PC do proprietário (04/12/2026)
+
+`scripts/Sincronizar-PC.ps1` roda num clone limpo dedicado a testes. Ele recusa alteração local ou commit não publicado e atualiza a branch (padrão `main`) somente por avanço rápido. Depois executa os mesmos comandos do CI: restore locked com auditoria NuGet, build `-warnaserror --no-incremental` e `dotnet test ... --culture pt-BR --explicit off --seed <20261114|20261113> --timeout 330s --long-running 10`, repetidos com `-Repeticoes`. O relatório e os logs ficam em `artifacts\sync-pc\<data-hora>\`, ignorados pelo Git. `-PastaAntiga` apenas lê outra pasta e lista trabalho não publicado. `-AbrirApp` abre o executável compilado para o teste manual. Testes Explicit, mudanças de dispositivos ou volumes e operações destrutivas de Git ficam fora. A execução no PC complementa o CI e não o substitui; resultados físicos continuam registrados na PR ou na Issue #2.
+
 ## Revogação por pacote e efeitos no barramento Personal
 
 Os testes injetam perda de isolamento e exceção do observador depois de adquirir um buffer, bem como cancelamento e expiração durante a última consulta antes de `ReleaseBuffer`. Verificam a devolução com `SILENT`, ausência de novas entregas, parada e conservação da quarentena se a liberação falhar. Uma geração nova recebe outra cadeia DSP. Os casos sintéticos medem transições, bypass, proteção de pico, parâmetros concorrentes, alocações e isolamento de Personal em relação a Stream.

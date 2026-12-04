@@ -25,7 +25,7 @@ O projeto está em fase **Alpha**: parte dos controles já funciona, enquanto os
 | **Dispositivos** | Enumeração de entradas/saídas, seleção, volume, mute, balanço estéreo e detecção de alterações. |
 | **Mesa de som** | Faders de 0–100%, mute e pico das sessões reais de aplicativos; master da saída do Windows; grupos e filtros temporários. |
 | **Jogo / Comunicação** | Balanço que atenua o grupo oposto sem elevar o volume original, com restauração condicional e avisos de conflitos. |
-| **Microfone** | Teste de gravação curta (até 10 s) e reprodução explícita, com indicação de captação. |
+| **Microfone** | Teste de gravação curta (até 10 s) e reprodução explícita, com indicação de captação e cadeia de voz opcional (de-esser, AGC, gate, compressor, saturação e limitador), em bypass por padrão. |
 | **Equalizador e dinâmica** | Prévia local com EQ gráfico de 10 ou 31 bandas, quatro presets, perfis, EQ paramétrico, compressor, limitador e comparação com o original. |
 | **Roteamento externo** | Diagnóstico de dispositivos, preparo de rota, verificação real da fonte WASAPI por processo e monitoramento experimental de cabo dedicado em Personal. |
 | **Configurações** | Preferências persistentes, backup e restauração; interface em português brasileiro, inglês e espanhol, com opção Seguir Windows. |
@@ -48,10 +48,10 @@ Em **Dispositivos**, selecione a saída. Na **Mesa de som**, ajuste cada aplicat
 
 **04/12/2026 — Fases 5, 6 e 7 em desenvolvimento; aceites funcionais F2/F3 preservados.**
 
-- **Base funcional integrada:** [PR #29 / 56afd8d](https://github.com/Wave-Universal-Studio/main/commit/56afd8dd4e12ce3f80117f960a584744040a82bb), proteção de entrega por geração, devolução SILENT em revogação, quarentena e efeitos no encoder Personal, com Stream isolado. [CI Windows x64](https://github.com/Wave-Universal-Studio/main/actions/runs/46799586504): **1.186 testes comuns aprovados em Debug e 1.186 em Release**, zero falhas; dez casos Explicit excluídos. A atualização documental posterior não constitui nova validação.
-- **Desktop:** compatibilidade e preparação sem áudio na aba Roteamento; prévia EQ de 10/31 bandas, paramétrico, compressor, limitador, bypass e perfis persistidos. Com a PR #30, a aba Roteamento passa a oferecer o monitor experimental Personal do cabo dedicado e a verificação da fonte por processo.
-- **Tratamento vocal (F7):** dinâmica, ruído, eco, AGC e de-esser em PCM ([#31](https://github.com/Wave-Universal-Studio/main/pull/31), [#32](https://github.com/Wave-Universal-Studio/main/pull/32)), cadeia de voz no teste de microfone ([#33](https://github.com/Wave-Universal-Studio/main/pull/33)), suas preferências no esquema 6 ([#34](https://github.com/Wave-Universal-Studio/main/pull/34)), controles do desktop ([#35](https://github.com/Wave-Universal-Studio/main/pull/35)) e escuta da cadeia seguida do EQ gráfico ou dos efeitos avançados ([#36](https://github.com/Wave-Universal-Studio/main/pull/36)) integrados, em bypass por padrão. Sem aceite auditivo; supressor de ruído e AEC ainda fora do teste.
-- **PR #30:** [PR #30](https://github.com/Wave-Universal-Studio/main/pull/30), branch `codex/personal-source-20261202`, monitor Personal experimental por cabo dedicado, EQ/dinâmica ao vivo e fonte WASAPI por processo. xUnit2031 corrigido e prazo global da regressão ampliado para 330 s. O proprietário delegou a decisão sobre a intermitência pré-existente de UI em Release; a PR incorpora a `main` a356468 e o SHA final é validado na própria PR. Aceite físico pendente.
+- **Base integrada:** [PR #36 / a356468](https://github.com/Wave-Universal-Studio/main/commit/a356468ae5ed61ad1742d56e4375a7eba4212267), com [CI Windows x64](https://github.com/Wave-Universal-Studio/main/actions/runs/47356566950) verde no SHA final da PR: **1.267 testes comuns aprovados em Debug e em Release**, zero falhas, dez casos Explicit excluídos, builds sem avisos.
+- **Desktop:** compatibilidade e preparação sem áudio na aba Roteamento; prévia EQ de 10/31 bandas, paramétrico, compressor, limitador, bypass e perfis persistidos; cadeia de voz no teste de microfone. A ativação contínua de áudio ainda não está integrada na main.
+- **Tratamento vocal (F7):** dinâmica, ruído, eco, AGC e de-esser em PCM ([#31](https://github.com/Wave-Universal-Studio/main/pull/31), [#32](https://github.com/Wave-Universal-Studio/main/pull/32)), cadeia de voz no teste de microfone ([#33](https://github.com/Wave-Universal-Studio/main/pull/33)), preferências no esquema 6 ([#34](https://github.com/Wave-Universal-Studio/main/pull/34)), controles do desktop ([#35](https://github.com/Wave-Universal-Studio/main/pull/35)) e escuta da cadeia seguida do EQ gráfico ou dos efeitos avançados ([#36](https://github.com/Wave-Universal-Studio/main/pull/36)), todos integrados e em bypass por padrão. Sem aceite auditivo; supressor de ruído e AEC ainda fora do teste.
+- **Em desenvolvimento:** [PR #30](https://github.com/Wave-Universal-Studio/main/pull/30), monitor Personal experimental por cabo dedicado, EQ/dinâmica ao vivo e fonte WASAPI por processo. Atualizada com a main a356468, mas sem merge: no Release, dois testes de interface que abrem a janela principal estouram o prazo de 20 s com frequência maior que na main. A medição de 04/12 mostrou que as seções novas da aba Roteamento deixam o construtor do painel cerca de 1,7× mais caro, e que a main já opera sem margem no runner lento. Próximo passo: criar essas seções só ao abrir a aba Roteamento, sem afrouxar os testes. Aceite físico pendente.
 - **Hardware:** recuperação após reconexão, reprodução, captação e os dois fluxos externos aprovados funcionalmente pelo proprietário. Transporte nominal SILENT de 120 s e latência acústica de 55,577–62,153 ms aprovados em seus ensaios. Drift, descontinuidade do FIFINE, instrumentação externa e Windows 11 permanecem condicionados ao ambiente; não repetir aceites aprovados nem bloquear desenvolvimento independente.
 
 Consulte [Status](PROJECT_STATUS.md), [Validação física](docs/PHYSICAL_VALIDATION.md), [Plano de testes](docs/TEST_PLAN.md), [Próxima tarefa](NEXT_TASK.md) e [Guia completo de continuidade e ideias](CHAT_CONTINUITY.md). O [plano mestre](docs/PRODUCT_MASTER_PLAN.md) preserva o produto integral, inclusive funcionalidades futuras.
@@ -63,7 +63,7 @@ Consulte [Status](PROJECT_STATUS.md), [Validação física](docs/PHYSICAL_VALIDA
 | **1** | Controles reais de dispositivos e sessões do Windows — base implementada. |
 | **2–3** | DSP, WASAPI e integração externa — aceites funcionais preservados; instrumentação condicionada. |
 | **4–5** | Mesa, Jogo/Comunicação, barramentos e matriz — mesa implementada; núcleo e ciclo de vida WASAPI integrados, aceitação física pendente. |
-| **6–7** | EQ/dinâmica na prévia e encoder Personal; monitor experimental em PR aberta; tratamento vocal em desenvolvimento. |
+| **6–7** | EQ/dinâmica na prévia e encoder Personal; cadeia de voz no teste de microfone integrada; monitor Personal em PR aberta; supressor de ruído, AEC e voz contínua em desenvolvimento. |
 | **8–10** | Soundboard, efeitos/transformação de voz e surround virtual. |
 | **11–12** | Gravação multifaixa, perfis, automação, otimização e distribuição. |
 
@@ -84,6 +84,16 @@ dotnet restore WaveStudio.slnx --locked-mode
 dotnet build WaveStudio.slnx -c Debug --no-restore
 dotnet run --project src/WaveStudio.Desktop -c Debug
 ```
+
+### Testar no PC (sincronização automática)
+
+O GitHub é a fonte oficial: todo trabalho vai para branches e PRs, e a `main` é a versão integrada. No PC, use uma **pasta só para testes** (clone limpo, sem edições manuais). O script [`scripts/Sincronizar-PC.ps1`](scripts/Sincronizar-PC.ps1) atualiza essa pasta pela `main`, faz restore, build e regressão comum sem os testes Explicit e grava um relatório em `artifacts\sync-pc\`. Se houver qualquer alteração local, ele para sem mexer em nada. Ele nunca envia, apaga, guarda em stash ou altera dispositivos e volumes do Windows.
+
+Prompt para colar no Claude do VS Code (ou outro agente com terminal no PC):
+
+> Sincronize e teste o Wave Studio. Se `C:\Projetos\WaveStudio-teste` não existir, clone `https://github.com/Wave-Universal-Studio/main.git` nessa pasta. Depois rode, dentro dela, `powershell -ExecutionPolicy Bypass -File scripts\Sincronizar-PC.ps1 -Repeticoes 3 -AbrirApp`. Não edite, apague, faça stash, reset ou clean em nenhuma pasta, e não rode testes Explicit. Ao final, me mostre o `relatorio.md` gerado.
+
+Para testar uma PR antes do merge, acrescente `-Branch <nome-da-branch>`. Para conferir uma pasta antiga sem alterá-la, acrescente `-PastaAntiga <caminho>`: o relatório lista arquivos e commits que ainda não estão no GitHub. Depois do teste manual, registre o resultado na PR ou na [Issue #2](https://github.com/Wave-Universal-Studio/main/issues/2).
 
 Para validar, consulte o [plano de testes](docs/TEST_PLAN.md): a suíte Windows é executada separadamente, e os testes `Explicit` não devem ser disparados sem consentimento. Não há instalador público nesta fase.
 
