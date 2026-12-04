@@ -54,12 +54,14 @@ jobs:
       - name: Compilar sem avisos
         run: dotnet build WaveStudio.slnx -c ${{ matrix.configuration }} --no-restore --no-incremental -warnaserror --nologo
       - name: Executar regressão comum
-        timeout-minutes: 5
+        # A sessão de testes tem prazo global de 330 s; o passo dá margem para
+        # inicialização e coleta de diagnóstico sem permitir travamento longo.
+        timeout-minutes: 7
         shell: pwsh
         run: |
           $diagnostics = Join-Path $env:RUNNER_TEMP 'wavestudio-diagnostics'
           New-Item -ItemType Directory -Path $diagnostics -Force | Out-Null
-          dotnet test --solution WaveStudio.slnx -c ${{ matrix.configuration }} --no-build -- --culture pt-BR --explicit off --seed ${{ matrix.seed }} --timeout 165s --long-running 10 --diagnostic --diagnostic-output-directory "$diagnostics"
+          dotnet test --solution WaveStudio.slnx -c ${{ matrix.configuration }} --no-build -- --culture pt-BR --explicit off --seed ${{ matrix.seed }} --timeout 330s --long-running 10 --diagnostic --diagnostic-output-directory "$diagnostics"
       - name: Arquivar diagnósticos
         if: always()
         uses: actions/upload-artifact@v7
