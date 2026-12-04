@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### Sincronização após a PR #40 (documentação)
+
+- A PR #40 (redução de ruído no esquema 7) foi integrada em `c2b74e8`; [CI da main](https://github.com/Wave-Universal-Studio/main/actions/runs/47419904773) com 1.313 comuns aprovados em Debug e Release, 0 falhas, dez Explicit excluídos. Sem mudança de código.
+
 ### Redução de ruído nas preferências (F7, [PR #40](https://github.com/Wave-Universal-Studio/main/pull/40))
 
 - Esquema 7: `microphoneVoiceChain.noiseSuppression` grava **Ativar redução de ruído** e **Redução máxima de ruído (dB)** com o mesmo salvamento das outras etapas da cadeia. O perfil de ruído continua só em memória e nunca vai para o arquivo.

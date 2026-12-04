@@ -53,6 +53,8 @@ A [PR #34](https://github.com/Wave-Universal-Studio/main/pull/34) leva as prefer
 
 ## Fase 7 — redução de ruído nas preferências (04/12/2026)
 
+Integrada em [`c2b74e8`](https://github.com/Wave-Universal-Studio/main/commit/c2b74e81b8384bf07620ed2f4f41a45c928115d0) (SHA final 8ebc3d0); [CI da main](https://github.com/Wave-Universal-Studio/main/actions/runs/47419904773) verde: 1.313 comuns aprovados em Debug e Release, 0 falhas, dez Explicit excluídos, builds sem avisos. Audição pendente no PC.
+
 A [PR #40](https://github.com/Wave-Universal-Studio/main/pull/40) (base `4676973`, #39 integrada com [CI da main 47401126644](https://github.com/Wave-Universal-Studio/main/actions/runs/47401126644), 1.303 comuns por configuração) leva as preferências ao esquema 7: a cadeia de voz grava a redução de ruído (ativada e redução máxima, 0–24 dB), desligada por padrão e na migração. O perfil de ruído continua só em memória; sem ele, a redução salva fica fora da reprodução e o painel avisa. O esquema 6 migra preservando a cadeia inteira. Implementado e coberto por testes de JSON e de UI com backend simulado; validação pelo CI Windows x64 registrada na PR. Audição pendente no PC.
 
 ## Fase 7 — cadeia de voz seguida de EQ ou efeitos (04/12/2026)
