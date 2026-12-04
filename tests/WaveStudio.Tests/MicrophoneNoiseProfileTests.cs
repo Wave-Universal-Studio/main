@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using NAudio.Wave;
 using WaveStudio.Audio;
 using WaveStudio.Audio.Dsp;
+using WaveStudio.Audio.Localization;
 using Xunit;
 
 namespace WaveStudio.Tests;
