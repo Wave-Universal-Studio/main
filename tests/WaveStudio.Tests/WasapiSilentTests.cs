@@ -468,7 +468,14 @@ public sealed class WasapiSilentTests
     public async Task SilentNullCaptureAndEmptyPacketRespectDifferentReleaseContracts(bool empty)
     {
         var route = WasapiContractTests.Route(); var calls = new Calls(route); calls.Input.NullData = true; calls.Input.EmptyPacket = empty;
-        await using var session = new WasapiSilentSession(route, new(), calls.Open);
+        // A janela de 350 ms não garante que o owner de captura rode em runner sobrecarregado
+        // (main d57a166, run 47440597146: zero pacotes adquiridos). A sessão espera a evidência do
+        // contrato exercitado — liberação do pacote nulo ou consulta que devolve BUFFER_EMPTY —, com o
+        // limite de 3 s do próprio gancho; sem ela, a sessão falha e o teste também.
+        var exercised = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        calls.Input.OnStep = step => { if (step == (empty ? "GetCapture" : "ReleaseCapture")) exercised.TrySetResult(); };
+        await using var session = new WasapiSilentSession(route, new(), calls.Open,
+            waitForObservation: token => exercised.Task.WaitAsync(token));
         var result = await session.RunAsync(Duration, TestContext.Current.CancellationToken);
         Assert.Null(result.Failure); Assert.True(result.Completed);
         Assert.Equal(empty ? 0 : result.Capture.PacketsAcquired, result.Capture.PacketsReleased);

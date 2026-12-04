@@ -2,6 +2,10 @@
 
 A [validação integrada local de 24/11](PHYSICAL_VALIDATION.md) reúne a regressão Release no Windows real, o ensaio de leitura dos medidores, a pré-verificação do VB-CABLE e a matriz de testes físicos pendentes por fase.
 
+## Testes WASAPI simulados com espera por evidência (04/12/2026)
+
+Testes de `WasapiSilentTests` que dependem de o owner de captura ou render rodar dentro da janela real de `RunAsync` devem usar o gancho `waitForObservation` (rota `SimulatedExact` e backend injetado) com um `TaskCompletionSource` disparado pelo passo do duplo que prova o contrato, em vez de alongar a janela ou afrouxar asserções. O gancho limita a espera a 3 s e, sem a evidência, a sessão falha (fail-closed). Aplicado em `SilentNullCaptureAndEmptyPacketRespectDifferentReleaseContracts` ([PR #44](https://github.com/Wave-Universal-Studio/main/pull/44)) após a falha do run [47440597146](https://github.com/Wave-Universal-Studio/main/actions/runs/47440597146). Continuam registradas como intermitentes e sem correção: `WindowedSessionRequiresSustainedCorroboratedCapture` e `FailedReleaseRetainsLeaseAndNeverRetriesPacketOrDisposesItsParents(startupDiscard: True, …)`.
+
 ## Testes de UI do MainForm (coleção serial, 04/12/2026)
 
 As classes que abrem o `MainForm` inteiro (`PreferencesUiTests`, `AdvancedEffectsPreferencesTests`, `EqualizerProfileUiTests`, `CheckupShutdownUiTests`, `StudioLanguageTests`, `MixerAndLanguageTests`, `MeterVisibilityTests`) pertencem à coleção `MainForm UI`, com `DisableParallelization = true`: rodam uma de cada vez depois da fase paralela, como `Synthetic engine measurement`. Isolada, a abertura leva cerca de 2 s; na fase paralela dos runners de 2 núcleos esses testes chegavam a 15–23 s e já estouraram o prazo de 20 s do `OnSta` em Release. O prazo continua sendo a guarda de travamento e não deve ser ampliado para acomodar disputa de CPU. Nova classe que abra o `MainForm` deve entrar nessa coleção. Evidência na [PR #42](https://github.com/Wave-Universal-Studio/main/pull/42).
