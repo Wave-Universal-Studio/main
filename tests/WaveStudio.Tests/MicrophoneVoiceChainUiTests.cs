@@ -379,7 +379,10 @@ public sealed class MicrophoneVoiceChainUiTests
         Assert.False(playVoice.Enabled);
         Assert.False(panel.Snapshot.NoiseProfileDuration.HasValue);
         learn.PerformClick();
-        await PreferencesUiTests.PumpUntilAsync(() => panel.Snapshot.NoiseProfileDuration is not null && !learn.Enabled);
+        // O Snapshot lê a sessão ao vivo, mas o rótulo só muda no próximo ShowSnapshot da UI:
+        // espera os dois, como o passo de limpar abaixo, antes de conferir o texto exibido.
+        await PreferencesUiTests.PumpUntilAsync(() => panel.Snapshot.NoiseProfileDuration is not null && !learn.Enabled &&
+            status.Text == StudioStrings.Format("MicrophoneVoiceChain.NoiseProfileReady", 1.0));
         Assert.Equal(TimeSpan.FromSeconds(1), panel.Snapshot.NoiseProfileDuration);
         Assert.Equal(StudioStrings.Format("MicrophoneNoiseProfile.Ready", 1.0), panel.Snapshot.Message);
         Assert.Equal(StudioStrings.Format("MicrophoneVoiceChain.NoiseProfileReady", 1.0), status.Text);
