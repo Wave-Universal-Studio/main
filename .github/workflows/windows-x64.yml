@@ -1,8 +1,9 @@
 name: Testes Windows x64
 
+# BRANCH DESCARTÁVEL DE DIAGNÓSTICO (linha de base da main 98c4899 para a PR #30) — não integrar.
+# Mede a intermitência Release do MainForm sob OnSta com saída detalhada e
+# compara a suíte completa com a suíte sem as duas classes sintéticas novas.
 on:
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -21,17 +22,16 @@ env:
 
 jobs:
   regressao:
-    name: Windows x64 / ${{ matrix.configuration }}
+    name: Diagnóstico Release / ${{ matrix.arm }} / ${{ matrix.attempt }}
     runs-on: windows-2025
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - configuration: Debug
-            seed: 20261114
-          - configuration: Release
-            seed: 20261113
+        configuration: [Release]
+        seed: [20261113]
+        arm: [main-completa]
+        attempt: [1, 2, 3, 4]
 
     steps:
       - uses: actions/checkout@v7
@@ -54,16 +54,23 @@ jobs:
       - name: Compilar sem avisos
         run: dotnet build WaveStudio.slnx -c ${{ matrix.configuration }} --no-restore --no-incremental -warnaserror --nologo
       - name: Executar regressão comum
-        timeout-minutes: 5
+        # A sessão de testes tem prazo global de 330 s; o passo dá margem para
+        # inicialização e coleta de diagnóstico sem permitir travamento longo.
+        timeout-minutes: 7
         shell: pwsh
         run: |
           $diagnostics = Join-Path $env:RUNNER_TEMP 'wavestudio-diagnostics'
           New-Item -ItemType Directory -Path $diagnostics -Force | Out-Null
-          dotnet test --solution WaveStudio.slnx -c ${{ matrix.configuration }} --no-build -- --culture pt-BR --explicit off --seed ${{ matrix.seed }} --timeout 165s --long-running 10 --diagnostic --diagnostic-output-directory "$diagnostics"
+          $extra = @()
+          if ('${{ matrix.arm }}' -eq 'sem-classes-novas') {
+            $extra = @('--filter-not-class', 'WaveStudio.Tests.PersonalAggregatePlaybackTests', '--filter-not-class', 'WaveStudio.Tests.WasapiProcessLoopbackTests')
+          }
+          Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors | Format-List
+          dotnet test --solution WaveStudio.slnx -c ${{ matrix.configuration }} --no-build --output detailed -- --culture pt-BR --explicit off --seed ${{ matrix.seed }} --timeout 330s --long-running 10 @extra
       - name: Arquivar diagnósticos
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: diagnosticos-${{ matrix.configuration }}
+          name: diagnosticos-${{ matrix.arm }}-${{ matrix.attempt }}
           path: ${{ runner.temp }}/wavestudio-diagnostics
           if-no-files-found: ignore
