@@ -71,7 +71,8 @@ internal sealed class MicrophoneTestEngine(IMicrophoneTestBackend backend, Func<
     }
 
     internal void Play(long revision, float level, TimeSpan now, Func<bool>? requested = null,
-        GraphicEqualizerSettings? equalizer = null, PreviewEffectsSettings? effects = null)
+        GraphicEqualizerSettings? equalizer = null, PreviewEffectsSettings? effects = null,
+        MicrophoneVoiceChainSettings? voice = null)
     {
         long epoch = Volatile.Read(ref deliveryEpoch);
         bool Current() => Valid(revision) && epoch == Volatile.Read(ref deliveryEpoch) && (requested?.Invoke() ?? true);
@@ -82,11 +83,13 @@ internal sealed class MicrophoneTestEngine(IMicrophoneTestBackend backend, Func<
         epoch = Interlocked.Increment(ref deliveryEpoch);
         try
         {
-            playbackSource = clip.CreatePlayback(level, Current, equalizer, effects);
+            playbackSource = clip.CreatePlayback(level, Current, equalizer, effects, voice);
             limitedSamples = sanitizedSamples = limiterFrames = 0;
-            playbackMode = effects?.Enabled == true ? StudioStrings.Get("AdvancedPreview.Processed") :
-                equalizer?.Enabled == true ? StudioStrings.Get("MicrophoneTestEngine.ProcessadoComEQ") :
-                StudioStrings.Get("MicrophoneTestEngine.OriginalSemEQ");
+            string? processing = effects?.Enabled == true ? StudioStrings.Get("AdvancedPreview.Processed") :
+                equalizer?.Enabled == true ? StudioStrings.Get("MicrophoneTestEngine.ProcessadoComEQ") : null;
+            playbackMode = voice?.IsActive != true ? (processing ?? StudioStrings.Get("MicrophoneTestEngine.OriginalSemEQ")) :
+                processing is null ? StudioStrings.Get("MicrophoneVoiceChain.Processed") :
+                StudioStrings.Format("MicrophoneVoiceChain.Combined", processing);
             playback = backend.OpenPlayback(playbackId, playbackSource);
             if (!Current()) { ReleasePlayback(); ResetPlayback(); Finish(); return; }
             startedAt = now;

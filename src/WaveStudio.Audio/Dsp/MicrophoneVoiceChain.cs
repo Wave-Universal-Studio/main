@@ -1,0 +1,193 @@
+namespace WaveStudio.Audio.Dsp;
+
+// Ajustes imutáveis do de-esser da cadeia de voz. Os limites repetem os do componente F7
+// em 44,1 e 48 kHz; o componente revalida tudo ao ser criado para a taxa do clipe.
+internal sealed class MicrophoneDeEsserSettings
+{
+    internal static MicrophoneDeEsserSettings Off { get; } = new(false);
+
+    internal bool Enabled { get; }
+    internal double FrequencyHz { get; }
+    internal double Q { get; }
+    internal double ThresholdDb { get; }
+    internal double MaximumReductionDb { get; }
+    internal double AttackMs { get; }
+    internal double ReleaseMs { get; }
+
+    // Sem redução máxima a etapa apenas copiaria o sinal; ela fica fora da cadeia.
+    internal bool IsActive => Enabled && MaximumReductionDb > 0;
+
+    internal MicrophoneDeEsserSettings(bool enabled, double frequencyHz = 6_000, double q = 2,
+        double thresholdDb = -24, double maximumReductionDb = 12, double attackMs = 2, double releaseMs = 60)
+    {
+        PreviewDsp.ValidateRange(frequencyHz, 2_000, 16_000);
+        PreviewDsp.ValidateRange(q, .5, 10);
+        PreviewDsp.ValidateRange(thresholdDb, -60, 0);
+        PreviewDsp.ValidateRange(maximumReductionDb, 0, 24);
+        PreviewDsp.ValidateRange(attackMs, .25, 30);
+        PreviewDsp.ValidateRange(releaseMs, 5, 500);
+        Enabled = enabled;
+        FrequencyHz = frequencyHz;
+        Q = q;
+        ThresholdDb = thresholdDb;
+        MaximumReductionDb = maximumReductionDb;
+        AttackMs = attackMs;
+        ReleaseMs = releaseMs;
+    }
+
+    internal MicrophoneDeEsser Create(int sampleRate) =>
+        new(sampleRate, FrequencyHz, Q, ThresholdDb, MaximumReductionDb, AttackMs, ReleaseMs);
+}
+
+// Ajustes imutáveis do controle automático de ganho, com as mesmas faixas do componente F7.
+internal sealed class MicrophoneAutomaticGainSettings
+{
+    internal static MicrophoneAutomaticGainSettings Off { get; } = new(false);
+
+    internal bool Enabled { get; }
+    internal double TargetDb { get; }
+    internal double ActivityFloorDb { get; }
+    internal double MaximumBoostDb { get; }
+    internal double MaximumAttenuationDb { get; }
+    internal double CeilingDb { get; }
+    internal double AttenuationMs { get; }
+    internal double BoostMs { get; }
+
+    // Mesmo sem boost ou atenuação, o teto por amostra continua atuando quando a etapa está ligada.
+    internal bool IsActive => Enabled;
+
+    internal MicrophoneAutomaticGainSettings(bool enabled, double targetDb = -18, double activityFloorDb = -50,
+        double maximumBoostDb = 12, double maximumAttenuationDb = 18, double ceilingDb = -1,
+        double attenuationMs = 40, double boostMs = 250)
+    {
+        PreviewDsp.ValidateRange(activityFloorDb, -90, -30);
+        PreviewDsp.ValidateRange(ceilingDb, -12, 0);
+        PreviewDsp.ValidateRange(targetDb, activityFloorDb + 3, ceilingDb - 3);
+        PreviewDsp.ValidateRange(maximumBoostDb, 0, 24);
+        PreviewDsp.ValidateRange(maximumAttenuationDb, 0, 36);
+        PreviewDsp.ValidateRange(attenuationMs, 5, 500);
+        PreviewDsp.ValidateRange(boostMs, 30, 2_000);
+        Enabled = enabled;
+        TargetDb = targetDb;
+        ActivityFloorDb = activityFloorDb;
+        MaximumBoostDb = maximumBoostDb;
+        MaximumAttenuationDb = maximumAttenuationDb;
+        CeilingDb = ceilingDb;
+        AttenuationMs = attenuationMs;
+        BoostMs = boostMs;
+    }
+
+    internal MicrophoneAutomaticGain Create(int sampleRate) => new(sampleRate, TargetDb, ActivityFloorDb,
+        MaximumBoostDb, MaximumAttenuationDb, CeilingDb, AttenuationMs, BoostMs);
+}
+
+// Configuração da cadeia de voz. Na primeira abertura todas as etapas estão desligadas
+// e a própria cadeia começa em bypass; ligar uma etapa não basta sem retirar o bypass.
+internal sealed class MicrophoneVoiceChainSettings
+{
+    internal static MicrophoneVoiceChainSettings Off { get; } = new();
+
+    internal MicrophoneDeEsserSettings DeEsser { get; }
+    internal MicrophoneAutomaticGainSettings AutomaticGain { get; }
+    internal MicrophoneDynamicsSettings Dynamics { get; }
+    internal bool Bypass { get; }
+    internal bool IsActive { get; }
+
+    internal MicrophoneVoiceChainSettings(MicrophoneDeEsserSettings? deEsser = null,
+        MicrophoneAutomaticGainSettings? automaticGain = null, MicrophoneDynamicsSettings? dynamics = null,
+        bool bypass = true)
+    {
+        DeEsser = deEsser ?? MicrophoneDeEsserSettings.Off;
+        AutomaticGain = automaticGain ?? MicrophoneAutomaticGainSettings.Off;
+        Dynamics = dynamics ?? MicrophoneDynamicsSettings.Off;
+        Bypass = bypass;
+        IsActive = !bypass && (DeEsser.IsActive || AutomaticGain.IsActive || Dynamics.IsActive);
+    }
+}
+
+// Ordem fixa: de-esser sobre a voz captada, AGC para nivelar e, por último, a dinâmica F7
+// (gate, boost, compressor, saturação e limitador), de modo que o teto final é sempre o do limitador.
+// De-esser e AGC são componentes mono: em estéreo cada canal recebe uma instância própria, sem vínculo.
+// Uma instância por reprodução ou fluxo; o mesmo owner chama Process e Reset em série.
+// Sem latência adicional: as três etapas trabalham amostra a amostra, sem lookahead.
+internal sealed class MicrophoneVoiceChain
+{
+    private readonly int channels;
+    private readonly MicrophoneDeEsser[]? deEssers;
+    private readonly MicrophoneAutomaticGain[]? automaticGains;
+    private readonly MicrophoneDynamics? dynamics;
+    private long sanitized;
+    private long limitedFrames;
+
+    internal long SanitizedSamples => Volatile.Read(ref sanitized);
+    internal long LimitedFrames => Volatile.Read(ref limitedFrames);
+    internal int LatencyFrames => 0;
+
+    internal MicrophoneVoiceChain(int sampleRate, int channels, MicrophoneVoiceChainSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        PreviewDsp.RequireSampleRate(sampleRate);
+        if (channels is not (1 or 2)) throw new NotSupportedException();
+        this.channels = channels;
+        if (!settings.IsActive) return;
+
+        if (settings.DeEsser.IsActive)
+        {
+            deEssers = new MicrophoneDeEsser[channels];
+            for (int channel = 0; channel < channels; channel++) deEssers[channel] = settings.DeEsser.Create(sampleRate);
+        }
+        if (settings.AutomaticGain.IsActive)
+        {
+            automaticGains = new MicrophoneAutomaticGain[channels];
+            for (int channel = 0; channel < channels; channel++)
+                automaticGains[channel] = settings.AutomaticGain.Create(sampleRate);
+        }
+        if (settings.Dynamics.IsActive) dynamics = new MicrophoneDynamics(sampleRate, channels, settings.Dynamics);
+    }
+
+    // Processa frames intercalados no lugar, sem alocação. Amostras inválidas viram zero e são contadas,
+    // inclusive quando nenhuma etapa está ativa.
+    internal void Process(Span<float> interleaved)
+    {
+        if (interleaved.Length % channels != 0)
+            throw new ArgumentException("O bloco deve conter frames completos.", nameof(interleaved));
+
+        for (int offset = 0; offset < interleaved.Length; offset++)
+        {
+            ref float sample = ref interleaved[offset];
+            if (PreviewDsp.IsValidSample(sample)) continue;
+            sample = 0;
+            Interlocked.Increment(ref sanitized);
+        }
+
+        if (deEssers is not null) ProcessPerChannel(interleaved, deEssers, static (stage, span) => stage.Process(span));
+        if (automaticGains is not null)
+            ProcessPerChannel(interleaved, automaticGains, static (stage, span) => stage.Process(span));
+        if (dynamics is not null) Interlocked.Add(ref limitedFrames, dynamics.Process(interleaved).LimitedFrames);
+    }
+
+    // Reinicia numa descontinuidade, fora do processamento de um bloco.
+    internal void Reset()
+    {
+        if (deEssers is not null) foreach (var stage in deEssers) stage.Reset();
+        if (automaticGains is not null) foreach (var stage in automaticGains) stage.Reset();
+        dynamics?.Reset();
+    }
+
+    private delegate void MonoStage<T>(T stage, Span<float> samples);
+
+    private void ProcessPerChannel<T>(Span<float> interleaved, T[] stages, MonoStage<T> process)
+    {
+        if (channels == 1)
+        {
+            process(stages[0], interleaved);
+            return;
+        }
+        // Estéreo: cada amostra vai à instância do seu canal, preservando a ordem temporal.
+        for (int offset = 0; offset < interleaved.Length; offset += channels)
+        {
+            for (int channel = 0; channel < channels; channel++)
+                process(stages[channel], interleaved.Slice(offset + channel, 1));
+        }
+    }
+}

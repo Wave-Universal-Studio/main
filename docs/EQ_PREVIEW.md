@@ -12,6 +12,12 @@ A curva em **Prévia avançada** mostra a resposta do EQ paramétrico de 10 Hz a
 
 O esquema 5 guarda ajustes gráficos, filtros paramétricos, compressor e limitador. Configurações válidas dos esquemas 1 a 4 preservam os modos gráficos e os perfis existentes na migração. A restauração disponibiliza as configurações para o próximo clique em **Ouvir com efeitos avançados**. O trecho continua temporário em memória e é descartado conforme o ciclo do teste de microfone. Efeitos de áudio contínuo dependem do transporte da Fase 5.
 
+## Cadeia de voz da Fase 7 — núcleo sem controles (04/12/2026)
+
+O motor do teste de microfone aceita uma cadeia de voz opcional antes do EQ gráfico ou dos efeitos avançados: de-esser, controle automático de ganho e a dinâmica F7 (gate, boost, compressor, saturação e limitador), nessa ordem. O limitador da dinâmica define o teto final da cadeia; o nível digital de teste é aplicado uma única vez, depois. As configurações começam em bypass e com cada etapa desligada; ligar uma etapa não basta sem retirar o bypass. Formatos: PCM16 ou float32 mono/estéreo a 44,1 ou 48 kHz; outras taxas recusam apenas uma cadeia ativa. De-esser e AGC são mono e recebem uma instância por canal em estéreo, sem vínculo entre canais. Em PCM16 o resultado da cadeia é requantizado em 16 bits antes do EQ seguinte. O processamento usa blocos fixos de 1.024 frames preparados com a reprodução e não altera o clipe original.
+
+Ainda não há controles nem preferências no desktop; a ligação é exercitada por testes com PCM sintético e backend simulado. O supressor de ruído estacionário exige um trecho sem fala para o perfil, e o AEC exige referência de playback real e alinhada; ambos ficam para incrementos próprios. Sem aceite auditivo.
+
 ## Histórico da prévia de 14/11/2026
 
 Prévia local em 14/11/2026. Reutiliza captura curta, buffer, worker e reprodução existentes. Apenas o trecho gravado pelo usuário é processado, ao clicar em **Ouvir com EQ**. Não é EQ global, monitoramento, microfone virtual ou efeito em Discord/OBS/jogos. F2-I6 nativa continua pendente; Alpha/Fase 2 não declaradas aceitas.
