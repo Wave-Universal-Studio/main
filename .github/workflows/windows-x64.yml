@@ -1,8 +1,10 @@
 name: Testes Windows x64
 
+# BRANCH DESCARTÁVEL DE DIAGNÓSTICO (PR #30) — não integrar na main.
+# Compara a intermitência Release dos testes de UI do MainForm por semente de
+# ordenação (código da PR #30), com saída detalhada por teste.
+
 on:
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -21,17 +23,15 @@ env:
 
 jobs:
   regressao:
-    name: Windows x64 / ${{ matrix.configuration }}
+    name: Diagnóstico Release / semente ${{ matrix.seed }} / ${{ matrix.attempt }}
     runs-on: windows-2025
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - configuration: Debug
-            seed: 20261114
-          - configuration: Release
-            seed: 20261113
+        configuration: [Release]
+        seed: [20261113, 20261114, 20261115]
+        attempt: [1, 2, 3]
 
     steps:
       - uses: actions/checkout@v7
@@ -61,11 +61,11 @@ jobs:
         run: |
           $diagnostics = Join-Path $env:RUNNER_TEMP 'wavestudio-diagnostics'
           New-Item -ItemType Directory -Path $diagnostics -Force | Out-Null
-          dotnet test --solution WaveStudio.slnx -c ${{ matrix.configuration }} --no-build -- --culture pt-BR --explicit off --seed ${{ matrix.seed }} --timeout 330s --long-running 10 --diagnostic --diagnostic-output-directory "$diagnostics"
+          dotnet test --solution WaveStudio.slnx -c ${{ matrix.configuration }} --no-build --output detailed -- --culture pt-BR --explicit off --seed ${{ matrix.seed }} --timeout 330s --long-running 10 --diagnostic --diagnostic-output-directory "$diagnostics"
       - name: Arquivar diagnósticos
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: diagnosticos-${{ matrix.configuration }}
+          name: diagnosticos-${{ matrix.seed }}-${{ matrix.attempt }}
           path: ${{ runner.temp }}/wavestudio-diagnostics
           if-no-files-found: ignore
