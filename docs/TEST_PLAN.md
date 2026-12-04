@@ -2,6 +2,10 @@
 
 A [validação integrada local de 24/11](PHYSICAL_VALIDATION.md) reúne a regressão Release no Windows real, o ensaio de leitura dos medidores, a pré-verificação do VB-CABLE e a matriz de testes físicos pendentes por fase.
 
+## Testes de UI do MainForm (coleção serial, 04/12/2026)
+
+As classes que abrem o `MainForm` inteiro (`PreferencesUiTests`, `AdvancedEffectsPreferencesTests`, `EqualizerProfileUiTests`, `CheckupShutdownUiTests`, `StudioLanguageTests`, `MixerAndLanguageTests`, `MeterVisibilityTests`) pertencem à coleção `MainForm UI`, com `DisableParallelization = true`: rodam uma de cada vez depois da fase paralela, como `Synthetic engine measurement`. Isolada, a abertura leva cerca de 2 s; na fase paralela dos runners de 2 núcleos esses testes chegavam a 15–23 s e já estouraram o prazo de 20 s do `OnSta` em Release. O prazo continua sendo a guarda de travamento e não deve ser ampliado para acomodar disputa de CPU. Nova classe que abra o `MainForm` deve entrar nessa coleção. Evidência na [PR #42](https://github.com/Wave-Universal-Studio/main/pull/42).
+
 ## Fonte por processo e rota Personal agregada
 
 Os substitutos WASAPI verificam ativação e formato da árvore escolhida, identidade por PID e criação, nenhuma chamada de Start na consulta, cancelamento, descarte da captura inválida, liberação antes de entregar amostras e retenção do owner diante de limpeza incerta. O ensaio agregado usa pares e seis padrões injetados. Alterar um pino alternativo para padrão invalida a geração. O relógio injetado verifica expiração irreversível da evidência. Os owners sintéticos entregam PCM processado por mais de cinco segundos simulados e devolvem com SILENT o buffer adquirido durante uma revogação.

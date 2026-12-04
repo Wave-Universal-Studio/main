@@ -6,6 +6,7 @@ using static WaveStudio.Tests.PreferencesUiTests;
 
 namespace WaveStudio.Tests;
 
+[Collection("MainForm UI")]
 public sealed class CheckupShutdownUiTests
 {
     [Fact]

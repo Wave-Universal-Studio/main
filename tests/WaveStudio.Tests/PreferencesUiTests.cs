@@ -7,6 +7,7 @@ using System.Text.Json;
 
 namespace WaveStudio.Tests;
 
+[Collection("MainForm UI")]
 public sealed class PreferencesUiTests(ITestOutputHelper output)
 {
     private sealed class TestForm : Form

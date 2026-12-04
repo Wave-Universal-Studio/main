@@ -2,6 +2,12 @@
 
 ## Em desenvolvimento
 
+### Testes de UI do MainForm fora da fase paralela ([PR #42](https://github.com/Wave-Universal-Studio/main/pull/42))
+
+- Nova coleção xUnit `MainForm UI` (`DisableParallelization = true`) para as 7 classes que abrem o `MainForm` inteiro; prazos, asserções e código de produção não mudam. Na medição por teste, o máximo desses testes caiu de 7,8–23,2 s para 3,2–5,5 s (prazo do `OnSta`: 20 s).
+- `NoiseProfileIsLearnedOnlyOnExplicitClickAndDiscardedOnClear` passa a esperar o rótulo do perfil antes de conferi-lo (corrida entre o `Snapshot` vivo e o `ShowSnapshot` da UI).
+- Intermitência registrada, não atribuída à PR: `WasapiSilentTests.FailedReleaseRetainsLeaseAndNeverRetriesPacketOrDisposesItsParents(startupDiscard: True, …)` sob carga (janela real de 500 ms), além da já conhecida `WindowedSessionRequiresSustainedCorroboratedCapture`.
+
 ### Sincronização após a PR #40 (documentação)
 
 - A PR #40 (redução de ruído no esquema 7) foi integrada em `c2b74e8`; [CI da main](https://github.com/Wave-Universal-Studio/main/actions/runs/47419904773) com 1.313 comuns aprovados em Debug e Release, 0 falhas, dez Explicit excluídos. Sem mudança de código.
