@@ -19,6 +19,10 @@ O teste de microfone permite comparar o original, o EQ gráfico de 10 ou 31 band
 
 A proteção de pico continua ativa. A margem do EQ de 31 bandas considera a resposta em frequência dos filtros, evitando a atenuação excessiva encontrada na revisão. Os efeitos são aplicados somente à reprodução explícita do trecho temporário. A ligação dos efeitos aos barramentos contínuos depende da admissão e do isolamento da Fase 5. A entrega anterior, PR #27 integrada em `a7a8e92`, passou 1.158 testes comuns em cada configuração Windows x64, com dez Explicit excluídos. [CI #27](https://github.com/Wave-Universal-Studio/main/actions/runs/46794671386) · [Guia da prévia](docs/EQ_PREVIEW.md).
 
+## Fase 7 — dinâmica do microfone em PCM (04/12/2026)
+
+A [PR #31](https://github.com/Wave-Universal-Studio/main/pull/31) recupera a dinâmica de microfone publicada pelo Codex em `codex/f7-mic-dynamics-20261202` (45b7cc7). Inclui gate, boost, compressor, saturação com oversampling e limitador, além de medidores, e é exercitada com PCM sintético. [CI 47290578899](https://github.com/Wave-Universal-Studio/main/actions/runs/47290578899) no código `e9cf49f`: 1.212 comuns aprovados por configuração (1.186 + 26), dez Explicit excluídos. A cadeia ainda não está ligada ao teste de microfone, a um endpoint virtual ou ao motor, e não há aceite auditivo. `codex/f7-mic-noise-20261202` (a6134ba: AGC, de-esser, eco e ruído estacionário) segue pendente de PR própria.
+
 ## Fase 5 — prontidão Personal no desktop
 
 Na aba **Roteamento**, a seleção do par ativo do cabo simples e da saída física habilita **Verificar compatibilidade** e **Preparar sem áudio**. A primeira consulta capacidade. A segunda autoriza explicitamente a preparação e só confirma o resultado após a liberação. A troca de seleção, atualização de dispositivos, saída da aba e fechamento invalidam a consulta. Prazo/cancelamento pendente conservam a exclusão, e a quarentena permanece visível após trocar a seleção.
