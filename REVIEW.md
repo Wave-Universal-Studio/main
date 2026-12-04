@@ -526,3 +526,29 @@ A revisão adversarial identificou cancelamento ou expiração dentro da última
 O clock intermitente foi reproduzido com atraso no fake de captura. A espera adicional é exclusiva do backend simulado. A cadeia DSP foi validada isoladamente e na saída Personal com PCM sintético. Em um microbenchmark de blocos de 10 ms a 48 kHz estéreo, 31 bandas, dinâmica e troca por bloco tiveram p95 de 350,3 µs e zero bytes alocados na thread de DSP. O número exclui I/O WASAPI e preparo dos coeficientes.
 
 A revisão também encontrou PCM acima do teto configurado nas primeiras amostras do fade inicial. O primeiro bloco agora recebe a cadeia selecionada, e o teste mede o pico de todo o pacote. A instância DSP é reservada após o interlock e antes de abrir endpoints. Cada tentativa de entrega usa estado novo.
+
+## 04/12/2026 — revisão independente da PR #31 (F7, dinâmica do microfone)
+
+Revisor: sessão Claude agendada distinta da que abriu a PR, sem compilação ou teste local (ambiente Linux sem .NET). Escopo revisado: `MicrophoneDynamics`, `MicrophoneDynamicsGate`, `MicrophoneDynamicsSaturation`, `MicrophoneDynamicsSettings`, `MicrophoneDynamicsTests`, o prazo global de 330 s no workflow e no TEST_PLAN, e os registros documentais.
+
+- A cadeia segue a ordem gate na entrada limpa → boost → compressor → saturação → limitador de pico. Os ajustes são validados por faixa e capturados na construção. `Off`, bypass e controles neutros não criam processadores e só substituem NaN/∞ por zero. Não há alocação no `Process`: o `stackalloc` fica fora do laço e `Reset` recria o limitador fora do bloco, conforme documentado.
+- O gate usa detecção ligada nos dois canais, histerese, hold de frames consecutivos e rampas de um polo. No ramo sem intensidade, o ganho linear da saturação equivale à fórmula seca/processada (`1 + (10^((in+out)/20) − 1)·mix`). Com intensidade, o sinal seco e o processado passam pelo mesmo filtro de decimação.
+- Nenhum acesso a dispositivo, COM, desktop ou motor, e nenhum teste Explicit. A contagem nova (7 `Fact` + 19 `InlineData` = 26) explica exatamente 1.186 → 1.212.
+- Evidência conferida nos logs do SHA final `1968daf` ([run 47291275697](https://github.com/Wave-Universal-Studio/main/actions/runs/47291275697)): restore `--locked-mode` com auditoria NuGet, builds Debug e Release com 0 avisos e 0 erros, 1.212 aprovados, 0 falhas e 10 excluídos nas duas configurações (Debug 1m31s868, Release 2m13s250). No código `e9cf49f`, o Debug levou 2m47s242, acima do prazo anterior de 165 s, o que confirma o ajuste para 330 s sem alterar testes ou critérios.
+- Observações não bloqueantes: `NotSupportedException` para canais fora de 1/2 não tem mensagem, e com os ajustes desligados não há teto de saída, o que é intencional porque nada eleva o ganho. A audição com microfone real fica pendente para quando a cadeia for ligada ao teste de microfone.
+
+Parecer: aprovada para integração. `merge-tree` com a PR #30 não apresentou conflitos.
+
+## 04/12/2026 — revisão da PR #32 (F7, ruído, eco, AGC e de-esser do microfone)
+
+Revisor: a sessão Claude agendada que abriu a PR (revisão independente continua bem-vinda), sem compilação ou teste local (ambiente Linux sem .NET). Escopo: `MicrophoneAutomaticGain`, `MicrophoneDeEsser`, `MicrophoneEchoCanceller`, `MicrophoneStationaryNoiseSuppressor` e `MicrophoneNoiseProcessingTests`, preservados como no commit a6134ba do Codex, mais o merge da main 82aaf6e (sem conflitos; o diff contra a main contém só esses cinco arquivos).
+
+- AGC: detector RMS de 15 ms, ataque/recuperação de um polo, boost liberado gradualmente entre o piso de atividade e 6 dB acima dele, atenuação e boost limitados e teto por amostra aplicado ao ganho. NaN/∞ viram zero.
+- De-esser: o passa-faixa alimenta o detector e define a parcela subtraída. O expoente 0,375 sobre a razão de potência corresponde a 4:1 (redução = 0,75 × excesso em dB), com piso pela redução máxima. Abaixo do limiar, a amostra sai idêntica.
+- Eco: NLMS com histórico em anel duplicado, sem alocação. Só cancela após calibração (resíduo < 25% da energia capturada), com rampa de 5 ms. Referência de tamanho diferente, sobreposta, desalinhada do atraso declarado, com lacuna de captura ou amostras não finitas/|x| ≥ 1 devolve `false`, deixa o bloco seco e invalida o modelo (fail-closed). Referência silenciosa não treina.
+- Ruído: janela seno com 50% de sobreposição (soma dos quadrados = 1), latência fixa igual ao tamanho da FFT também sem perfil, perfil por média de janelas de pelo menos 200 ms de PCM válido e ganho espectral com piso e suavização.
+- Contagem nova: 12 `Fact` + 3 `InlineData` = 15, o que explica exatamente 1.212 → 1.227. Nenhum acesso a dispositivo, COM, desktop ou motor, e nenhum teste Explicit.
+- Evidência no código `76b6921` ([CI 47307856483](https://github.com/Wave-Universal-Studio/main/actions/runs/47307856483)): restore `--locked-mode` com auditoria NuGet, builds Debug e Release com 0 avisos e 0 erros, 1.227 aprovados, 0 falhas e 10 excluídos nas duas configurações (Debug 1m50s411, Release 1m33s515).
+- Observações não bloqueantes: (1) uma captura com amostra em fundo de escala (|x| ≥ 1, por exemplo microfone saturado) invalida a calibração do AEC; isso é conservador e deve ser considerado ao ligar a cadeia; (2) a energia de referência do AEC é mantida por soma incremental em double, com limiar mínimo que impede divisão por valor desprezível; (3) os componentes são mono por instância, e a cadeia estéreo/ordem de aplicação será definida na ligação ao teste de microfone.
+
+Parecer: sem problema bloqueante. A integração ao produto, o alinhamento real da referência do AEC e a audição física continuam pendentes.

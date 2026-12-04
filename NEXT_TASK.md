@@ -24,6 +24,10 @@ Conectar a fonte e a seleção do destino a uma autorização revogável por ger
 
 O [teste de microfone](docs/EQ_PREVIEW.md) aplica efeitos em PCM e restaura o esquema 5. O encoder do barramento Personal já consome uma cadeia de uso exclusivo por geração. Cada atualização prepara os coeficientes fora do owner e troca de cadeia por uma rampa de 5 ms. A próxima integração liga a seleção persistida e os controles do desktop à rota Personal depois da admissão da fonte. Verificar cadência e desempenho do motor no destino real. O tratamento de microfone da Fase 7 depende dessa fronteira. [Plano mestre](docs/PRODUCT_MASTER_PLAN.md).
 
+## Fase 7 — recuperação das branches publicadas (04/12/2026)
+
+A dinâmica de microfone (45b7cc7) foi integrada pela [PR #31](https://github.com/Wave-Universal-Studio/main/pull/31) em 82aaf6e, com [CI 47290578899](https://github.com/Wave-Universal-Studio/main/actions/runs/47290578899) verde no código `e9cf49f` (1.212 por configuração). A recuperação de `codex/f7-mic-noise-20261202` (a6134ba: AGC, de-esser, eco alinhado e ruído estacionário) está na [PR #32](https://github.com/Wave-Universal-Studio/main/pull/32), no mesmo padrão (merge da main 82aaf6e, revisão adversarial e CI Windows x64). Próximo incremento F7 depois dela: ligar as cadeias ao teste de microfone com bypass inicial e desligadas por padrão. O AEC exige uma referência real alinhada. A audição física fica pendente para o PC do proprietário.
+
 ## Faixa local prioritária — F2/F3 (01/12/2026)
 
 O [roteiro de fechamento F2/F3](docs/F2_F3_COMPLETION.md) registra os aceites funcionais de recuperação, reprodução, captação e dos dois fluxos externos. O ensaio nominal SILENT de 120 s e a acústica com três respostas passaram. Preservar esses resultados. A captura orientada por evento, a página de seleção direta e o runner independente do OBS dão caminhos verificáveis para as medições condicionadas na [matriz física](docs/PHYSICAL_VALIDATION.md#pendências-por-fase). Tratar as medições condicionadas em paralelo ao desenvolvimento e confirmar consentimento e isolamento apenas para novos ensaios indispensáveis.
