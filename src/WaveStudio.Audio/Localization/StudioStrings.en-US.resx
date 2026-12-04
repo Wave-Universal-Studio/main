@@ -1526,6 +1526,84 @@ Output: {2}{3}</value>
   <data name="MicrophoneVoiceChain.Combined" xml:space="preserve">
     <value>{0}, after the voice chain</value>
   </data>
+  <data name="MicrophoneVoiceChain.Title" xml:space="preserve">
+    <value>Microphone voice chain</value>
+  </data>
+  <data name="MicrophoneVoiceChain.Expand" xml:space="preserve">
+    <value>Configure voice chain</value>
+  </data>
+  <data name="MicrophoneVoiceChain.Collapse" xml:space="preserve">
+    <value>Collapse voice chain</value>
+  </data>
+  <data name="MicrophoneVoiceChain.Play" xml:space="preserve">
+    <value>Play with voice chain</value>
+  </data>
+  <data name="MicrophoneVoiceChain.Bypass" xml:space="preserve">
+    <value>Chain bypassed (no processing)</value>
+  </data>
+  <data name="MicrophoneVoiceChain.Order" xml:space="preserve">
+    <value>Fixed order: de-esser, AGC and dynamics (gate, boost, compressor, saturation and limiter). Attacks, releases and other saved settings are kept.</value>
+  </data>
+  <data name="MicrophoneVoiceChain.DeEsser" xml:space="preserve">
+    <value>De-esser</value>
+  </data>
+  <data name="MicrophoneVoiceChain.EnableDeEsser" xml:space="preserve">
+    <value>Enable de-esser</value>
+  </data>
+  <data name="MicrophoneVoiceChain.DeEsserFrequency" xml:space="preserve">
+    <value>De-esser frequency (Hz)</value>
+  </data>
+  <data name="MicrophoneVoiceChain.DeEsserThreshold" xml:space="preserve">
+    <value>De-esser threshold (dB)</value>
+  </data>
+  <data name="MicrophoneVoiceChain.DeEsserReduction" xml:space="preserve">
+    <value>Maximum reduction (dB)</value>
+  </data>
+  <data name="MicrophoneVoiceChain.AutomaticGain" xml:space="preserve">
+    <value>Automatic gain control (AGC)</value>
+  </data>
+  <data name="MicrophoneVoiceChain.EnableAutomaticGain" xml:space="preserve">
+    <value>Enable AGC</value>
+  </data>
+  <data name="MicrophoneVoiceChain.AutomaticGainTarget" xml:space="preserve">
+    <value>AGC target (dBFS)</value>
+  </data>
+  <data name="MicrophoneVoiceChain.AutomaticGainBoost" xml:space="preserve">
+    <value>AGC maximum boost (dB)</value>
+  </data>
+  <data name="MicrophoneVoiceChain.Dynamics" xml:space="preserve">
+    <value>Voice dynamics</value>
+  </data>
+  <data name="MicrophoneVoiceChain.EnableGate" xml:space="preserve">
+    <value>Enable gate</value>
+  </data>
+  <data name="MicrophoneVoiceChain.GateThreshold" xml:space="preserve">
+    <value>Gate threshold (dB)</value>
+  </data>
+  <data name="MicrophoneVoiceChain.Boost" xml:space="preserve">
+    <value>Boost (dB)</value>
+  </data>
+  <data name="MicrophoneVoiceChain.EnableCompressor" xml:space="preserve">
+    <value>Enable voice compressor</value>
+  </data>
+  <data name="MicrophoneVoiceChain.CompressorThreshold" xml:space="preserve">
+    <value>Compressor threshold (dB)</value>
+  </data>
+  <data name="MicrophoneVoiceChain.CompressorRatio" xml:space="preserve">
+    <value>Compressor ratio</value>
+  </data>
+  <data name="MicrophoneVoiceChain.EnableSaturation" xml:space="preserve">
+    <value>Enable saturation</value>
+  </data>
+  <data name="MicrophoneVoiceChain.SaturationDrive" xml:space="preserve">
+    <value>Saturation drive (dB)</value>
+  </data>
+  <data name="MicrophoneVoiceChain.Ceiling" xml:space="preserve">
+    <value>Limiter ceiling (dBFS)</value>
+  </data>
+  <data name="MicrophoneVoiceChain.SettingsSaved" xml:space="preserve">
+    <value>Voice chain settings saved on this computer.</value>
+  </data>
   <data name="AdvancedPreview.OneEqualizer" xml:space="preserve">
     <value>Choose one equalizer per playback.</value>
   </data>

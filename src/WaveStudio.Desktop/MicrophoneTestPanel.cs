@@ -16,6 +16,7 @@ internal sealed class MicrophoneTestPanel : UserControl
     private readonly Button play = new() { Text = StudioStrings.Get("MicrophoneTestPanel.OuvirGravacao"), AutoSize = true };
     private readonly Button playEqualized = new() { Text = StudioStrings.Get("MicrophoneTestPanel.OuvirComEQ"), AutoSize = true };
     private readonly Button playWithEffects = new() { Text = StudioStrings.Get("AdvancedPreview.Play"), AutoSize = true };
+    private readonly Button playWithVoiceChain = new() { Text = StudioStrings.Get("MicrophoneVoiceChain.Play"), AutoSize = true };
     private readonly EqualizerPreviewPanel equalizer = new();
     private readonly CheckBox advancedControls = new()
     {
@@ -26,6 +27,16 @@ internal sealed class MicrophoneTestPanel : UserControl
     private AdvancedPreviewPanel? advanced;
     private AdvancedEffectsPreferences advancedPreferences = new();
     private string advancedSaveStatus = "";
+    // Cadeia de voz F7: painel criado só ao expandir, preferências em bypass até serem carregadas.
+    private readonly CheckBox voiceChainControls = new()
+    {
+        Text = StudioStrings.Get("MicrophoneVoiceChain.Expand"), AutoSize = true, Appearance = Appearance.Button
+    };
+    private readonly Panel voiceChainHost = new() { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+        Dock = DockStyle.Top, Visible = false };
+    private MicrophoneVoiceChainPanel? voiceChain;
+    private MicrophoneVoiceChainPreferences voiceChainPreferences = new();
+    private string voiceChainSaveStatus = "";
     private readonly Label protection = new() { AutoSize = true, MaximumSize = new Size(700, 0) };
     private readonly Button stopPlayback = new() { Text = StudioStrings.Get("MicrophoneTestPanel.PararReproducao"), AutoSize = true };
     private readonly Button clear = new() { Text = StudioStrings.Get("MicrophoneTestPanel.LimparTeste"), AutoSize = true };
@@ -46,8 +57,11 @@ internal sealed class MicrophoneTestPanel : UserControl
     internal Button PlayEqualizedButton => playEqualized;
     internal EqualizerPreviewPanel Equalizer => equalizer;
     internal CheckBox AdvancedControlsToggle => advancedControls;
+    internal CheckBox VoiceChainControlsToggle => voiceChainControls;
+    internal Button PlayWithVoiceChainButton => playWithVoiceChain;
     internal MicrophoneInputMeter InputMeter => inputMeter;
     internal event Action<AdvancedEffectsPreferences>? AdvancedPreferencesChanged;
+    internal event Action<MicrophoneVoiceChainPreferences>? VoiceChainPreferencesChanged;
 
     public MicrophoneTestPanel(MicrophoneTestSession? session = null)
     {
@@ -64,7 +78,7 @@ internal sealed class MicrophoneTestPanel : UserControl
         Add(inputMeter);
         Add(new Label { Text = StudioStrings.Get("MicrophoneTestPanel.EscolhaEntradaESaidaNa"), AutoSize = true, MaximumSize = new Size(700, 0), Margin = new Padding(3, 10, 3, 10) });
         var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true };
-        buttons.Controls.AddRange([record, stop, play, playEqualized, playWithEffects, stopPlayback, clear]);
+        buttons.Controls.AddRange([record, stop, play, playEqualized, playWithEffects, playWithVoiceChain, stopPlayback, clear]);
         Add(buttons);
         Add(new Label { Text = StudioStrings.Get("MicrophoneTestPanel.OuvirGravacaoOriginalSemEQ"), AutoSize = true, MaximumSize = new Size(700, 0) });
         Add(new Label { Text = StudioStrings.Get("MicrophoneTestPanel.NivelDigitalParaOuvirO"), AutoSize = true, MaximumSize = new Size(700, 0), Margin = new Padding(3, 16, 3, 3) });
@@ -77,6 +91,8 @@ internal sealed class MicrophoneTestPanel : UserControl
         Add(equalizer);
         Add(advancedControls);
         Add(advancedHost);
+        Add(voiceChainControls);
+        Add(voiceChainHost);
         Add(new Label { Text = StudioStrings.Get("MicrophoneTestPanel.AudioSomenteEmMemoriaApagado"), AutoSize = true, MaximumSize = new Size(700, 0), Margin = new Padding(3, 20, 3, 3) });
         Controls.Add(layout);
         record.Click += async (_, _) => await RunAsync(this.session.RecordAsync);
@@ -92,7 +108,14 @@ internal sealed class MicrophoneTestPanel : UserControl
             var settings = (advanced?.CapturePreferences() ?? advancedPreferences).ToDsp();
             await RunAsync(() => this.session.PlayWithEffectsAsync(level.Value / 100f, settings));
         };
+        // Somente a cadeia de voz, sem EQ nem efeitos avançados; o clique é sempre explícito.
+        playWithVoiceChain.Click += async (_, _) =>
+        {
+            var settings = (voiceChain?.CapturePreferences() ?? voiceChainPreferences).ToDsp();
+            await RunAsync(() => this.session.PlayWithVoiceChainAsync(level.Value / 100f, settings));
+        };
         advancedControls.CheckedChanged += (_, _) => SetAdvancedVisibility();
+        voiceChainControls.CheckedChanged += (_, _) => SetVoiceChainVisibility();
         stopPlayback.Click += async (_, _) => await RunAsync(this.session.StopAsync);
         clear.Click += async (_, _) => await RunAsync(this.session.ClearAsync);
         level.ValueChanged += (_, _) => levelValue.Text = $"{level.Value}%";
@@ -125,6 +148,47 @@ internal sealed class MicrophoneTestPanel : UserControl
     {
         advancedSaveStatus = message;
         advanced?.SetSaveStatus(message);
+    }
+
+    internal MicrophoneVoiceChainPreferences? CaptureVoiceChainPreferences() =>
+        equalizer.PreferencesLoaded ? voiceChain?.CapturePreferences() ?? voiceChainPreferences : null;
+
+    internal void LoadVoiceChainPreferences(MicrophoneVoiceChainPreferences preferences, bool canSave)
+    {
+        ArgumentNullException.ThrowIfNull(preferences);
+        voiceChainPreferences = preferences;
+        voiceChain?.LoadPreferences(preferences);
+        SetVoiceChainSaveStatus(StudioStrings.Get(canSave ? "EqualizerPreviewPanel.AjustesCarregadosAlteracoesSeraoLembradas"
+            : "EqualizerPreviewPanel.ArquivoProtegidoAjustesDestaAbertura"));
+        ShowSnapshot();
+    }
+
+    internal void SetVoiceChainSaveStatus(string message)
+    {
+        voiceChainSaveStatus = message;
+        voiceChain?.SetSaveStatus(message);
+    }
+
+    private void SetVoiceChainVisibility()
+    {
+        if (voiceChainControls.Checked && voiceChain is null)
+        {
+            var panel = new MicrophoneVoiceChainPanel();
+            panel.LoadPreferences(voiceChainPreferences);
+            panel.SetSaveStatus(voiceChainSaveStatus);
+            voiceChain = panel;
+            voiceChainHost.Controls.Add(panel);
+            panel.SettingsChanged += (_, _) =>
+            {
+                voiceChainPreferences = panel.CapturePreferences();
+                VoiceChainPreferencesChanged?.Invoke(voiceChainPreferences);
+                ShowSnapshot();
+            };
+        }
+        voiceChainHost.Visible = voiceChainControls.Checked;
+        voiceChainControls.Text = StudioStrings.Get(voiceChainControls.Checked
+            ? "MicrophoneVoiceChain.Collapse" : "MicrophoneVoiceChain.Expand");
+        ShowSnapshot();
     }
 
     private void SetAdvancedVisibility()
@@ -211,6 +275,11 @@ internal sealed class MicrophoneTestPanel : UserControl
             advanced.Enabled = advancedControls.Enabled && eqSupported;
         }
         playWithEffects.Enabled = play.Enabled && eqSupported && advancedPreferences.HasEffects;
+        // A cadeia aceita as mesmas taxas do EQ (44,1 e 48 kHz) e o clipe já é mono ou estéreo;
+        // em bypass ou sem etapa ativa não há o que ouvir.
+        voiceChainControls.Enabled = advancedControls.Enabled;
+        if (voiceChain is not null) voiceChain.Enabled = voiceChainControls.Enabled;
+        playWithVoiceChain.Enabled = play.Enabled && eqSupported && voiceChainPreferences.IsActive;
         clear.Enabled = pending == 0 && !stopped && value.CanClear;
         stop.Enabled = !stopped && value.State == MicrophoneTestState.Recording;
         stopPlayback.Enabled = !stopped && value.State == MicrophoneTestState.Playing;

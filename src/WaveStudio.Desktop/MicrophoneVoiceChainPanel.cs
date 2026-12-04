@@ -1,0 +1,193 @@
+using WaveStudio.Audio.Dsp;
+using WaveStudio.Desktop.Settings;
+
+namespace WaveStudio.Desktop;
+
+// Controles da cadeia de voz F7 do teste de microfone. O painel só edita preferências: nada é
+// capturado nem reproduzido por ele. A cadeia começa em bypass e cada etapa começa desligada.
+// Os ajustes que não aparecem aqui (ataques, releases, Q, histerese, faixa do gate, piso e teto
+// do AGC e demais campos do esquema 6) são preservados a partir das últimas preferências carregadas.
+internal sealed class MicrophoneVoiceChainPanel : UserControl
+{
+    private readonly CheckBox bypass = Toggle("Bypass");
+    private readonly CheckBox deEsser = Toggle("EnableDeEsser");
+    private readonly NumericUpDown deEsserFrequency = Number("DeEsserFrequency", 2_000, 16_000, 6_000, 0, 100);
+    private readonly NumericUpDown deEsserThreshold = Number("DeEsserThreshold", -60, 0, -24);
+    private readonly NumericUpDown deEsserReduction = Number("DeEsserReduction", 0, 24, 12);
+    private readonly CheckBox automaticGain = Toggle("EnableAutomaticGain");
+    // Limites atualizados a cada carga a partir do piso de atividade e do teto preservados.
+    private readonly NumericUpDown automaticGainTarget = Number("AutomaticGainTarget", -47, -4, -18);
+    private readonly NumericUpDown automaticGainBoost = Number("AutomaticGainBoost", 0, 24, 12);
+    private readonly CheckBox gate = Toggle("EnableGate");
+    private readonly NumericUpDown gateThreshold = Number("GateThreshold", -80, 0, -45);
+    private readonly NumericUpDown boost = Number("Boost", 0, 30, 0);
+    private readonly CheckBox compressor = Toggle("EnableCompressor");
+    private readonly NumericUpDown compressorThreshold = Number("CompressorThreshold", -60, 0, -18);
+    private readonly NumericUpDown compressorRatio = Number("CompressorRatio", 1, 20, 3);
+    private readonly CheckBox saturation = Toggle("EnableSaturation");
+    private readonly NumericUpDown saturationDrive = Number("SaturationDrive", 0, 36, 6);
+    private readonly NumericUpDown ceiling = Number("Ceiling", -24, 0, -1);
+    private readonly Label saveStatus = new() { AutoSize = true, Dock = DockStyle.Top, MaximumSize = new Size(440, 0) };
+    private MicrophoneVoiceChainPreferences baseline = new();
+    private bool loadingPreferences;
+
+    internal MicrophoneVoiceChainPanel()
+    {
+        AutoSize = true;
+        AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        Dock = DockStyle.Top;
+        AccessibleName = TextFor("Title");
+        SuspendLayout();
+
+        var order = new Label { Text = TextFor("Order"), AutoSize = true, MaximumSize = new Size(440, 0), Dock = DockStyle.Top };
+        var deEsserSection = Section("DeEsser",
+            Flow(deEsser, Field(deEsserFrequency), Field(deEsserThreshold), Field(deEsserReduction)));
+        var automaticGainSection = Section("AutomaticGain",
+            Flow(automaticGain, Field(automaticGainTarget), Field(automaticGainBoost)));
+        var dynamicsSection = Section("Dynamics",
+            Flow(gate, Field(gateThreshold), Field(boost)),
+            Flow(compressor, Field(compressorThreshold), Field(compressorRatio)),
+            Flow(saturation, Field(saturationDrive), Field(ceiling)));
+        Controls.Add(Stack(bypass, order, deEsserSection, automaticGainSection, dynamicsSection, saveStatus));
+
+        foreach (var toggle in new[] { bypass, deEsser, automaticGain, gate, compressor, saturation })
+            toggle.CheckedChanged += (_, _) => NotifySettingsChanged();
+        foreach (var number in new[]
+                 {
+                     deEsserFrequency, deEsserThreshold, deEsserReduction, automaticGainTarget, automaticGainBoost,
+                     gateThreshold, boost, compressorThreshold, compressorRatio, saturationDrive, ceiling
+                 })
+            number.ValueChanged += (_, _) => NotifySettingsChanged();
+
+        LoadPreferences(baseline);
+        ResumeLayout(true);
+    }
+
+    internal event EventHandler? SettingsChanged;
+
+    internal void LoadPreferences(MicrophoneVoiceChainPreferences preferences)
+    {
+        ArgumentNullException.ThrowIfNull(preferences);
+        loadingPreferences = true;
+        try
+        {
+            baseline = preferences;
+            bypass.Checked = preferences.Bypass;
+
+            var deEsserValues = preferences.DeEsser;
+            deEsser.Checked = deEsserValues.Enabled;
+            deEsserFrequency.Value = (decimal)deEsserValues.FrequencyHz;
+            deEsserThreshold.Value = (decimal)deEsserValues.ThresholdDb;
+            deEsserReduction.Value = (decimal)deEsserValues.MaximumReductionDb;
+
+            var gain = preferences.AutomaticGain;
+            automaticGain.Checked = gain.Enabled;
+            // O alvo precisa ficar 3 dB acima do piso e 3 dB abaixo do teto preservados; as preferências
+            // carregadas já foram validadas pelo componente, então o valor cabe na nova faixa.
+            automaticGainTarget.Minimum = (decimal)(gain.ActivityFloorDb + 3);
+            automaticGainTarget.Maximum = (decimal)(gain.CeilingDb - 3);
+            automaticGainTarget.Value = (decimal)gain.TargetDb;
+            automaticGainBoost.Value = (decimal)gain.MaximumBoostDb;
+
+            var dynamics = preferences.Dynamics;
+            gate.Checked = dynamics.Gate.Enabled;
+            gateThreshold.Value = (decimal)dynamics.Gate.ThresholdDb;
+            boost.Value = (decimal)dynamics.BoostDb;
+            compressor.Checked = dynamics.Compressor.Enabled;
+            compressorThreshold.Value = (decimal)dynamics.Compressor.ThresholdDb;
+            compressorRatio.Value = (decimal)dynamics.Compressor.Ratio;
+            saturation.Checked = dynamics.Saturation.Enabled;
+            saturationDrive.Value = (decimal)dynamics.Saturation.DriveDb;
+            ceiling.Value = (decimal)dynamics.CeilingDb;
+        }
+        finally { loadingPreferences = false; }
+    }
+
+    // Combina os valores visíveis com os campos preservados. Os construtores DSP revalidam as faixas.
+    internal MicrophoneVoiceChainPreferences CapturePreferences()
+    {
+        var oldDeEsser = baseline.DeEsser;
+        var newDeEsser = new MicrophoneDeEsserSettings(deEsser.Checked, (double)deEsserFrequency.Value, oldDeEsser.Q,
+            (double)deEsserThreshold.Value, (double)deEsserReduction.Value, oldDeEsser.AttackMs, oldDeEsser.ReleaseMs);
+
+        var oldGain = baseline.AutomaticGain;
+        var newGain = new MicrophoneAutomaticGainSettings(automaticGain.Checked, (double)automaticGainTarget.Value,
+            oldGain.ActivityFloorDb, (double)automaticGainBoost.Value, oldGain.MaximumAttenuationDb, oldGain.CeilingDb,
+            oldGain.AttenuationMs, oldGain.BoostMs);
+
+        var oldDynamics = baseline.Dynamics;
+        var oldGate = oldDynamics.Gate;
+        var oldCompressor = oldDynamics.Compressor;
+        var oldSaturation = oldDynamics.Saturation;
+        var newDynamics = new MicrophoneDynamicsSettings(
+            new MicrophoneGateSettings(gate.Checked, (double)gateThreshold.Value, oldGate.AttackMs, oldGate.HoldMs,
+                oldGate.ReleaseMs, oldGate.HysteresisDb, oldGate.RangeDb),
+            (double)boost.Value,
+            new MicrophoneCompressorSettings(compressor.Checked, (double)compressorThreshold.Value,
+                (double)compressorRatio.Value, oldCompressor.AttackMs, oldCompressor.ReleaseMs, oldCompressor.KneeDb,
+                oldCompressor.MakeupDb),
+            new MicrophoneSaturationSettings(saturation.Checked, (double)saturationDrive.Value, oldSaturation.InputDb,
+                oldSaturation.OutputDb, oldSaturation.Intensity, oldSaturation.Mix),
+            (double)ceiling.Value, oldDynamics.LimiterReleaseMs, oldDynamics.Bypass);
+
+        return new(bypass.Checked, new MicrophoneDeEsserPreferences(newDeEsser),
+            new MicrophoneAutomaticGainPreferences(newGain), new MicrophoneDynamicsPreferences(newDynamics));
+    }
+
+    internal void SetSaveStatus(string message) => saveStatus.Text = message;
+
+    private void NotifySettingsChanged()
+    {
+        if (!loadingPreferences) SettingsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private static string TextFor(string key) => StudioStrings.Get("MicrophoneVoiceChain." + key);
+
+    private static CheckBox Toggle(string key) => new() { AutoSize = true, Text = TextFor(key), AccessibleName = TextFor(key) };
+
+    private static NumericUpDown Number(string key, decimal min, decimal max, decimal value,
+        int decimalPlaces = 1, decimal increment = .5m) => new()
+    {
+        AccessibleName = TextFor(key), Width = 84, Minimum = min, Maximum = max, Value = value,
+        DecimalPlaces = decimalPlaces, Increment = increment
+    };
+
+    private static Control Field(Control input)
+    {
+        var field = new FlowLayoutPanel
+        {
+            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            FlowDirection = FlowDirection.TopDown, WrapContents = false, Margin = Padding.Empty
+        };
+        field.Controls.Add(new Label { Text = input.AccessibleName, AutoSize = true });
+        field.Controls.Add(input);
+        return field;
+    }
+
+    private static FlowLayoutPanel Flow(params Control[] controls)
+    {
+        var row = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Top };
+        row.Controls.AddRange(controls);
+        return row;
+    }
+
+    private static GroupBox Section(string key, params Control[] controls)
+    {
+        var section = new GroupBox { Text = TextFor(key), AutoSize = true, Dock = DockStyle.Top };
+        section.Controls.Add(Stack(controls));
+        return section;
+    }
+
+    private static TableLayoutPanel Stack(params Control[] controls)
+    {
+        var stack = new TableLayoutPanel
+        {
+            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 1, RowCount = controls.Length, Dock = DockStyle.Top
+        };
+        stack.ColumnStyles.Add(new(SizeType.Percent, 100));
+        for (int i = 0; i < controls.Length; i++)
+            stack.Controls.Add(controls[i], 0, i);
+        return stack;
+    }
+}
