@@ -12,6 +12,8 @@ Atualização 04/12/2026, 16h45 UTC: PR #30 — construção tardia das seções
 
 Atualização 04/12/2026, 17h50 UTC: PR #30 integrada em `f0d6db9` (squash às 16:48 UTC); [CI da main](https://github.com/Wave-Universal-Studio/main/actions/runs/47380190609) verde em Debug e Release, 1.292 comuns aprovados por configuração, 0 falhas, dez Explicit excluídos, 0 avisos. Monitor Personal e sonda por processo seguem com aceite físico pendente. F7: [PR #38](https://github.com/Wave-Universal-Studio/main/pull/38) com o perfil de ruído em memória e a redução de ruído na cadeia de voz (núcleo, sem UI), validação no CI Windows x64.
 
+Atualização 04/12/2026, 18h40 UTC (Claude, sessão agendada): PR #38 integrada em `aaad5ab`; [CI da main](https://github.com/Wave-Universal-Studio/main/actions/runs/47391723233) verde em Debug e Release, 1.301 comuns aprovados por configuração, 0 falhas, dez Explicit excluídos. F7: [PR #39](https://github.com/Wave-Universal-Studio/main/pull/39) com os controles do desktop do perfil de ruído no painel da cadeia de voz (botão **Usar gravação como perfil de ruído**, estado do perfil, ativar redução e redução máxima), redução desligada a cada abertura e fora das preferências; validação no CI Windows x64. Audição pendente no PC.
+
 
 Atualizado em 04/12/2026.
 

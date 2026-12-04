@@ -1526,6 +1526,27 @@ Output: {2}{3}</value>
   <data name="MicrophoneVoiceChain.Combined" xml:space="preserve">
     <value>{0}, after the voice chain</value>
   </data>
+  <data name="MicrophoneVoiceChain.NoiseReduction" xml:space="preserve">
+    <value>Noise reduction</value>
+  </data>
+  <data name="MicrophoneVoiceChain.EnableNoiseReduction" xml:space="preserve">
+    <value>Enable noise reduction</value>
+  </data>
+  <data name="MicrophoneVoiceChain.NoiseReductionMaximum" xml:space="preserve">
+    <value>Maximum noise reduction (dB)</value>
+  </data>
+  <data name="MicrophoneVoiceChain.LearnNoiseProfile" xml:space="preserve">
+    <value>Use recording as noise profile</value>
+  </data>
+  <data name="MicrophoneVoiceChain.NoiseProfileInstructions" xml:space="preserve">
+    <value>To create the profile, record 1 to 3 seconds without speaking, with the room as usual, and click Use recording as noise profile. That recording is discarded and the profile stays in memory only until you clear the test, change the microphone or close. Noise reduction is not saved in the preferences.</value>
+  </data>
+  <data name="MicrophoneVoiceChain.NoiseProfileNone" xml:space="preserve">
+    <value>Noise profile: none.</value>
+  </data>
+  <data name="MicrophoneVoiceChain.NoiseProfileReady" xml:space="preserve">
+    <value>Noise profile in memory: {0:0.0} s.</value>
+  </data>
   <data name="MicrophoneNoiseProfile.Ready" xml:space="preserve">
     <value>Noise profile ready ({0:0.0} s, memory only). The silent recording was discarded; now record a test with your voice.</value>
   </data>
@@ -1554,7 +1575,7 @@ Output: {2}{3}</value>
     <value>Chain bypassed (no processing)</value>
   </data>
   <data name="MicrophoneVoiceChain.Order" xml:space="preserve">
-    <value>Fixed order: de-esser, AGC and dynamics (gate, boost, compressor, saturation and limiter). Attacks, releases and other saved settings are kept.</value>
+    <value>Fixed order: noise reduction (with a profile), de-esser, AGC and dynamics (gate, boost, compressor, saturation and limiter). Attacks, releases and other saved settings are kept.</value>
   </data>
   <data name="MicrophoneVoiceChain.DeEsser" xml:space="preserve">
     <value>De-esser</value>
