@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### Revisão da PR #15 — instalador (documentação)
+
+- Revisão própria da [PR #15](https://github.com/Wave-Universal-Studio/main/pull/15) registrada em `docs/AI_COLLABORATION.md`, sem retomar nem integrar: instalador é Fase 12 e exige autorização específica do proprietário; o artefato não inclui `THIRD_PARTY_NOTICES.md` nem `docs/licenses/` (lacuna também no pacote portável), `choco install innosetup` não fixa versão, as ações estão atrás da main e `CloseApplications=yes` não tem prova contra Stop/Release. Sem código, testes ou workflows alterados.
+
 ### Sincronização após a PR #56 (documentação)
 
 - A [PR #56](https://github.com/Wave-Universal-Studio/main/pull/56) foi integrada em `da3223e` (squash; SHA final a5068f1, [CI 47537327925](https://github.com/Wave-Universal-Studio/main/actions/runs/47537327925) verde: Debug 1.313/0 em 2m56s455, Release 1.313/0 em 2m00s865, 10 Explicit excluídos, 0 avisos). [CI da main `da3223e` 47537820717](https://github.com/Wave-Universal-Studio/main/actions/runs/47537820717) (workflow_dispatch) verde na tentativa 1: Debug 1.313/0 em 2m12s158, Release 1.313/0 em 2m13s814, restore `--locked-mode` auditado, 0 avisos; gate de segredos [47537788007](https://github.com/Wave-Universal-Studio/main/actions/runs/47537788007) verde. Um run verde não prova a ausência das intermitências.
