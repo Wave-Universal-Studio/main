@@ -57,6 +57,6 @@ body:
     id: logs
     attributes:
       label: Logs, mensagens de erro ou capturas de tela
-      description: Cole saídas de erro (remova dados pessoais sensíveis, se houver).
+      description: Cole saídas de erro (remova dados pessoais sensíveis, se houver). Opcional — `scripts/Collect-AudioDiagnostics.ps1` gera um pacote somente leitura com nomes de dispositivos e textos das preferências omitidos por padrão; revise antes de anexar.
     validations:
       required: false
