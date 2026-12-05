@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### Sincronização após a PR #50 e mensagem da intermitência (documentação)
+
+- A [PR #50](https://github.com/Wave-Universal-Studio/main/pull/50) foi integrada em `c82071f`. Intermitência com mensagem: o Release do CI da main `c82071f` [47516050254](https://github.com/Wave-Universal-Studio/main/actions/runs/47516050254) falhou só em `WasapiSilentTests.WindowedSessionRequiresSustainedCorroboratedCapture(250, false)` (1.312 aprovados, 1 falha; Debug 1.313/0 em 2m58s348). Mensagem da #46: `Failure=Capture`, `Capture.Error=InvalidOperationException`, `PacketRejection.Reason=UnexpectedDiscontinuity` no **primeiro** pacote (`Flags=3`, `Position=0`, `PreviousAccepted` vazio, 0 aceitos, 0 descartados), com `CheckedAt100ns - Qpc100ns` = 814 ms. Pela linha 598 de `WasapiSilentSession.cs`, o pacote de descontinuidade de inicialização só é descartado se `now - startRequested100ns <= StartupDiscardWindow100ns` (500 ms): a thread de captura ficou parada ~0,8 s sob carga do runner e o pacote chegou fora da janela, então a sessão falhou fechada, como a produção deve. Isso **refuta** a hipótese `PacketProgressExpired`/`ClockProgressExpired` e une esta intermitência ao mesmo mecanismo de `FailedReleaseRetainsLease…(startupDiscard: True)`. A #50 só muda um script PowerShell e documentos, sem relação com o código. O re-run único (tentativa 2) passou: Release 1.313/0. Sem mudança de código.
+
 ### Coletor de diagnóstico somente leitura com privacidade por padrão ([PR #50](https://github.com/Wave-Universal-Studio/main/pull/50), retoma a [PR #16](https://github.com/Wave-Universal-Studio/main/pull/16))
 
 - `scripts/Collect-AudioDiagnostics.ps1`, de autoria da #16 (commit preservado): sistema, runtimes .NET, controladores/endpoints de áudio via CIM, presença sim/não de oito processos de áudio e metadados da pasta local; não grava áudio nem altera volumes, padrões ou drivers.
