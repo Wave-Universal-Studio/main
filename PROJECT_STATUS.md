@@ -2,6 +2,8 @@
 
 ## Passagem após interrupção Codex — 02/12/2026
 
+Atualização 05/12/2026, 16h30 UTC (Claude, sessão agendada): main `3d6954b` (#57), sem intermitência nova. Revisão própria da PR #15 (instalador) registrada em [AI_COLLABORATION](docs/AI_COLLABORATION.md): não retomada nem integrada (Fase 12, exige autorização do proprietário; licenças ausentes do artefato, `choco` sem versão fixada, ações desatualizadas, `CloseApplications` sem prova de Stop/Release). Sem código; contagem segue 1.313 comuns.
+
 Atualização 05/12/2026, 15h50 UTC (Claude, sessão agendada): PR #56 integrada em `da3223e`; [CI da main `da3223e` 47537820717](https://github.com/Wave-Universal-Studio/main/actions/runs/47537820717) verde (1.313 comuns em Debug e Release, 10 Explicit excluídos, 0 avisos). Próximo: acompanhar as intermitências tratadas; avaliar a referência de frescor (ticket × `startTime`) em revisão própria; F5 em Windows real; revisar #15.
 
 Atualização 05/12/2026, 16h UTC (Claude, sessão agendada): main `2ffcf40` (#55). [PR #56](https://github.com/Wave-Universal-Studio/main/pull/56), só teste: `WindowedSessionRequiresSustainedCorroboratedCapture` também trata como inconclusiva a assinatura `ClockProgressExpired` do run [47531498436](https://github.com/Wave-Universal-Studio/main/actions/runs/47531498436) (primeiro dreno válido tardio, relógio nunca lido). Produção, frescor e asserções inalterados; 1.313 comuns. Integrar só com CI verde em Debug e Release no SHA final.
