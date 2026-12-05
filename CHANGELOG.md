@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### Sincronização após a PR #48 (documentação)
+
+- A PR #48 (gate de segredos, retoma a #17) foi integrada em `544b53f`; [CI da main 544b53f](https://github.com/Wave-Universal-Studio/main/actions/runs/47510690294) com 1.313 comuns aprovados em Debug e Release, 0 falhas, dez Explicit excluídos, e gate verde no push da main ([47510685065](https://github.com/Wave-Universal-Studio/main/actions/runs/47510685065)). Sem mudança de código.
+
 ### Gate de segredos e arquivos proibidos ([PR #48](https://github.com/Wave-Universal-Studio/main/pull/48), retoma a [PR #17](https://github.com/Wave-Universal-Studio/main/pull/17))
 
 - Workflow `Segurança do repositório` (ubuntu, `contents: read`, em PR, push na `main` e sob demanda) e `scripts/Check-RepositorySafety.ps1`, de autoria da #17 (commit preservado). A varredura lista os arquivos versionados e acusa `.env`, chaves SSH, certificados, bancos locais, `auth.json` e padrões de chaves/tokens, imprimindo só caminho e motivo, nunca o valor.
