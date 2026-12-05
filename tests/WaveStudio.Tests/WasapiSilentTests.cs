@@ -700,47 +700,79 @@ public sealed class WasapiSilentTests
     [InlineData(false, true)]
     public async Task CancelWhileNativeCaptureIsInFlightRetainsLeaseUntilOwnerReturns(bool windowed, bool checkpoints)
     {
-        var route = WasapiContractTests.Route();
-        var calls = new Calls(route);
-        var guard = new TransportActivityGuard();
-        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var release = new ManualResetEventSlim();
-        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        calls.Input.OnStep = step =>
+        // Com checkpoints, a leitura OwnerBusy tem pré-condição de tempo real: o diário da captura precisa ter menos de
+        // MaxAcknowledgmentAge100ns (500 ms) quando o teste o lê com o proprietário bloqueado em GetCapture. Sob carga
+        // do runner (run 47542899897, Debug) a leitura veio OwnerStale, que é a resposta correta da produção para um
+        // proprietário parado além do prazo. A thread da captura está bloqueada desde a entrada em GetCapture e o ledger
+        // é criado antes do Start, então nenhum reconhecimento da captura é posterior a essa entrada: o intervalo entre
+        // ela e o instante anterior à leitura é um limite inferior da idade do diário e nunca a superestima. Só quando
+        // esse limite já passa do prazo a leitura OwnerStale é forçada e a tentativa é inconclusiva; todas as demais
+        // asserções rodam em toda tentativa, e a última tentativa e qualquer outro status exigem OwnerBusy.
+        // Prazo, critérios e produção não mudam.
+        for (int attempt = 1; ; attempt++)
         {
-            if (step != "GetCapture") return;
-            entered.TrySetResult();
-            Assert.True(release.Wait(TimeSpan.FromSeconds(8)));
-        };
-        var session = new WasapiSilentSession(route, guard, calls.Open, TimeSpan.FromSeconds(1), simulateCaptureTiming: windowed, observeCheckpoints: checkpoints);
-        try
-        {
-            var running = session.RunAsync(TimeSpan.FromSeconds(3), cancel.Token);
-            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
-            if (checkpoints)
-                Assert.Equal(WasapiCheckpointStatus.OwnerBusy, session.ReadCheckpoint(route.Capture.Endpoint.Generation).Status);
-            cancel.Cancel();
-            var result = await running;
-            if (checkpoints)
-                Assert.Equal(WasapiCheckpointStatus.Inactive, session.ReadCheckpoint(route.Capture.Endpoint.Generation).Status);
+            var route = WasapiContractTests.Route();
+            var calls = new Calls(route);
+            var guard = new TransportActivityGuard();
+            var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var enteredAt = new long[1];
+            bool busyInconclusive = false;
+            using var release = new ManualResetEventSlim();
+            using var cancel = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+            calls.Input.OnStep = step =>
+            {
+                if (step != "GetCapture") return;
+                Volatile.Write(ref enteredAt[0], WasapiTime.Now100ns());
+                entered.TrySetResult();
+                Assert.True(release.Wait(TimeSpan.FromSeconds(8)));
+            };
+            var session = new WasapiSilentSession(route, guard, calls.Open, TimeSpan.FromSeconds(1), simulateCaptureTiming: windowed, observeCheckpoints: checkpoints);
+            try
+            {
+                var running = session.RunAsync(TimeSpan.FromSeconds(3), cancel.Token);
+                await entered.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+                if (checkpoints)
+                {
+                    long readAt = WasapiTime.Now100ns();
+                    var status = session.ReadCheckpoint(route.Capture.Endpoint.Generation).Status;
+                    long ageLowerBound = readAt - Volatile.Read(ref enteredAt[0]);
+                    busyInconclusive = attempt < InFlightCheckpointAttempts && status == WasapiCheckpointStatus.OwnerStale &&
+                        ageLowerBound > WasapiCheckpointLedger.MaxAcknowledgmentAge100ns;
+                    if (busyInconclusive)
+                        TestContext.Current.TestOutputHelper?.WriteLine(
+                            $"Tentativa {attempt}/{InFlightCheckpointAttempts} inconclusiva (leitura {ageLowerBound / 10_000} ms " +
+                            "após a entrada em GetCapture; OwnerStale forçado pelo prazo do diário).");
+                    else
+                        Assert.True(status == WasapiCheckpointStatus.OwnerBusy,
+                            $"Esperado OwnerBusy, obtido {status}; leitura {ageLowerBound / 10_000} ms após a entrada em GetCapture " +
+                            $"(prazo do diário {WasapiCheckpointLedger.MaxAcknowledgmentAge100ns / 10_000} ms), tentativa {attempt}/{InFlightCheckpointAttempts}.");
+                }
+                cancel.Cancel();
+                var result = await running;
+                if (checkpoints)
+                    Assert.Equal(WasapiCheckpointStatus.Inactive, session.ReadCheckpoint(route.Capture.Endpoint.Generation).Status);
 
-            Assert.True(result.ResourcesRetained);
-            Assert.False(result.DurationReached);
-            Assert.Null(result.Capture.ClockHistory);
-            Assert.Null(result.Playback.ClockHistory);
-            Assert.Null(guard.TryAcquire(AudioActivity.NativePreparation));
+                Assert.True(result.ResourcesRetained);
+                Assert.False(result.DurationReached);
+                Assert.Null(result.Capture.ClockHistory);
+                Assert.Null(result.Playback.ClockHistory);
+                Assert.Null(guard.TryAcquire(AudioActivity.NativePreparation));
+            }
+            finally
+            {
+                release.Set();
+                await session.DisposeAsync();
+            }
+            Assert.Equal(1, calls.Input.DisposeCalls);
+            Assert.Single(calls.Log, step => step.Input && step.Step == "ReleaseCapture");
+            Assert.Equal(0, calls.Input.ReleasedFrames);
+            using var lease = guard.TryAcquire(AudioActivity.NativePreparation);
+            Assert.NotNull(lease);
+            if (!busyInconclusive) return;
         }
-        finally
-        {
-            release.Set();
-            await session.DisposeAsync();
-        }
-        Assert.Equal(1, calls.Input.DisposeCalls);
-        Assert.Single(calls.Log, step => step.Input && step.Step == "ReleaseCapture");
-        Assert.Equal(0, calls.Input.ReleasedFrames);
-        using var lease = guard.TryAcquire(AudioActivity.NativePreparation);
-        Assert.NotNull(lease);
     }
+
+    private const int InFlightCheckpointAttempts = 3;
 
     [Fact]
     public async Task CurrentGenerationInvalidatesBeforeCaptureStart()
