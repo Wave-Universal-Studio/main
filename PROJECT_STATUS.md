@@ -2,6 +2,8 @@
 
 ## Passagem após interrupção Codex — 02/12/2026
 
+Atualização 05/12/2026: PR #48 integrada em `544b53f`; [CI da main](https://github.com/Wave-Universal-Studio/main/actions/runs/47510690294) verde (1.313 comuns em Debug e Release) e gate de segredos verde no push da main.
+
 Atualização 05/12/2026, 03h UTC: main `e69a8bc` verde ([47469734676](https://github.com/Wave-Universal-Studio/main/actions/runs/47469734676)), 1.313 comuns por configuração. [PR #48](https://github.com/Wave-Universal-Studio/main/pull/48) retoma a #17 (gate de segredos e arquivos proibidos em ubuntu) com a correção do aborto em arquivo oculto; sem mudança no aplicativo ou nos testes.
 
 Base funcional integrada [PR #29 / 56afd8d](https://github.com/Wave-Universal-Studio/main/commit/56afd8dd4e12ce3f80117f960a584744040a82bb), [CI 46799586504](https://github.com/Wave-Universal-Studio/main/actions/runs/46799586504) verde, 1.186 comuns por configuração, dez Explicit excluídos. [PR #30](https://github.com/Wave-Universal-Studio/main/pull/30) aberta, branch codex/personal-source-20261202 / 76a67bf, monitor Personal agregado e fonte por processo; [CI 46802660824](https://github.com/Wave-Universal-Studio/main/actions/runs/46802660824) falhou no build por xUnit2031 no log Release, regressão pulada. Não integrar sem correção e checks verdes. Trabalho F7 local relatado, não localizado remotamente; recuperar worktrees antes de duplicar. Aceites funcionais F2/F3 mantidos. [Guia integral e ideias](CHAT_CONTINUITY.md) e [próxima tarefa](NEXT_TASK.md) registram a retomada. Nenhum teste novo foi realizado nesta atualização documental.
