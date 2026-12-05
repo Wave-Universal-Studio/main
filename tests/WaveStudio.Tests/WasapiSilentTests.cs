@@ -641,14 +641,38 @@ public sealed class WasapiSilentTests
     [InlineData(false, false, true)]
     public async Task FailedReleaseRetainsLeaseAndNeverRetriesPacketOrDisposesItsParents(bool startupDiscard, bool windowed, bool checkpoints)
     {
-        var route = WasapiContractTests.Route();
-        var calls = new Calls(route);
-        var guard = new TransportActivityGuard();
-        if (startupDiscard) calls.Input.StartupFlags = 1;
-        calls.Input.ReleaseResult = Invalidated;
-        var session = new WasapiSilentSession(route, guard, calls.Open, TimeSpan.FromSeconds(1), simulateCaptureTiming: windowed, observeCheckpoints: checkpoints);
+        // Com startupDiscard, a pré-condição é de tempo real: o pacote de descontinuidade precisa ser drenado dentro da
+        // janela real de produção (500 ms) para seguir o caminho de descarte com ReleaseBuffer(48). Sob carga do runner
+        // (check 47431142522) ele chegou fora da janela, foi rejeitado com ReleaseBuffer(0) e a sessão falhou fechada,
+        // como a produção deve. Só a assinatura comprovada abaixo torna a tentativa inconclusiva e permite repetir com
+        // objetos novos; a última tentativa e qualquer outro resultado seguem as asserções completas. A sessão
+        // inconclusiva retém recursos de propósito e fica abandonada como na tentativa final (guard próprio, sem
+        // efeito sobre as demais). Janela, prazos, critérios e produção não mudam.
+        TransportRoute route;
+        Calls calls;
+        TransportActivityGuard guard;
+        WasapiSilentSession session;
+        WasapiSilentSnapshot result;
+        for (int attempt = 1; ; attempt++)
+        {
+            route = WasapiContractTests.Route();
+            calls = new Calls(route);
+            guard = new TransportActivityGuard();
+            if (startupDiscard) calls.Input.StartupFlags = 1;
+            calls.Input.ReleaseResult = Invalidated;
+            session = new WasapiSilentSession(route, guard, calls.Open, TimeSpan.FromSeconds(1), simulateCaptureTiming: windowed, observeCheckpoints: checkpoints);
 
-        var result = await session.RunAsync(Duration, TestContext.Current.CancellationToken);
+            result = await session.RunAsync(Duration, TestContext.Current.CancellationToken);
+
+            if (startupDiscard && attempt < StartupDiscardAttempts && StartupPacketAcquiredAfterRealWindow(result, calls.Input))
+            {
+                TestContext.Current.TestOutputHelper?.WriteLine(
+                    $"Tentativa {attempt}/{StartupDiscardAttempts} inconclusiva (pacote de inicialização adquirido " +
+                    $"{((long)result.Capture.PacketQpc100ns - calls.Input.StartTime) / 10_000} ms após o Start do fake).");
+                continue;
+            }
+            break;
+        }
 
         Assert.True(result.ResourcesRetained);
         Assert.False(result.Completed);
@@ -785,6 +809,22 @@ public sealed class WasapiSilentTests
     // a tentativa; a produção continua aplicando o próprio valor.
     private const long StartupDiscardWindow100ns = 5_000_000;
     private const int WindowedAttempts = 3;
+    private const int StartupDiscardAttempts = 3;
+
+    // Verdadeiro somente quando o único pacote adquirido era o de descontinuidade de inicialização, foi devolvido com
+    // ReleaseBuffer(0) (rejeitado antes do consumo) e o fake o carimbou mais de 500 ms depois do próprio Start. Com os
+    // recursos retidos o snapshot não é unido e PacketRejection fica nulo, então o atraso usa PacketQpc100ns: o fake
+    // carimba o pacote em GetBuffer, antes do instante medido pela produção, e o Start do fake ocorre depois de
+    // startRequested100ns; a diferença é um limite inferior e nunca superestima o atraso visto pela produção.
+    private static bool StartupPacketAcquiredAfterRealWindow(WasapiSilentSnapshot result, Role input) =>
+        input.Started && result.ResourcesRetained && !result.Completed &&
+        result.Capture.PacketsAcquired == 1 && result.Capture.PacketsReleased == 0 &&
+        result.Capture.PacketsAccepted == 0 && result.Capture.StartupDiscardedPackets == 0 &&
+        result.Capture.ReleaseHResult == Invalidated &&
+        input.CaptureReleases.Count == 1 && input.CaptureReleases.TryPeek(out uint released) && released == 0 &&
+        (result.Capture.PacketFlags & (uint)TransportPacketFlags.Discontinuity) != 0 && result.Capture.PacketPosition == 0 &&
+        result.Capture.PacketQpc100ns >= (ulong)input.StartTime &&
+        (long)result.Capture.PacketQpc100ns - input.StartTime > StartupDiscardWindow100ns;
 
     // Verdadeiro somente quando a sessão falhou fechada no primeiro pacote, um pacote de descontinuidade produzido pelo
     // fake 10 ms após o Start, porque o dreno ocorreu depois da janela real. O Start do fake acontece logo após
