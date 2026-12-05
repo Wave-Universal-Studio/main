@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### Sincronização após a PR #46 (documentação)
+
+- A PR #46 (motivo do encerramento em `WindowedSessionRequiresSustainedCorroboratedCapture`) foi integrada em `0341ab8`; [CI da main 0341ab8](https://github.com/Wave-Universal-Studio/main/actions/runs/47463000860) com 1.313 comuns aprovados em Debug e Release, 0 falhas, dez Explicit excluídos. A intermitência não reapareceu desde então, então a mensagem nova ainda não foi lida. Sem mudança de código.
+
 ### Motivo do encerramento em `WindowedSessionRequiresSustainedCorroboratedCapture` ([PR #46](https://github.com/Wave-Universal-Studio/main/pull/46))
 
 - Somente mensagem de diagnóstico: as asserções `Completed` e `DurationReached` passam a mostrar `Failure`, `HResult`, duração observada, `CaptureTiming.Failure`, `PacketRejection` e contagens da captura, para explicar a intermitência em que o caso de 2,6 s terminou em 817 ms (run [47455400819](https://github.com/Wave-Universal-Studio/main/actions/runs/47455400819), Release). Critérios, janelas, prazos e produção não mudam.
