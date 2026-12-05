@@ -57,10 +57,13 @@ function Test-ArquivoProibido {
     return $null
 }
 
-$saidaGit = @(& git -C $RepositoryRoot ls-files)
+# -z e core.quotepath=false evitam que caminhos com acentos voltem entre aspas e escapados,
+# o que faria o arquivo não ser encontrado no disco e escapar da varredura.
+$saidaBruta = (& git -C $RepositoryRoot -c core.quotepath=false ls-files -z) -join ''
 if ($LASTEXITCODE -ne 0) {
     throw "Falha ao listar arquivos versionados com git ls-files (código $LASTEXITCODE)."
 }
+$saidaGit = @($saidaBruta -split "`0")
 
 $achados = [System.Collections.Generic.List[object]]::new()
 $limiteBytes = 2 * 1024 * 1024
@@ -81,7 +84,9 @@ foreach ($relativo in $saidaGit) {
     $caminhoCompleto = Join-Path $RepositoryRoot $relativo
     if (-not (Test-Path -LiteralPath $caminhoCompleto -PathType Leaf)) { continue }
 
-    $info = Get-Item -LiteralPath $caminhoCompleto
+    # FileInfo em vez de Get-Item: sem -Force, Get-Item falha em arquivos ocultos
+    # (no Linux, todo arquivo iniciado por ponto, como .gitattributes).
+    $info = [System.IO.FileInfo]::new($caminhoCompleto)
     if ($info.Length -gt $limiteBytes) {
         $achados.Add([pscustomobject]@{ Arquivo = $normalizado; Motivo = 'não conferido: arquivo textual acima de 2 MiB' })
         continue
