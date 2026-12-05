@@ -188,8 +188,12 @@ public sealed class LivePlaybackEffectsTests
         Assert.InRange(audio[^2], .99999f, 1);
     }
 
+    // A medição exata roda isolada em subprocesso, como as demais afetadas pela supercontagem do CoreCLR 10 sob BGC.
     [Fact]
-    public void ProcessDoesNotAllocateWhenAdoptingASnapshotFadingOrRunningSteady()
+    public Task ProcessDoesNotAllocateWhenAdoptingASnapshotFadingOrRunningSteady() =>
+        AllocationIsolation.Run<LivePlaybackEffectsTests>(MeasureAllocation, TestContext.Current.CancellationToken);
+
+    private static void MeasureAllocation()
     {
         var effects = new LivePlaybackEffects(Rate, 2);
         var settings = new GraphicEqualizerSettings(true, Enumerable.Repeat(-1d, 31), 0, GraphicEqualizerMode.Advanced);
