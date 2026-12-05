@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### Pré-condição de tempo real do diário em `CancelWhileNativeCaptureIsInFlight…` ([PR #59](https://github.com/Wave-Universal-Studio/main/pull/59))
+
+- Só teste: `CancelWhileNativeCaptureIsInFlightRetainsLeaseUntilOwnerReturns(checkpoints: True)` trata como inconclusiva (repete com objetos novos, máx. 3) só a leitura `OwnerStale` cujo limite inferior da idade do diário da captura — do instante em que o fake entra em `GetCapture` (proprietário bloqueado; o ledger é criado antes do Start, então nenhum reconhecimento da captura é posterior) até o instante anterior à leitura — já passa de `MaxAcknowledgmentAge100ns` (500 ms), caso em que `OwnerStale` é forçado pela produção. Evidência: Debug do [run 47542899897](https://github.com/Wave-Universal-Studio/main/actions/runs/47542899897) (PR #58, só Markdown) leu `OwnerStale` na linha 721. Todas as demais asserções rodam em toda tentativa; a última e qualquer outro status exigem `OwnerBusy`, agora com mensagem do intervalo medido. Produção, prazo do diário e critérios inalterados; contagem 1.313 comuns.
+
 ### Revisão da PR #15 — instalador (documentação)
 
 - Revisão própria da [PR #15](https://github.com/Wave-Universal-Studio/main/pull/15) registrada em `docs/AI_COLLABORATION.md`, sem retomar nem integrar: instalador é Fase 12 e exige autorização específica do proprietário; o artefato não inclui `THIRD_PARTY_NOTICES.md` nem `docs/licenses/` (lacuna também no pacote portável), `choco install innosetup` não fixa versão, as ações estão atrás da main e `CloseApplications=yes` não tem prova contra Stop/Release. Sem código, testes ou workflows alterados.
