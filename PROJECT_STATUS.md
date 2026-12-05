@@ -2,6 +2,8 @@
 
 ## Passagem após interrupção Codex — 02/12/2026
 
+Atualização 05/12/2026, 15h10 UTC (Claude, sessão agendada): PR #54 integrada em `a80a41d`; [CI da main `a80a41d` 47533253672](https://github.com/Wave-Universal-Studio/main/actions/runs/47533253672) verde (1.313 comuns em Debug e Release, 10 Explicit excluídos, 0 avisos). Próximo: assinatura `ClockProgressExpired` de `WindowedSession…`; F5 em Windows real.
+
 Atualização 05/12/2026, 14h40 UTC (Claude, sessão agendada): main `35c54d9` (#53). [PR #54](https://github.com/Wave-Universal-Studio/main/pull/54), só teste: `FailedReleaseRetainsLease…(startupDiscard: True)` trata como inconclusiva (e repete, até 3 tentativas) apenas a rejeição do pacote de inicialização adquirido mais de 500 ms após o Start do fake, medida por `PacketQpc100ns` (limite inferior, porque o snapshot com recursos retidos não expõe `PacketRejection`). Sem mudança de produção, janela, prazos ou contagem (1.313 comuns).
 
 Atualização 05/12/2026, 13h40 UTC (Claude, sessão agendada): PR #52 integrada em `00f5408`; [CI da main 47521167791](https://github.com/Wave-Universal-Studio/main/actions/runs/47521167791) verde na tentativa 1 (1.313 comuns em Debug e Release, 10 Explicit excluídos, 0 avisos) e gate de segredos verde no push. Próximo: avaliar `FailedReleaseRetainsLease…(startupDiscard: True)`; F5 em Windows real.
