@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### Sincronização após a PR #52 (documentação)
+
+- A [PR #52](https://github.com/Wave-Universal-Studio/main/pull/52) foi integrada em `00f5408` (SHA final 5067446, [CI 47520554803](https://github.com/Wave-Universal-Studio/main/actions/runs/47520554803): Debug 1.313/0 em 2m58s701, Release 1.313/0 em 1m32s724). [CI da main 47521167791](https://github.com/Wave-Universal-Studio/main/actions/runs/47521167791) verde na tentativa 1 (Debug 1.313/0 em 2m12s254, Release 1.313/0 em 1m32s142, 0 avisos). Sem código, testes ou critérios alterados.
+
 ### Pré-condição de tempo real em `WindowedSessionRequiresSustainedCorroboratedCapture` ([PR #52](https://github.com/Wave-Universal-Studio/main/pull/52))
 
 - Só teste: a falha fechada com a assinatura exata de primeiro pacote de descontinuidade drenado mais de 500 ms depois do Start do fake (run [47516050254](https://github.com/Wave-Universal-Studio/main/actions/runs/47516050254), parada de ~0,8 s da thread de captura sob carga) torna a tentativa inconclusiva e o cenário é repetido com objetos novos, no máximo 3 tentativas; a última e qualquer outro resultado seguem todas as asserções originais. Janela de 500 ms, semântica fail-closed, prazos, critérios e produção não mudam.
