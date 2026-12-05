@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### Pré-condição de tempo real em `FailedReleaseRetainsLease…(startupDiscard: True)` ([PR #54](https://github.com/Wave-Universal-Studio/main/pull/54))
+
+- Só teste: com `startupDiscard`, a pré-condição do caso é de tempo real: o pacote de descontinuidade precisa ser drenado dentro da janela real de 500 ms para seguir o descarte com `ReleaseBuffer(48)`. Sob carga ([check 47431142522](https://github.com/Wave-Universal-Studio/main/actions/runs/47431142522)) chegou fora da janela, foi rejeitado com `ReleaseBuffer(0)` e o teste viu 0 frames em vez de 48. Como os recursos ficam retidos de propósito, o snapshot não é unido e `PacketRejection` vem nulo, então a assinatura da #52 não serve: a tentativa só é inconclusiva (e repetida com objetos novos, máx. 3) quando o único pacote adquirido tem `Discontinuity`, posição 0, foi devolvido com `ReleaseBuffer(0)` (`ReleaseHResult` = Invalidated, 0 liberados/aceitos/descartados) e `Capture.PacketQpc100ns` (carimbado pelo fake em `GetBuffer`, antes do `now` da produção) está mais de 500 ms depois do Start do fake (posterior a `startRequested100ns`) — limite inferior que nunca superestima o atraso. A última tentativa e qualquer outro resultado seguem todas as asserções originais; as três outras variantes não são afetadas. Janela, semântica fail-closed, prazos, critérios e produção não mudam; contagem continua 1.313 comuns.
+
 ### Sincronização após a PR #52 (documentação)
 
 - A [PR #52](https://github.com/Wave-Universal-Studio/main/pull/52) foi integrada em `00f5408` (SHA final 5067446, [CI 47520554803](https://github.com/Wave-Universal-Studio/main/actions/runs/47520554803): Debug 1.313/0 em 2m58s701, Release 1.313/0 em 1m32s724). [CI da main 47521167791](https://github.com/Wave-Universal-Studio/main/actions/runs/47521167791) verde na tentativa 1 (Debug 1.313/0 em 2m12s254, Release 1.313/0 em 1m32s142, 0 avisos). Sem código, testes ou critérios alterados.
