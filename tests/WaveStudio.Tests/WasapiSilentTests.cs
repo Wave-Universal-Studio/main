@@ -749,8 +749,15 @@ public sealed class WasapiSilentTests
 
         var result = await session.RunAsync(TimeSpan.FromMilliseconds(milliseconds), TestContext.Current.CancellationToken);
 
-        Assert.True(result.Completed);
-        Assert.True(result.DurationReached);
+        // Somente mensagem de diagnóstico: na intermitência sob carga (sessão encerrada antes da janela pedida),
+        // o log do CI passa a mostrar o motivo do encerramento. Critérios, janelas e prazos não mudam.
+        string evidence = $"Failure={result.Failure}; HResult={result.HResult}; observação={result.Observation100ns / 10_000} ms; " +
+            $"Capture.Error={result.Capture.Error}; CaptureTiming.Failure={result.Capture.CaptureTiming?.Failure}; " +
+            $"PacketRejection={result.Capture.PacketRejection}; aceitos={result.Capture.PacketsAccepted}; " +
+            $"contínuos={result.Capture.CaptureTiming?.ContinuousPackets}; descartados={result.Capture.StartupDiscardedPackets}; " +
+            $"Playback.Error={result.Playback.Error}";
+        Assert.True(result.Completed, evidence);
+        Assert.True(result.DurationReached, evidence);
         Assert.Null(result.Failure);
         Assert.Equal(expected, result.TransportObserved);
         Assert.Equal(expected, result.Capture.CaptureTiming!.Confirmed);
