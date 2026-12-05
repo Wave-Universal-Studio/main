@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### Sincronização após a PR #56 (documentação)
+
+- A [PR #56](https://github.com/Wave-Universal-Studio/main/pull/56) foi integrada em `da3223e` (squash; SHA final a5068f1, [CI 47537327925](https://github.com/Wave-Universal-Studio/main/actions/runs/47537327925) verde: Debug 1.313/0 em 2m56s455, Release 1.313/0 em 2m00s865, 10 Explicit excluídos, 0 avisos). [CI da main `da3223e` 47537820717](https://github.com/Wave-Universal-Studio/main/actions/runs/47537820717) (workflow_dispatch) verde na tentativa 1: Debug 1.313/0 em 2m12s158, Release 1.313/0 em 2m13s814, restore `--locked-mode` auditado, 0 avisos; gate de segredos [47537788007](https://github.com/Wave-Universal-Studio/main/actions/runs/47537788007) verde. Um run verde não prova a ausência das intermitências.
+
 ### Pré-condição de tempo real do relógio em `WindowedSessionRequiresSustainedCorroboratedCapture` ([PR #56](https://github.com/Wave-Universal-Studio/main/pull/56))
 
 - Só teste: o fake registra o instante real da primeira aquisição de pacote, e a tentativa só é inconclusiva (repetida com objetos novos, máx. 3, mesmo laço da #52) quando a sessão falhou fechada com `Failure=Capture`, `InvalidOperationException`, `CaptureTiming.Failure=ClockProgressExpired` sem `ClockAccumulated`, sem `PacketRejection`, 1 descartado, aceitos = contínuos, adquiridos = aceitos + 1 = liberados, **nenhuma** leitura `ReadClock` da captura e primeira aquisição mais de 100 ms (vencimento da primeira leitura) após o Start do fake. Causa (run [47531498436](https://github.com/Wave-Universal-Studio/main/actions/runs/47531498436)): 32 pacotes num único dreno (o teto do laço `DrainCapture`) com observação de só 86 ms — o primeiro dreno com ticket válido veio tarde (thread de captura parada ou continuação assíncrona que habilita o ticket depois do `Started` atrasada); `DrainCapture` e `ObserveClockIfDue` só rodam com ticket válido, mas o frescor do relógio (500 ms) é medido desde o `startTime` da captura, então a primeira checagem já expirou e a sessão falhou fechada, como a produção deve. Produção, frescor, janela, prazos e asserções não mudam; contagem continua 1.313 comuns.
