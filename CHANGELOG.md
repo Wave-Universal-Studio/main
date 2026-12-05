@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### Sincronização após a PR #44 (documentação)
+
+- A PR #44 (espera por evidência em `SilentNullCaptureAndEmptyPacketRespectDifferentReleaseContracts`) foi integrada em `6f1707d`; [CI da main 6f1707d](https://github.com/Wave-Universal-Studio/main/actions/runs/47448645367) com 1.313 comuns aprovados em Debug e Release, 0 falhas, dez Explicit excluídos. Sem mudança de código.
+
 ### Espera por evidência em `SilentNullCaptureAndEmptyPacketRespectDifferentReleaseContracts` ([PR #44](https://github.com/Wave-Universal-Studio/main/pull/44))
 
 - Intermitência nova na main `d57a166` (commit só de documentação): o Release do run [47440597146](https://github.com/Wave-Universal-Studio/main/actions/runs/47440597146) falhou em `(empty: False)` na linha 476 porque nenhum pacote foi adquirido dentro da janela real de 350 ms; o mesmo SHA passou em seguida ([47441300234](https://github.com/Wave-Universal-Studio/main/actions/runs/47441300234)). O teste passa a usar o gancho existente `waitForObservation` (mesmo padrão de `SilentTransportPrimesBeforeRenderThenStartsCaptureOnStableOwnersAndReleasesInOrder`): a sessão só termina depois da liberação do pacote nulo (`empty: False`) ou da consulta que devolve `BUFFER_EMPTY` (`empty: True`), com o limite de 3 s do gancho; sem a evidência, a sessão falha e o teste também. Asserções, código de produção, workflow e prazos não mudam; contagem inalterada.
