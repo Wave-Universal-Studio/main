@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### Sincronização após a PR #59 (documentação)
+
+- A [PR #59](https://github.com/Wave-Universal-Studio/main/pull/59) foi integrada em `6fb67be` (squash; SHA final 1fe23a2, [CI 47544264272](https://github.com/Wave-Universal-Studio/main/actions/runs/47544264272) verde: Debug 1.313/0 em 3m07s444, Release 1.313/0 em 2m17s244, 10 Explicit excluídos, 0 avisos). [CI da main `6fb67be` 47544927904](https://github.com/Wave-Universal-Studio/main/actions/runs/47544927904) (workflow_dispatch) verde na tentativa 1: Debug 1.313/0 em 1m51s873, Release 1.313/0 em 1m54s689, restore `--locked-mode` auditado, 0 avisos; gate de segredos [47544917281](https://github.com/Wave-Universal-Studio/main/actions/runs/47544917281) (push da main) verde. O log padrão do CI não mostra a saída dos testes aprovados, então não informa se alguma repetição inconclusiva (#52, #54, #56, #59) ocorreu; um run verde não prova a ausência das intermitências.
+
 ### Pré-condição de tempo real do diário em `CancelWhileNativeCaptureIsInFlight…` ([PR #59](https://github.com/Wave-Universal-Studio/main/pull/59))
 
 - Só teste: `CancelWhileNativeCaptureIsInFlightRetainsLeaseUntilOwnerReturns(checkpoints: True)` trata como inconclusiva (repete com objetos novos, máx. 3) só a leitura `OwnerStale` cujo limite inferior da idade do diário da captura — do instante em que o fake entra em `GetCapture` (proprietário bloqueado; o ledger é criado antes do Start, então nenhum reconhecimento da captura é posterior) até o instante anterior à leitura — já passa de `MaxAcknowledgmentAge100ns` (500 ms), caso em que `OwnerStale` é forçado pela produção. Evidência: Debug do [run 47542899897](https://github.com/Wave-Universal-Studio/main/actions/runs/47542899897) (PR #58, só Markdown) leu `OwnerStale` na linha 721. Todas as demais asserções rodam em toda tentativa; a última e qualquer outro status exigem `OwnerBusy`, agora com mensagem do intervalo medido. Produção, prazo do diário e critérios inalterados; contagem 1.313 comuns.
