@@ -404,6 +404,17 @@ O owner verifica o tamanho anunciado para o próximo pacote e a capacidade do en
 
 O relatório separa os pacotes e frames descartados no startup dos aceitos para processamento, e preserva flags agregadas e flags/posição/QPC do descarte inicial. A aceitação exige a janela completa, ambos Start/Stop e recursos liberados, pelo menos dois avanços válidos de IAudioClock por papel, um pacote aceito e amostras efetivamente produzidas e lidas na FIFO. As contagens aceitos + descartados devem fechar com o endpoint após join. S_FALSE, limites de clock e retenção de recursos permanecem sob os mesmos critérios. Os cinco segundos, o modo SILENT e a janela de autorização física foram preservados.
 
+### Referência do frescor × habilitação do ticket — avaliação de 05/12/2026 (sem mudança de código)
+
+Pergunta herdada das PRs #52, #54, #56 e #59: o frescor inicial da captura (`WasapiCaptureTiming.CheckProgress(now, startTime)`, 500 ms) deveria partir da habilitação do ticket, e não do `startTime` da captura? Conclusão da revisão sobre a main `4265a58`: **manter a referência atual; nenhuma mudança de produção.** Motivos verificados no código:
+
+1. `ticket.Enable()` roda numa continuação assíncrona de `WasapiSilentSession`, depois de `await capture.Started.Task`, portanto depois do Start nativo da captura. Até lá, `DrainCapture` e `ObserveClockIfDue` não rodam e os pacotes ficam retidos no buffer do endpoint. Esse atraso é de orquestração do próprio processo, não do dispositivo; encerrar fechado quando ele passa de 500 ms é o comportamento conservador exigido por esta fase.
+2. A referência `start` só vale enquanto não há leitura de relógio ou pacote registrado: `IsRecent` passa a usar `Last.Qpc100ns` a partir do primeiro registro de cada série (pacotes e relógio). Daí em diante, o frescor já é medido pelo QPC da própria evidência.
+3. Mover só essa referência não aceitaria a captura atrasada. O pacote de descontinuidade de inicialização continua sujeito a `StartupDiscardWindow100ns`, ancorado em `startRequested100ns` e definido como o mesmo teto da validação de frescor, e qualquer pacote cujo QPC fique mais de 500 ms atrás do instante do dreno é rejeitado como `StaleTimestamp`. Com o WASAPI real, o QPC de `GetBuffer` é o instante em que o endpoint registrou o primeiro frame do pacote; o fake dos testes carimba o QPC no próprio `GetBuffer` (comentário de `StartupPacketAcquiredAfterRealWindow`), e por isso nos testes a mesma escassez de CPU também pode aparecer como `ClockProgressExpired`. Mudar o resultado em produção exigiria também mover a janela de descarte ou aceitar timestamps velhos, o que afrouxa a semântica fail-closed.
+4. As repetições inconclusivas das PRs #52, #54, #56 e #59 só valem quando a pré-condição de tempo real comprovadamente falhou, e já cobrem as amostras do CI sem tocar na produção.
+
+Qualquer revisão futura dessa política depende de evidência em Windows real com consentimento e preflight (pendência de PC), não só de CI.
+
 ## F2-I6B1-PROOF — resultado físico, 18/11/2026
 
 Única tentativa autorizada após validação manual pós-formatação relatada pelo proprietário. Conferidos fechamento do app, isolamento da prova e entrada/saída únicas, ativas e de direção explícita. O apphost Release da implementação `bed126c` executou somente `WaveStudio.Tests.WasapiNativeSilentTests.AuthorizedHeadsetAndMicrophoneRunBoundedSilentTransport` com `--explicit only --filter-method` e o nome completo do método. O runner retornou código 2 e registrou uma falha em 546 ms de execução total.

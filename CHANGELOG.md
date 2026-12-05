@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### Avaliação da referência de frescor da captura (documentação)
+
+- Revisão sobre a main `4265a58`: o frescor inicial da captura continua partindo do `startTime`, e não da habilitação do ticket. Mover só essa referência não aceitaria a captura atrasada (janela de descarte inicial ancorada em `startRequested100ns` e rejeição `StaleTimestamp` acima de 500 ms continuariam valendo) e mudar o resultado afrouxaria a semântica fail-closed. Motivos em [WASAPI_BACKEND_PLAN](docs/WASAPI_BACKEND_PLAN.md). Sem código, testes ou workflow. [CI da main `4265a58` 47560831083](https://github.com/Wave-Universal-Studio/main/actions/runs/47560831083) verde: Debug 1.313/0 em 2m11s836, Release 1.313/0 em 2m17s309, 0 avisos.
+
 ### Sincronização após a PR #61 (documentação)
 
 - A [PR #61](https://github.com/Wave-Universal-Studio/main/pull/61) foi integrada em `4f8a243` (squash; SHA final a2b48af, [CI 47554631866](https://github.com/Wave-Universal-Studio/main/actions/runs/47554631866) verde: Debug 1.313/0 em 2m11s291, Release 1.313/0 em 2m14s844, 10 Explicit excluídos, 0 avisos). [CI da main `4f8a243` 47555043166](https://github.com/Wave-Universal-Studio/main/actions/runs/47555043166) (workflow_dispatch) verde na tentativa 1: Debug 1.313/0 em 3m00s783, Release 1.313/0 em 1m41s634, restore `--locked-mode` auditado, 0 avisos; gate de segredos [47555013914](https://github.com/Wave-Universal-Studio/main/actions/runs/47555013914) (push da main) verde. O Debug da main ficou em 3m00s783, abaixo do prazo global de 330 s da sessão de testes, sem ajuste necessário. O log padrão do CI não mostra a saída dos testes aprovados, então não informa se alguma repetição inconclusiva (#52, #54, #56, #59) ocorreu; um run verde não prova a ausência das intermitências, e a medição isolada da #61 só se confirma ao longo de vários CIs.
