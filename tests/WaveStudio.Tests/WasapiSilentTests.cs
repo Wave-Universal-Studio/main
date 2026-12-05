@@ -40,6 +40,8 @@ public sealed class WasapiSilentTests
         public int Owner, Stops, DisposeCalls;
         public bool BufferHeld;
         public long StartTime, AcquiredFrames, ReleasedFrames;
+        // Instante real (relógio da produção) da primeira aquisição de pacote; só classifica tentativas inconclusivas.
+        public long FirstCaptureAcquiredAt;
         public bool Started;
         private ulong packetPosition;
         private int clockSamples;
@@ -126,6 +128,7 @@ public sealed class WasapiSilentTests
                     return new(0x08890001, 0, 0, 0, 0, 0);
                 }
                 role.BufferHeld = true;
+                if (role.FirstCaptureAcquiredAt == 0) role.FirstCaptureAcquiredAt = WasapiTime.Now100ns();
                 if (role.CaptureBufferOverride is { } scripted)
                 {
                     var buffer = scripted();
@@ -770,6 +773,11 @@ public sealed class WasapiSilentTests
         // fechada, como a produção deve. Só essa assinatura exata, comprovada abaixo, torna a tentativa inconclusiva
         // e permite repetir o cenário com objetos novos; a última tentativa e qualquer outro resultado seguem as
         // asserções completas. Janela, prazos, critérios e produção não mudam.
+        // A mesma pré-condição vale para o relógio: o frescor é medido a partir do Start (500 ms), mas dreno e leitura
+        // do relógio só rodam com o ticket de entrega válido. No CI 47531498436 o primeiro dreno válido veio tarde (32
+        // pacotes de uma vez, o teto do laço, observação de só 86 ms e nenhuma leitura do relógio) e a primeira checagem
+        // já passou dos 500 ms: a sessão falhou fechada com ClockProgressExpired, como a produção deve. Só essa
+        // assinatura, comprovada abaixo, também é inconclusiva.
         for (int attempt = 1; ; attempt++)
         {
             var route = WasapiContractTests.Route();
@@ -793,6 +801,12 @@ public sealed class WasapiSilentTests
                 TestContext.Current.TestOutputHelper?.WriteLine("Tentativa inconclusiva (primeiro dreno fora da janela real): " + evidence);
                 continue;
             }
+            if (attempt < WindowedAttempts && FirstClockCheckExpiredAfterLateFirstDrain(result, calls))
+            {
+                TestContext.Current.TestOutputHelper?.WriteLine("Tentativa inconclusiva (primeiro dreno válido atrasado, relógio nunca lido): " +
+                    evidence + $"; primeira aquisição {(calls.Input.FirstCaptureAcquiredAt - calls.Input.StartTime) / 10_000} ms após o Start do fake");
+                continue;
+            }
             Assert.True(result.Completed, evidence);
             Assert.True(result.DurationReached, evidence);
             Assert.Null(result.Failure);
@@ -804,6 +818,29 @@ public sealed class WasapiSilentTests
             return;
         }
     }
+
+    // Verdadeiro somente quando a sessão falhou fechada por ClockProgressExpired sem nunca ter lido o relógio de captura,
+    // com todos os pacotes aceitos, contínuos e liberados, e a primeira aquisição ocorreu mais de 100 ms depois do Start
+    // do fake. O fake disponibiliza o pacote de inicialização 10 ms após o Start, e toda iteração com ticket válido drena
+    // antes de checar o relógio; logo, nenhuma iteração com ticket válido rodou entre ~10 ms e a primeira aquisição, seja
+    // porque a thread de captura ficou parada, seja porque a continuação assíncrona que habilita o ticket depois do
+    // Started atrasou. Ambos são escassez de CPU do runner, não lógica da produção. A ausência de qualquer leitura prova
+    // que a checagem que falhou foi a primeira devida depois desse atraso. Uma regressão sistemática que atrase o
+    // primeiro dreno ou suprima a leitura casa em todas as tentativas e falha na última.
+    private static bool FirstClockCheckExpiredAfterLateFirstDrain(WasapiSilentSnapshot result, Calls calls) =>
+        calls.Input.Started &&
+        result.Failure == "Capture" && !result.TransportObserved &&
+        result.Capture.Error == nameof(InvalidOperationException) &&
+        result.Capture.CaptureTiming is { Failure: "ClockProgressExpired", ClockAccumulated: null } timing &&
+        result.Capture.PacketRejection is null &&
+        result.Capture.StartupDiscardedPackets == 1 && result.Capture.PacketsAccepted == timing.ContinuousPackets &&
+        result.Capture.PacketsAcquired == result.Capture.PacketsAccepted + 1 &&
+        result.Capture.PacketsReleased == result.Capture.PacketsAcquired &&
+        !calls.Log.Any(step => step.Input && step.Step == "ReadClock") &&
+        calls.Input.FirstCaptureAcquiredAt - calls.Input.StartTime > FirstClockReading100ns;
+
+    // Cópia de nextClock = startTime + 1_000_000 (100 ms) de WasapiSilentSession; só classifica a tentativa.
+    private const long FirstClockReading100ns = 1_000_000;
 
     // Cópia da janela privada StartupDiscardWindow100ns de WasapiSilentSession (500 ms), usada só para classificar
     // a tentativa; a produção continua aplicando o próprio valor.
