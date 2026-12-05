@@ -2,6 +2,12 @@
 
 ## Em desenvolvimento
 
+### Coletor de diagnóstico somente leitura com privacidade por padrão ([PR #50](https://github.com/Wave-Universal-Studio/main/pull/50), retoma a [PR #16](https://github.com/Wave-Universal-Studio/main/pull/16))
+
+- `scripts/Collect-AudioDiagnostics.ps1`, de autoria da #16 (commit preservado): sistema, runtimes .NET, controladores/endpoints de áudio via CIM, presença sim/não de oito processos de áudio e metadados da pasta local; não grava áudio nem altera volumes, padrões ou drivers.
+- Correções dos bloqueios de privacidade registrados para a #16: nomes amigáveis de dispositivos só com `-IncludeDeviceNames` (DeviceID/PNPDeviceID nunca); `-IncludeSettings` exporta o JSON com todo texto omitido (nomes de perfis, IDs de endpoint), mantendo estrutura, números, booleanos e o idioma; pastas e pacotes com identificador único, sem `-Force` e sem sobrescrita; nome do computador também anonimizado.
+- O template de bug cita o script como opcional. Sem código do aplicativo nem testes; a execução no Windows real fica pendente no PC.
+
 ### Sincronização após a PR #48 (documentação)
 
 - A PR #48 (gate de segredos, retoma a #17) foi integrada em `544b53f`; [CI da main 544b53f](https://github.com/Wave-Universal-Studio/main/actions/runs/47510690294) com 1.313 comuns aprovados em Debug e Release, 0 falhas, dez Explicit excluídos, e gate verde no push da main ([47510685065](https://github.com/Wave-Universal-Studio/main/actions/runs/47510685065)). Sem mudança de código.
