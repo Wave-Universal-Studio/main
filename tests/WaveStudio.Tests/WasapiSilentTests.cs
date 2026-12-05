@@ -740,31 +740,64 @@ public sealed class WasapiSilentTests
     [InlineData(2600, true)]
     public async Task WindowedSessionRequiresSustainedCorroboratedCapture(int milliseconds, bool expected)
     {
-        var route = WasapiContractTests.Route();
-        var calls = new Calls(route);
-        calls.Input.PacketFrames = 480;
-        calls.Input.NominalPacketCadence = true;
-        calls.Input.StartupFlags = 3;
-        await using var session = new WasapiSilentSession(route, new(), calls.Open, simulateCaptureTiming: true);
+        // A pré-condição deste caso é de tempo real: o pacote de descontinuidade de inicialização, que o fake produz
+        // 10 ms depois do Start, precisa ser drenado dentro da janela real de produção (500 ms). Sob carga do runner,
+        // a thread de captura já ficou parada ~0,8 s antes do primeiro dreno (CI 47516050254) e a sessão falhou
+        // fechada, como a produção deve. Só essa assinatura exata, comprovada abaixo, torna a tentativa inconclusiva
+        // e permite repetir o cenário com objetos novos; a última tentativa e qualquer outro resultado seguem as
+        // asserções completas. Janela, prazos, critérios e produção não mudam.
+        for (int attempt = 1; ; attempt++)
+        {
+            var route = WasapiContractTests.Route();
+            var calls = new Calls(route);
+            calls.Input.PacketFrames = 480;
+            calls.Input.NominalPacketCadence = true;
+            calls.Input.StartupFlags = 3;
+            await using var session = new WasapiSilentSession(route, new(), calls.Open, simulateCaptureTiming: true);
 
-        var result = await session.RunAsync(TimeSpan.FromMilliseconds(milliseconds), TestContext.Current.CancellationToken);
+            var result = await session.RunAsync(TimeSpan.FromMilliseconds(milliseconds), TestContext.Current.CancellationToken);
 
-        // Somente mensagem de diagnóstico: na intermitência sob carga (sessão encerrada antes da janela pedida),
-        // o log do CI passa a mostrar o motivo do encerramento. Critérios, janelas e prazos não mudam.
-        string evidence = $"Failure={result.Failure}; HResult={result.HResult}; observação={result.Observation100ns / 10_000} ms; " +
-            $"Capture.Error={result.Capture.Error}; CaptureTiming.Failure={result.Capture.CaptureTiming?.Failure}; " +
-            $"PacketRejection={result.Capture.PacketRejection}; aceitos={result.Capture.PacketsAccepted}; " +
-            $"contínuos={result.Capture.CaptureTiming?.ContinuousPackets}; descartados={result.Capture.StartupDiscardedPackets}; " +
-            $"Playback.Error={result.Playback.Error}";
-        Assert.True(result.Completed, evidence);
-        Assert.True(result.DurationReached, evidence);
-        Assert.Null(result.Failure);
-        Assert.Equal(expected, result.TransportObserved);
-        Assert.Equal(expected, result.Capture.CaptureTiming!.Confirmed);
-        Assert.Equal(result.Capture.PacketsAccepted, result.Capture.CaptureTiming.ContinuousPackets);
-        Assert.Equal(1, result.Capture.StartupDiscardedPackets);
-        Assert.Null(result.Playback.CaptureTiming);
+            // Mensagem de diagnóstico: mostra o motivo do encerramento quando a sessão termina antes da janela pedida.
+            string evidence = $"tentativa={attempt}/{WindowedAttempts}; Failure={result.Failure}; HResult={result.HResult}; " +
+                $"observação={result.Observation100ns / 10_000} ms; " +
+                $"Capture.Error={result.Capture.Error}; CaptureTiming.Failure={result.Capture.CaptureTiming?.Failure}; " +
+                $"PacketRejection={result.Capture.PacketRejection}; aceitos={result.Capture.PacketsAccepted}; " +
+                $"contínuos={result.Capture.CaptureTiming?.ContinuousPackets}; descartados={result.Capture.StartupDiscardedPackets}; " +
+                $"Playback.Error={result.Playback.Error}";
+            if (attempt < WindowedAttempts && StartupPacketDrainedAfterRealWindow(result, calls.Input))
+            {
+                TestContext.Current.TestOutputHelper?.WriteLine("Tentativa inconclusiva (primeiro dreno fora da janela real): " + evidence);
+                continue;
+            }
+            Assert.True(result.Completed, evidence);
+            Assert.True(result.DurationReached, evidence);
+            Assert.Null(result.Failure);
+            Assert.Equal(expected, result.TransportObserved);
+            Assert.Equal(expected, result.Capture.CaptureTiming!.Confirmed);
+            Assert.Equal(result.Capture.PacketsAccepted, result.Capture.CaptureTiming.ContinuousPackets);
+            Assert.Equal(1, result.Capture.StartupDiscardedPackets);
+            Assert.Null(result.Playback.CaptureTiming);
+            return;
+        }
     }
+
+    // Cópia da janela privada StartupDiscardWindow100ns de WasapiSilentSession (500 ms), usada só para classificar
+    // a tentativa; a produção continua aplicando o próprio valor.
+    private const long StartupDiscardWindow100ns = 5_000_000;
+    private const int WindowedAttempts = 3;
+
+    // Verdadeiro somente quando a sessão falhou fechada no primeiro pacote, um pacote de descontinuidade produzido pelo
+    // fake 10 ms após o Start, porque o dreno ocorreu depois da janela real. O Start do fake acontece logo após
+    // startRequested100ns na mesma thread, então medir a partir dele nunca superestima o atraso visto pela produção.
+    private static bool StartupPacketDrainedAfterRealWindow(WasapiSilentSnapshot result, Role input) =>
+        input.Started &&
+        result.Failure == "Capture" && !result.TransportObserved &&
+        result.Capture.Error == nameof(InvalidOperationException) &&
+        result.Capture.PacketsAcquired == 1 && result.Capture.PacketsAccepted == 0 && result.Capture.StartupDiscardedPackets == 0 &&
+        result.Capture.PacketRejection is { Reason: WasapiCapturePacketRejectionReason.UnexpectedDiscontinuity, PreviousAccepted: null } rejection &&
+        (rejection.Flags & (uint)TransportPacketFlags.Discontinuity) != 0 && rejection.Position == 0 &&
+        rejection.Qpc100ns == (ulong)input.StartTime + 100000 &&
+        rejection.CheckedAt100ns - input.StartTime > StartupDiscardWindow100ns;
 
     [Fact]
     public async Task WindowedSessionRejectsGapWithZeroReleaseAndKeepsTheGuardUntilCleanup()

@@ -2,6 +2,8 @@
 
 ## Passagem após interrupção Codex — 02/12/2026
 
+Atualização 05/12/2026, 13h UTC (Claude, sessão agendada): main `00ac885` (#51). [PR #52](https://github.com/Wave-Universal-Studio/main/pull/52), só teste: `WindowedSessionRequiresSustainedCorroboratedCapture` trata como inconclusiva (e repete, até 3 tentativas) apenas a falha fechada com a assinatura comprovada de primeiro pacote drenado fora da janela real de 500 ms sob carga do runner; qualquer outro resultado e a última tentativa seguem as asserções originais. Sem mudança de produção, janela, prazos ou contagem (1.313 comuns).
+
 Atualização 05/12/2026, 12h15 UTC: PR #50 integrada em `c82071f`. CI da main [47516050254](https://github.com/Wave-Universal-Studio/main/actions/runs/47516050254): Debug verde (1.313), Release com 1 falha intermitente em `WindowedSessionRequiresSustainedCorroboratedCapture(250, false)` — pacote de descontinuidade de inicialização fora da janela de 500 ms após parada de ~0,8 s da thread sob carga; mesmo mecanismo do caso `startupDiscard: True`. Re-run único (tentativa 2) verde: Release 1.313/0. Correção a decidir sem afrouxar a janela.
 
 Atualização 05/12/2026, tarde UTC: main `058a114` (#49). [PR #50](https://github.com/Wave-Universal-Studio/main/pull/50) retoma a #16 (coletor de diagnóstico somente leitura) com privacidade por padrão: nomes de dispositivos opt-in, JSON das preferências com textos omitidos, temporários únicos sem sobrescrita. Sem código do aplicativo; execução no Windows real pendente no PC.

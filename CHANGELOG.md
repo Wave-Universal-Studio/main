@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### Pré-condição de tempo real em `WindowedSessionRequiresSustainedCorroboratedCapture` ([PR #52](https://github.com/Wave-Universal-Studio/main/pull/52))
+
+- Só teste: a falha fechada com a assinatura exata de primeiro pacote de descontinuidade drenado mais de 500 ms depois do Start do fake (run [47516050254](https://github.com/Wave-Universal-Studio/main/actions/runs/47516050254), parada de ~0,8 s da thread de captura sob carga) torna a tentativa inconclusiva e o cenário é repetido com objetos novos, no máximo 3 tentativas; a última e qualquer outro resultado seguem todas as asserções originais. Janela de 500 ms, semântica fail-closed, prazos, critérios e produção não mudam.
+
 ### Sincronização após a PR #50 e mensagem da intermitência (documentação)
 
 - A [PR #50](https://github.com/Wave-Universal-Studio/main/pull/50) foi integrada em `c82071f`. Intermitência com mensagem: o Release do CI da main `c82071f` [47516050254](https://github.com/Wave-Universal-Studio/main/actions/runs/47516050254) falhou só em `WasapiSilentTests.WindowedSessionRequiresSustainedCorroboratedCapture(250, false)` (1.312 aprovados, 1 falha; Debug 1.313/0 em 2m58s348). Mensagem da #46: `Failure=Capture`, `Capture.Error=InvalidOperationException`, `PacketRejection.Reason=UnexpectedDiscontinuity` no **primeiro** pacote (`Flags=3`, `Position=0`, `PreviousAccepted` vazio, 0 aceitos, 0 descartados), com `CheckedAt100ns - Qpc100ns` = 814 ms. Pela linha 598 de `WasapiSilentSession.cs`, o pacote de descontinuidade de inicialização só é descartado se `now - startRequested100ns <= StartupDiscardWindow100ns` (500 ms): a thread de captura ficou parada ~0,8 s sob carga do runner e o pacote chegou fora da janela, então a sessão falhou fechada, como a produção deve. Isso **refuta** a hipótese `PacketProgressExpired`/`ClockProgressExpired` e une esta intermitência ao mesmo mecanismo de `FailedReleaseRetainsLease…(startupDiscard: True)`. A #50 só muda um script PowerShell e documentos, sem relação com o código. O re-run único (tentativa 2) passou: Release 1.313/0. Sem mudança de código.
