@@ -2,6 +2,11 @@
 
 ## Em desenvolvimento
 
+### Gate de segredos e arquivos proibidos ([PR #48](https://github.com/Wave-Universal-Studio/main/pull/48), retoma a [PR #17](https://github.com/Wave-Universal-Studio/main/pull/17))
+
+- Workflow `Segurança do repositório` (ubuntu, `contents: read`, em PR, push na `main` e sob demanda) e `scripts/Check-RepositorySafety.ps1`, de autoria da #17 (commit preservado). A varredura lista os arquivos versionados e acusa `.env`, chaves SSH, certificados, bancos locais, `auth.json` e padrões de chaves/tokens, imprimindo só caminho e motivo, nunca o valor.
+- Correção: o job da #17 ([45340647055](https://github.com/Wave-Universal-Studio/main/actions/runs/45340647055)) não encontrou segredo; abortou em `Get-Item` sobre `.gitattributes`, porque sem `-Force` o `Get-Item` não vê arquivos ocultos (no Linux, todo arquivo iniciado por ponto). O tamanho passa a vir de `FileInfo`; a listagem usa `ls-files -z` com `core.quotepath=false` para que caminhos acentuados não escapem da varredura; checkout na v7. Padrões e regras não mudam. Sem mudança no aplicativo nem nos testes.
+
 ### Sincronização após a PR #46 (documentação)
 
 - A PR #46 (motivo do encerramento em `WindowedSessionRequiresSustainedCorroboratedCapture`) foi integrada em `0341ab8`; [CI da main 0341ab8](https://github.com/Wave-Universal-Studio/main/actions/runs/47463000860) com 1.313 comuns aprovados em Debug e Release, 0 falhas, dez Explicit excluídos. A intermitência não reapareceu desde então, então a mensagem nova ainda não foi lida. Sem mudança de código.
