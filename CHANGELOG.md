@@ -2,6 +2,11 @@
 
 ## Em desenvolvimento
 
+### Chorus para efeitos de voz (F9-I2)
+
+- [PR #78](https://github.com/Wave-Universal-Studio/main/pull/78): `ChorusSettings` e `VoiceChorus` (`src/WaveStudio.Audio/Dsp/`): mistura o sinal com uma cópia de atraso modulado por LFO senoidal; velocidade 0,1 a 5 Hz, atraso central 10 a 30 ms, profundidade 0 a 5 ms (atraso efetivo sempre entre 5 e 35 ms) e mix 0 a 1; desligado por padrão (`Off`; mix zero também é neutro); leitura por interpolação linear numa linha de atraso alocada só no construtor (sem alocação no `Process`); LFO de fase contínua entre blocos, comum aos canais e reduzida a [0, 2π); cada canal lê só o próprio histórico; antes de completar o atraso, a cópia lê silêncio; o mix é convexo, então a saída nunca passa do pico da entrada; 44,1/48 kHz, mono ou estéreo; amostras inválidas viram silêncio também na linha de atraso e, inativo, as válidas passam bit a bit intactas; `Reset` esvazia a linha e volta o LFO à fase zero. Sem UI, cadeia de voz, dispositivo, rota ou arquivo. Testes com PCM sintético (`VoiceChorusTests`).
+- A PR #77 (F9-I1) foi integrada em `9be7ced`; CI da main 47936803861 verde (Debug e Release 1.433/0, 0 avisos).
+
 ### Modulador em anel para efeitos de voz (F9-I1)
 
 - [PR #77](https://github.com/Wave-Universal-Studio/main/pull/77): `RingModulatorSettings` e `VoiceRingModulator` (`src/WaveStudio.Audio/Dsp/`): portadora senoidal de 20 Hz a 2 kHz, mix 0 a 1, desligado por padrão (`Off`; mix zero também é neutro); saída = x·(1 − mix) + x·sen(fase)·mix, com fase contínua entre blocos, comum aos canais e reduzida a [0, 2π), então nunca amplifica o pico da entrada; 44,1/48 kHz, mono ou estéreo; amostras inválidas viram silêncio e, inativo, as válidas passam bit a bit intactas; sem alocação no `Process`; `Reset` volta à fase zero. Sem UI, cadeia de voz, dispositivo, rota ou arquivo. Testes com PCM sintético (`VoiceRingModulatorTests`).
