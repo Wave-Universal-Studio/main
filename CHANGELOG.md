@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### Correção do índice em `Sincronizar-PC.ps1` (script)
+
+- Achado na primeira execução no PC do proprietário (06/12/2026, Windows 10 19045, .NET SDK 10.0.404): o script parou com "a branch local main tem 48 commit(s) que não estão no GitHub", com `HEAD` igual a `origin/main` e `rev-list --count` igual a 0. O PowerShell desenrola o array devolvido por `Get-Git`; com uma linha só, `(...)[0]` pegava o primeiro **caractere** (`'0'`, que `[int]` converte em 48). O mesmo padrão truncava o nome da branch (`'m'`, causando um `git switch main` inofensivo) e o SHA do relatório. As três leituras passam a usar `@(...)[0]`. Sem mudança no aplicativo nem nos testes; a nova execução no PC é a validação.
+
 ### Avaliação da referência de frescor da captura (documentação)
 
 - Revisão sobre a main `4265a58`: o frescor inicial da captura continua partindo do `startTime`, e não da habilitação do ticket. Mover só essa referência não aceitaria a captura atrasada (janela de descarte inicial ancorada em `startRequested100ns` e rejeição `StaleTimestamp` acima de 500 ms continuariam valendo) e mudar o resultado afrouxaria a semântica fail-closed. Motivos em [WASAPI_BACKEND_PLAN](docs/WASAPI_BACKEND_PLAN.md). Sem código, testes ou workflow. [CI da main `4265a58` 47560831083](https://github.com/Wave-Universal-Studio/main/actions/runs/47560831083) verde: Debug 1.313/0 em 2m11s836, Release 1.313/0 em 2m17s309, 0 avisos.
