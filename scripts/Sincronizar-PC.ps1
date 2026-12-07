@@ -147,7 +147,8 @@ if ($restore.Code -ne 0) { Stop-WithReport 1 "restore falhou (veja $($restore.Lo
 Add-Report '- Restore locked com auditoria NuGet: ok'
 $build = Invoke-Logged 'build' 'dotnet' @('build', 'WaveStudio.slnx', '-c', $Configuracao, '--no-restore',
     '--no-incremental', '-warnaserror', '--nologo')
-$warnings = ($build.Output | Where-Object { $_ -match '^\s*\d+ Warning\(s\)' } | Select-Object -Last 1)
+# O resumo do dotnet segue o idioma do Windows: "Warning(s)" em inglês, "Aviso(s)" em português.
+$warnings = ($build.Output | Where-Object { $_ -match '^\s*\d+ (Warning|Aviso)\(s\)' } | Select-Object -Last 1)
 if ($build.Code -ne 0) { Stop-WithReport 1 "build $Configuracao falhou (veja $($build.Log))." }
 Add-Report "- Build $Configuracao sem avisos: ok ($(if ($warnings) { $warnings.Trim() } else { 'resumo não encontrado' }))"
 
@@ -171,9 +172,15 @@ if ($Repeticoes -gt 0) {
             if ($match -and $match -match "^\s*$label\s*:\s*(\S.*)$") { return $Matches[1].Trim() } else { return '?' }
         }
         $outcome = if ($test.Code -eq 0) { 'ok' } else { $failures++; "falhou (código $($test.Code))" }
-        Add-Report "| $round | $outcome | $(Read-Count 'succeeded') | $(Read-Count 'failed') | $(Read-Count 'skipped') | $(Read-Count 'duration') |"
-        $plain | Where-Object { $_ -match '^\s*failed\s+(\S+)' } | ForEach-Object {
-            if ($_ -match '^\s*failed\s+(\S+)') { $failedNames.Add("rodada ${round}: $($Matches[1])") }
+        # Rótulos em inglês e em português (dotnet em pt-BR: "concluído com êxito", "falhou", "ignorados", "duração").
+        # Os acentos ficam como \S para não depender da página de código do console.
+        $succeeded = Read-Count '(?:succeeded|conclu\S+do com \S+xito)'
+        $failedCount = Read-Count '(?:failed|falhou)'
+        $skipped = Read-Count '(?:skipped|ignorados)'
+        $duration = Read-Count '(?:duration|dura\S+o)'
+        Add-Report "| $round | $outcome | $succeeded | $failedCount | $skipped | $duration |"
+        $plain | Where-Object { $_ -match '^\s*(?:failed|falhou)\s+(\S+)' } | ForEach-Object {
+            if ($_ -match '^\s*(?:failed|falhou)\s+(\S+)') { $failedNames.Add("rodada ${round}: $($Matches[1])") }
         }
     }
     if ($failedNames.Count -gt 0) {

@@ -2,6 +2,11 @@
 
 ## Em desenvolvimento
 
+### Resumo em português em `Sincronizar-PC.ps1` (script)
+
+- Na primeira execução completa no PC do proprietário (06/12/2026, Windows 10 19045 em pt-BR), o relatório mostrou `?` nas contagens e "resumo não encontrado" no build, com a suíte aprovada (3 × 1.313/0). O `dotnet` escreve o resumo no idioma do Windows (`concluído com êxito`, `falhou`, `ignorados`, `duração`, `Aviso(s)`), e o script só reconhecia os rótulos em inglês. Ele passa a aceitar os dois idiomas, com os acentos tolerados por `\S` para não depender da página de código do console, inclusive na lista de testes que falharam. Os padrões foram conferidos contra as linhas reais do log do PC. Sem mudança no aplicativo nem nos testes.
+- Também em 06/12, o coletor `scripts/Collect-AudioDiagnostics.ps1` (#50) rodou no PC do proprietário sem erros e sem alterar nada. Ele omitiu os nomes de dispositivos e o conteúdo das preferências e apontou um dos dois drivers VB-Audio (`VBAudioVACMME`) com status Error, coerente com o "Código 10" da aba Roteamento. É provável uma instalação duplicada ou incompleta do cabo virtual, a conferir antes da prova do roteamento.
+
 ### Sincronização após a PR #64 (documentação)
 
 - A [PR #64](https://github.com/Wave-Universal-Studio/main/pull/64) (só `scripts/Sincronizar-PC.ps1` e CHANGELOG: `@(Get-Git ...)[0]` nas três leituras de primeira linha) foi integrada em `4491d22` (squash; SHA final 4ccb06a, [CI 47724271495](https://github.com/Wave-Universal-Studio/main/actions/runs/47724271495) verde: Debug 1.313/0 em 2m55s777, Release 1.313/0 em 2m17s014). [CI da main `4491d22` 47729847246](https://github.com/Wave-Universal-Studio/main/actions/runs/47729847246) (workflow_dispatch) verde na tentativa 1: Debug 1.313/0 em 2m57s290, Release 1.313/0 em 2m16s943, 10 Explicit excluídos, restore `--locked-mode` auditado, 0 avisos; gate de segredos [47725024189](https://github.com/Wave-Universal-Studio/main/actions/runs/47725024189) verde; o [CI da main `9cb3c5a` 47572494343](https://github.com/Wave-Universal-Studio/main/actions/runs/47572494343) (após a #63, workflow_dispatch) também ficou verde na tentativa 1: Debug 1.313/0 em 2m28s666, Release 1.313/0 em 2m16s338. A execução do script corrigido no PC continua pendente.
