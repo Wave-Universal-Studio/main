@@ -2,6 +2,11 @@
 
 ## Em desenvolvimento
 
+### Edição não destrutiva do som dos pads (F8-I3)
+
+- [PR #72](https://github.com/Wave-Universal-Studio/main/pull/72): `SoundboardClipEditing` com `Peak`, `Trim` (quadros), `ApplyFades` (rampas lineares, sem sobreposição) e `NormalizePeak` (alvo -24 a 0 dBFS, silêncio inalterado). Cada operação devolve um novo som; o original e o arquivo não mudam. Testes com PCM sintético (`SoundboardClipEditingTests`).
+- A PR #71 (F8-I2) foi integrada em `4e7b015`; CI da main 47873258754 verde (Debug e Release 1.336/0, 0 avisos).
+
 ### Leitor de WAV dos pads (F8-I2)
 
 - [PR #71](https://github.com/Wave-Universal-Studio/main/pull/71): `SoundboardWavReader` (somente leitura) converte WAV PCM 8/16/24/32 bits, float 32/64 e WAVE_FORMAT_EXTENSIBLE em `SoundboardClip`; pula blocos desconhecidos; rejeita arquivo malformado/truncado (`InvalidDataException`) e formato, taxa, canais ou duração fora do suportado (`NotSupportedException`) antes de alocar o PCM. `SoundboardClip.CopySamples` e `SampleCount` novos. Testes com WAV montado byte a byte (`SoundboardWavReaderTests`), sem áudio versionado.
