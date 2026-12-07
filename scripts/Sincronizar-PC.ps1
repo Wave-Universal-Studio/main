@@ -63,6 +63,8 @@ function Get-Git([string[]]$arguments, [string]$directory = $repoRoot) {
     $ErrorActionPreference = 'Continue'
     $result = & git -C $directory @arguments 2>&1 | ForEach-Object { "$_" }
     if ($LASTEXITCODE -ne 0) { throw "git $($arguments -join ' ') falhou: $($result -join ' ')" }
+    # O PowerShell desenrola o array no retorno: com uma linha só, quem chama recebe uma string.
+    # Por isso, para pegar a primeira linha, envolva a chamada em @(...) antes de indexar.
     return @($result)
 }
 
@@ -122,16 +124,16 @@ Get-Git @('fetch', 'origin', '--prune') | Out-Null
 $remoteRef = "origin/$Branch"
 & git -C $repoRoot rev-parse --verify --quiet "$remoteRef^{commit}" | Out-Null
 if ($LASTEXITCODE -ne 0) { Stop-WithReport 1 "a branch $Branch não existe no GitHub." }
-$current = (Get-Git @('rev-parse', '--abbrev-ref', 'HEAD'))[0]
+$current = @(Get-Git @('rev-parse', '--abbrev-ref', 'HEAD'))[0]
 if ($current -ne $Branch) {
     & git -C $repoRoot rev-parse --verify --quiet "refs/heads/$Branch" | Out-Null
     if ($LASTEXITCODE -eq 0) { Get-Git @('switch', $Branch) | Out-Null }
     else { Get-Git @('switch', '--track', $remoteRef) | Out-Null }
 }
-$ahead = [int](Get-Git @('rev-list', '--count', "$remoteRef..HEAD"))[0]
+$ahead = [int]@(Get-Git @('rev-list', '--count', "$remoteRef..HEAD"))[0]
 if ($ahead -gt 0) { Stop-WithReport 2 "a branch local $Branch tem $ahead commit(s) que não estão no GitHub. Nada foi alterado." }
 Get-Git @('merge', '--ff-only', $remoteRef) | Out-Null
-$sha = (Get-Git @('rev-parse', 'HEAD'))[0]
+$sha = @(Get-Git @('rev-parse', 'HEAD'))[0]
 Add-Report "- Branch: ``$Branch``"
 Add-Report "- Commit: ``$sha``"
 Add-Report "- Último commit: $((Get-Git @('log', '-1', '--format=%s')))"
