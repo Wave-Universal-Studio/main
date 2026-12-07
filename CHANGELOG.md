@@ -2,6 +2,11 @@
 
 ## Em desenvolvimento
 
+### Diagnóstico de layout em ParametricResponseUiTests
+
+- [PR #74](https://github.com/Wave-Universal-Studio/main/pull/74), só teste: a asserção de tamanho do gráfico de resposta em `NeutralAndEditedResponseAreAvailableWithoutAClip` informa o tamanho medido e, para o gráfico e cada pai, tamanho, área cliente, `Dock`, `AutoSize`, `Visible` e handle, para diagnosticar a intermitência do run 47893025175. Condição e critérios inalterados.
+- A PR #73 (F8-I2b) foi integrada em `ec654f2`; CI da main 47894957278 verde (Debug e Release 1.353/0, 0 avisos).
+
 ### Conversão de taxa do som dos pads (F8-I2b)
 
 - [PR #73](https://github.com/Wave-Universal-Studio/main/pull/73): `SoundboardClipResampling.ConvertRate` converte o som inteiro de um pad para a taxa do motor reaproveitando o `NominalResampler` (só os pares medidos 44,1↔48 e 96→48 kHz, mono ou estéreo; o resto é `NotSupportedException`, sem conversão aproximada). O atraso do filtro é descontado e o som sai com `ceil(quadros × destino / origem)` quadros; sobra desvio de no máximo meio quadro de saída. Mesma taxa devolve a própria instância; o original não muda. Testes com PCM sintético (`SoundboardClipResamplingTests`).

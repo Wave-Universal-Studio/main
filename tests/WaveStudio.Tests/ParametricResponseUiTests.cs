@@ -15,7 +15,11 @@ public sealed class ParametricResponseUiTests
         panel.AdvancedControlsToggle.Checked = true;
         var plot = ControlByName<Control>(panel, "ResponsePlot");
         Assert.True(plot.Visible);
-        Assert.True(plot.Width > 200 && plot.Height > 100);
+        // Diagnóstico da intermitência do run 47893025175 (Release, só esta asserção): a condição
+        // é a mesma, mas o tamanho é lido uma vez e a mensagem mostra o gráfico e a cadeia de pais
+        // até o formulário, para separar layout ainda não aplicado de outra causa.
+        var plotSize = plot.Size;
+        Assert.True(plotSize.Width > 200 && plotSize.Height > 100, DescribeLayout(plot, plotSize));
         Assert.Equal(AccessibleRole.Graphic, plot.AccessibleRole);
         Assert.False(plot.TabStop);
         Assert.Contains(StudioStrings.Format("AdvancedPreview.ResponseNoClip", 48000), plot.AccessibleDescription);
@@ -77,6 +81,23 @@ public sealed class ParametricResponseUiTests
             Assert.Contains(StudioStrings.Format("AdvancedPreview.ResponseNoClip", 48000), plot.AccessibleDescription);
             Assert.Equal(0, backend.Playback.Starts);
         });
+
+    // Descreve o gráfico e cada pai até a raiz: tipo, nome, tamanho, área cliente, Dock, AutoSize,
+    // visibilidade e se o identificador já existe. Só lê propriedades; não força layout nem handle.
+    private static string DescribeLayout(Control plot, Size measured)
+    {
+        var lines = new List<string>
+        {
+            $"Gráfico medido {measured.Width}x{measured.Height} (exige largura > 200 e altura > 100).",
+        };
+        for (Control? control = plot; control is not null; control = control.Parent)
+        {
+            lines.Add($"{control.GetType().Name} '{control.Name}': {control.Width}x{control.Height}, " +
+                $"cliente {control.ClientSize.Width}x{control.ClientSize.Height}, Dock={control.Dock}, " +
+                $"AutoSize={control.AutoSize}, Visible={control.Visible}, Handle={control.IsHandleCreated}");
+        }
+        return string.Join(Environment.NewLine, lines);
+    }
 
     private static T ControlByName<T>(Control root, string key) where T : Control =>
         PreferencesUiTests.Descendants(root).OfType<T>()
