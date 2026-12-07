@@ -106,8 +106,8 @@ public sealed class SoundboardEngineTests
         engine.Render(restart);
 
         Assert.Equal(1f, restart[0]);
-        Assert.Equal(.5f + .5f * (Ramp - 1) / Ramp, restart[1], 6);
-        Assert.Equal(.5f + .5f / Ramp, restart[Ramp - 1], 6);
+        Assert.Equal(.5f + .5f * (Ramp - 1) / Ramp, restart[1], 1e-6f);
+        Assert.Equal(.5f + .5f / Ramp, restart[Ramp - 1], 1e-6f);
         Assert.Equal(.5f, restart[Ramp]);
         Assert.Equal(1, engine.ActiveVoices);
     }
@@ -123,8 +123,8 @@ public sealed class SoundboardEngineTests
         engine.Render(block);
 
         float expected = .5f * (float)Math.Pow(10, -6d / 20);
-        Assert.Equal(expected, block[0], 6);
-        Assert.Equal(expected, block[1], 6);
+        Assert.Equal(expected, block[0], 1e-6f);
+        Assert.Equal(expected, block[1], 1e-6f);
         Assert.Equal(-6, engine.GetPad(0)!.VolumeDb);
     }
 
@@ -143,8 +143,8 @@ public sealed class SoundboardEngineTests
         mono.Press(0);
         float[] monoBlock = new float[2];
         mono.Render(monoBlock);
-        Assert.Equal(.3f, monoBlock[0], 6);
-        Assert.Equal(.2f, monoBlock[1], 6);
+        Assert.Equal(.3f, monoBlock[0], 1e-6f);
+        Assert.Equal(.2f, monoBlock[1], 1e-6f);
 
         var surround = new SoundboardEngine(Rate, 6);
         var stereoClip = new SoundboardClip(new float[4], Rate, 2);
@@ -174,8 +174,8 @@ public sealed class SoundboardEngineTests
         engine.Render(fade);
 
         Assert.Equal(.2f, fade[0]);
-        Assert.Equal(.3f * (Ramp - 1) / Ramp, fade[1], 6);
-        Assert.Equal(.1f / Ramp, fade[Ramp - 1], 6);
+        Assert.Equal(.3f * (Ramp - 1) / Ramp, fade[1], 1e-6f);
+        Assert.Equal(.1f / Ramp, fade[Ramp - 1], 1e-6f);
         Assert.All(fade[Ramp..], sample => Assert.Equal(0f, sample));
         Assert.Equal(0, engine.ActiveVoices);
     }
@@ -266,7 +266,7 @@ public sealed class SoundboardEngineTests
         float[] fade = new float[Ramp];
         engine.Render(fade);
         Assert.Equal(ramp[100], fade[0]);
-        Assert.Equal(ramp[100 + Ramp - 1] / Ramp, fade[Ramp - 1], 6);
+        Assert.Equal(ramp[100 + Ramp - 1] / Ramp, fade[Ramp - 1], 1e-6f);
 
         float[] silent = new float[50];
         var meters = engine.Render(silent);
@@ -282,7 +282,7 @@ public sealed class SoundboardEngineTests
         engine.Render(back);
         int resumeAt = 100 + Ramp;
         Assert.Equal(0f, back[0]);
-        Assert.Equal(ramp[resumeAt + 120] * 120 / Ramp, back[120], 6);
+        Assert.Equal(ramp[resumeAt + 120] * 120 / Ramp, back[120], 1e-6f);
         Assert.Equal(ramp[resumeAt + Ramp], back[Ramp]);
 
         engine.Pause(0);
@@ -340,8 +340,8 @@ public sealed class SoundboardEngineTests
         float[] limited = new float[3];
         meters = reduced.Render(limited);
         Assert.Equal(.25f, limited[0]);
-        Assert.Equal(ceiling, limited[1], 6);
-        Assert.Equal(-ceiling, limited[2], 6);
+        Assert.Equal(ceiling, limited[1], 1e-6f);
+        Assert.Equal(-ceiling, limited[2], 1e-6f);
         Assert.Equal(2, meters.ClippedSamples);
     }
 
@@ -359,8 +359,8 @@ public sealed class SoundboardEngineTests
         float target = .5f * (float)Math.Pow(10, -6d / 20);
         Assert.InRange(block[0], target, .5f);
         Assert.True(block[0] > block[Ramp / 2]);
-        Assert.Equal(target, block[Ramp - 1], 6);
-        Assert.Equal(target, block[^1], 6);
+        Assert.Equal(target, block[Ramp - 1], 1e-6f);
+        Assert.Equal(target, block[^1], 1e-6f);
         Assert.Equal(-6, engine.MasterVolumeDb);
         Assert.Throws<ArgumentOutOfRangeException>(() => engine.SetMasterVolume(1));
     }

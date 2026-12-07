@@ -70,7 +70,7 @@ Consulte [Status](PROJECT_STATUS.md), [Validação física](docs/PHYSICAL_VALIDA
 | **2–3** | DSP, WASAPI e integração externa — aceites funcionais preservados; instrumentação condicionada. |
 | **4–5** | Mesa, Jogo/Comunicação, barramentos e matriz — mesa implementada; núcleo e ciclo de vida WASAPI integrados, aceitação física pendente. |
 | **6–7** | EQ/dinâmica na prévia e encoder Personal; cadeia de voz no teste de microfone e monitor Personal experimental integrados; perfil de ruído, seus controles e a persistência da redução integrados; AEC e voz contínua em desenvolvimento. |
-| **8–10** | Soundboard, efeitos/transformação de voz e surround virtual. |
+| **8–10** | Soundboard, efeitos/transformação de voz e surround virtual — núcleo de reprodução dos pads em desenvolvimento ([#70](https://github.com/Wave-Universal-Studio/main/pull/70)). |
 | **11–12** | Gravação multifaixa, perfis, automação, otimização e distribuição. |
 
 Também estão planejados um hub visual de equipamentos, diagnósticos/reparos seguros, aparência personalizável e estudos de integração com VST3, Equalizer APO e AutoEQ. Veja o [plano mestre](docs/PRODUCT_MASTER_PLAN.md) para o escopo completo.
