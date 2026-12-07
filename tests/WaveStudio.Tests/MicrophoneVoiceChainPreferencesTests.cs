@@ -103,6 +103,7 @@ public sealed class MicrophoneVoiceChainPreferencesTests
             .AsObject();
         json["schemaVersion"] = 6;
         json["microphoneVoiceChain"]!.AsObject().Remove("noiseSuppression");
+        json.Remove("soundboard");
         byte[] versionSix = Encoding.UTF8.GetBytes(json.ToJsonString());
         File.WriteAllBytes(directory.FilePath, versionSix);
 
@@ -139,6 +140,7 @@ public sealed class MicrophoneVoiceChainPreferencesTests
     {
         var root = JsonNode.Parse(SettingsJson.Encode(new StudioSettings { MicrophoneVoiceChain = Custom() }))!.AsObject();
         root["schemaVersion"] = 6;
+        root.Remove("soundboard");
         var chain = root["microphoneVoiceChain"]!.AsObject();
         if (invalid != "carriesNoiseSuppression") chain.Remove("noiseSuppression");
         switch (invalid)
@@ -162,6 +164,7 @@ public sealed class MicrophoneVoiceChainPreferencesTests
         var json = JsonNode.Parse(SettingsJson.Encode(new StudioSettings { Language = "es-ES", AdvancedEffects = advanced }))!.AsObject();
         json["schemaVersion"] = 5;
         json.Remove("microphoneVoiceChain");
+        json.Remove("soundboard");
         byte[] versionFive = Encoding.UTF8.GetBytes(json.ToJsonString());
         File.WriteAllBytes(directory.FilePath, versionFive);
 
@@ -245,6 +248,7 @@ public sealed class MicrophoneVoiceChainPreferencesTests
     {
         var root = JsonNode.Parse(SettingsJson.Encode(new StudioSettings()))!.AsObject();
         root["schemaVersion"] = version;
+        root.Remove("soundboard");
         if (version < 5) root.Remove("advancedEffects");
         Assert.Throws<InvalidDataException>(() => SettingsJson.Decode(Encoding.UTF8.GetBytes(root.ToJsonString())));
 
@@ -263,6 +267,7 @@ public sealed class MicrophoneVoiceChainPreferencesTests
         var root = JsonNode.Parse(SettingsJson.Encode(new StudioSettings()))!.AsObject();
         root["schemaVersion"] = 5;
         root.Remove("microphoneVoiceChain");
+        root.Remove("soundboard");
         if (invalid == "missingAdvancedEffects") root.Remove("advancedEffects");
         else root["advancedEffects"]!["compressor"]!.AsObject().Remove("attackMs");
 
