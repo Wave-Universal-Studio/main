@@ -2,6 +2,11 @@
 
 ## Em desenvolvimento
 
+### Banco de pads do soundboard nas preferências (F8-I4)
+
+- [PR #75](https://github.com/Wave-Universal-Studio/main/pull/75): esquema 8 das preferências com `soundboard.pads` (até 64 pads): nome, cor `#RRGGBB`, modo (`oneShot`/`loop`/`hold`/`toggle`), volume (-60 a 0 dB), grupo exclusivo (1 a 64 ou nulo) e caminho local absoluto e canônico do arquivo (nulo para pad vazio), todos gravados e obrigatórios na leitura. O arquivo de som nunca é aberto, lido ou alterado pelas preferências e nenhum PCM é gravado; caminhos de rede, de dispositivo, relativos, não canônicos ou com fluxo alternativo são recusados. Esquemas 1 a 7 migram em memória com o banco vazio; um arquivo anterior à v8 que já traga o banco é recusado e preservado. `SoundboardPadPreferences.ToPad` monta o pad do motor sem I/O. Sem UI. Testes com JSON e arquivos temporários (`SoundboardPreferencesTests`).
+- A PR #74 (diagnóstico de layout, só teste) foi integrada em `1db86e3`; CI da main 47902443042 verde (Debug e Release 1.353/0, 0 avisos).
+
 ### Diagnóstico de layout em ParametricResponseUiTests
 
 - [PR #74](https://github.com/Wave-Universal-Studio/main/pull/74), só teste: a asserção de tamanho do gráfico de resposta em `NeutralAndEditedResponseAreAvailableWithoutAClip` informa o tamanho medido e, para o gráfico e cada pai, tamanho, área cliente, `Dock`, `AutoSize`, `Visible` e handle, para diagnosticar a intermitência do run 47893025175. Condição e critérios inalterados.
