@@ -2,6 +2,11 @@
 
 ## Em desenvolvimento
 
+### Carga do banco de pads no motor (F8-I5)
+
+- [PR #76](https://github.com/Wave-Universal-Studio/main/pull/76): `SoundboardBankLoad` (Desktop/Settings) em duas etapas: `Prepare(banco, motor)` lê cada arquivo do banco só para leitura com `SoundboardWavReader`, converte a taxa com `SoundboardClipResampling` (só pares medidos) e monta os pads com `ToPad`, sem alterar o motor (lê apenas taxa, canais, número de pads e `CanPlay`); `ApplyTo(motor)` troca de uma vez todos os pads do mesmo motor do preparo. Cada pad do banco recebe um status: `Loaded`, `Empty` (sem arquivo), `Missing` (arquivo, pasta ou unidade ausentes), `Unreadable` (permissão, uso exclusivo, E/S), `Invalid` (WAV malformado ou truncado), `Unsupported` (codificação, duração, par de taxas ou canais não aceitos) ou `NoSlot` (motor com menos pads; o arquivo nem é aberto). Falha deixa só aquele pad vazio, sem derrubar os demais; nenhum pad guarda o som de uma carga anterior (fail-closed) e exceções fora dessas categorias propagam com o motor intacto. Nada é reproduzido, nenhum dispositivo é aberto e nenhum arquivo é gravado. Sem UI nem destino. `Prepare` faz E/S e não deve rodar na thread de áudio; `ApplyTo` deve ser serializado com `Render`.
+- A PR #75 (F8-I4) foi integrada em `4a125b6`; CI da main 47916259611 verde (Debug e Release 1.416/0, 0 avisos).
+
 ### Banco de pads do soundboard nas preferências (F8-I4)
 
 - [PR #75](https://github.com/Wave-Universal-Studio/main/pull/75): esquema 8 das preferências com `soundboard.pads` (até 64 pads): nome, cor `#RRGGBB`, modo (`oneShot`/`loop`/`hold`/`toggle`), volume (-60 a 0 dB), grupo exclusivo (1 a 64 ou nulo) e caminho local absoluto e canônico do arquivo (nulo para pad vazio), todos gravados e obrigatórios na leitura. O arquivo de som nunca é aberto, lido ou alterado pelas preferências e nenhum PCM é gravado; caminhos de rede, de dispositivo, relativos, não canônicos ou com fluxo alternativo são recusados. Esquemas 1 a 7 migram em memória com o banco vazio; um arquivo anterior à v8 que já traga o banco é recusado e preservado. `SoundboardPadPreferences.ToPad` monta o pad do motor sem I/O. Sem UI. Testes com JSON e arquivos temporários (`SoundboardPreferencesTests`).
