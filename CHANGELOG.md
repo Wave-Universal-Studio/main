@@ -2,6 +2,11 @@
 
 ## Em desenvolvimento
 
+### Conversão de taxa do som dos pads (F8-I2b)
+
+- [PR #73](https://github.com/Wave-Universal-Studio/main/pull/73): `SoundboardClipResampling.ConvertRate` converte o som inteiro de um pad para a taxa do motor reaproveitando o `NominalResampler` (só os pares medidos 44,1↔48 e 96→48 kHz, mono ou estéreo; o resto é `NotSupportedException`, sem conversão aproximada). O atraso do filtro é descontado e o som sai com `ceil(quadros × destino / origem)` quadros; sobra desvio de no máximo meio quadro de saída. Mesma taxa devolve a própria instância; o original não muda. Testes com PCM sintético (`SoundboardClipResamplingTests`).
+- A PR #72 (F8-I3) foi integrada em `a487f33`; CI da main 47875068733 verde (Debug e Release 1.341/0, 0 avisos).
+
 ### Edição não destrutiva do som dos pads (F8-I3)
 
 - [PR #72](https://github.com/Wave-Universal-Studio/main/pull/72): `SoundboardClipEditing` com `Peak`, `Trim` (quadros), `ApplyFades` (rampas lineares, sem sobreposição) e `NormalizePeak` (alvo -24 a 0 dBFS, silêncio inalterado). Cada operação devolve um novo som; o original e o arquivo não mudam. Testes com PCM sintético (`SoundboardClipEditingTests`).
