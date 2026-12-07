@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### Diagnóstico de tempo real em `WindowedSessionRequiresSustainedCorroboratedCapture` (teste)
+
+- [PR #68](https://github.com/Wave-Universal-Studio/main/pull/68) (branch `claude/windowed-clock-diagnostico-20261207`, só teste): a mensagem de diagnóstico de `WasapiSilentTests.WindowedSessionRequiresSustainedCorroboratedCapture` passa a mostrar, em tempo real e relativo ao Start do fake, o número de leituras do relógio de captura, o instante da última leitura, o maior intervalo entre iterações do laço de captura (o fake mede a cada `ReadPadding` depois do Start, a partir do próprio Start) com o instante em que terminou, e o instante da última iteração. Objetivo: comprovar ou refutar, na próxima ocorrência, a hipótese de parada da thread de captura acima do frescor de 500 ms na assinatura `ClockProgressExpired` com 98 pacotes do [run 47730405936](https://github.com/Wave-Universal-Studio/main/actions/runs/47730405936). O fake só acrescenta uma leitura de `WasapiTime.Now100ns()` por iteração e por leitura do relógio, sem mudar nenhum valor devolvido à produção; asserções, repetições (#52, #56), prazos, frescor, janela, critérios e produção inalterados; contagem continua 1.313 comuns. Ainda não houve nova ocorrência para ler; a mensagem só aparece quando o teste falha ou registra tentativa inconclusiva.
+
 ### Resumo em português em `Sincronizar-PC.ps1` (script)
 
 - Na primeira execução completa no PC do proprietário (06/12/2026, Windows 10 19045 em pt-BR), o relatório mostrou `?` nas contagens e "resumo não encontrado" no build, com a suíte aprovada (3 × 1.313/0). O `dotnet` escreve o resumo no idioma do Windows (`concluído com êxito`, `falhou`, `ignorados`, `duração`, `Aviso(s)`), e o script só reconhecia os rótulos em inglês. Ele passa a aceitar os dois idiomas, com os acentos tolerados por `\S` para não depender da página de código do console, inclusive na lista de testes que falharam. Os padrões foram conferidos contra as linhas reais do log do PC. Sem mudança no aplicativo nem nos testes.

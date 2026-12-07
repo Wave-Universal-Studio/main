@@ -42,6 +42,11 @@ public sealed class WasapiSilentTests
         public long StartTime, AcquiredFrames, ReleasedFrames;
         // Instante real (relógio da produção) da primeira aquisição de pacote; só classifica tentativas inconclusivas.
         public long FirstCaptureAcquiredAt;
+        // Diagnóstico de tempo real, só para mensagens de falha: instante real e número de leituras do relógio, e o maior
+        // intervalo entre iterações do laço depois do Start (a captura lê o padding uma vez por iteração), medido também
+        // a partir do Start do fake até a primeira iteração. Não altera nenhum resultado devolvido à produção.
+        public long LastClockReadAt, LastIterationAt, MaxIterationGap, MaxIterationGapEndedAt;
+        public int ClockReads;
         public bool Started;
         private ulong packetPosition;
         private int clockSamples;
@@ -77,6 +82,12 @@ public sealed class WasapiSilentTests
             public uint ReadPadding()
             {
                 role.Step("Padding");
+                if (role.Started)
+                {
+                    long now = WasapiTime.Now100ns(), previous = role.LastIterationAt == 0 ? role.StartTime : role.LastIterationAt;
+                    if (now - previous > role.MaxIterationGap) { role.MaxIterationGap = now - previous; role.MaxIterationGapEndedAt = now; }
+                    role.LastIterationAt = now;
+                }
                 if (role.Started && role.RenderPaddingOverride is { } scripted) return scripted();
                 return (role.Started ? role.PaddingAfterStart : null) ?? role.Padding ?? 0;
             }
@@ -94,6 +105,7 @@ public sealed class WasapiSilentTests
             public WasapiClockReading Read()
             {
                 role.Step("ReadClock"); Assert.True(role.Started);
+                role.ClockReads++; role.LastClockReadAt = WasapiTime.Now100ns();
                 if (role.ReadClockOverride is { } scripted) return scripted(role.clockSamples++);
                 ulong qpc = (ulong)WasapiTime.Now100ns();
                 ulong frequency = (ulong)info.Mix!.AverageBytesPerSecond;
@@ -827,7 +839,12 @@ public sealed class WasapiSilentTests
                 $"Capture.Error={result.Capture.Error}; CaptureTiming.Failure={result.Capture.CaptureTiming?.Failure}; " +
                 $"PacketRejection={result.Capture.PacketRejection}; aceitos={result.Capture.PacketsAccepted}; " +
                 $"contínuos={result.Capture.CaptureTiming?.ContinuousPackets}; descartados={result.Capture.StartupDiscardedPackets}; " +
-                $"Playback.Error={result.Playback.Error}";
+                $"Playback.Error={result.Playback.Error}; " +
+                // Tempo real da thread de captura (instantes relativos ao Start do fake): distingue uma parada da thread
+                // (maior intervalo acima do frescor de 500 ms) de uma falha com iterações regulares.
+                $"leituras do relógio={calls.Input.ClockReads}; última leitura do relógio={SinceStart(calls.Input, calls.Input.LastClockReadAt)}; " +
+                $"maior intervalo entre iterações={calls.Input.MaxIterationGap / 10_000} ms, terminado em " +
+                $"{SinceStart(calls.Input, calls.Input.MaxIterationGapEndedAt)}; última iteração={SinceStart(calls.Input, calls.Input.LastIterationAt)}";
             if (attempt < WindowedAttempts && StartupPacketDrainedAfterRealWindow(result, calls.Input))
             {
                 TestContext.Current.TestOutputHelper?.WriteLine("Tentativa inconclusiva (primeiro dreno fora da janela real): " + evidence);
@@ -870,6 +887,9 @@ public sealed class WasapiSilentTests
         result.Capture.PacketsReleased == result.Capture.PacketsAcquired &&
         !calls.Log.Any(step => step.Input && step.Step == "ReadClock") &&
         calls.Input.FirstCaptureAcquiredAt - calls.Input.StartTime > FirstClockReading100ns;
+
+    // Instante real relativo ao Start do fake, só para mensagens de diagnóstico; zero significa que o evento não ocorreu.
+    private static string SinceStart(Role role, long at) => at == 0 ? "nenhuma" : $"{(at - role.StartTime) / 10_000} ms";
 
     // Cópia de nextClock = startTime + 1_000_000 (100 ms) de WasapiSilentSession; só classifica a tentativa.
     private const long FirstClockReading100ns = 1_000_000;
