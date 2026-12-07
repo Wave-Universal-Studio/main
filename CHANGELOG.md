@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### Sincronização após a PR #64 (documentação)
+
+- A [PR #64](https://github.com/Wave-Universal-Studio/main/pull/64) (só `scripts/Sincronizar-PC.ps1` e CHANGELOG: `@(Get-Git ...)[0]` nas três leituras de primeira linha) foi integrada em `4491d22` (squash; SHA final 4ccb06a, [CI 47724271495](https://github.com/Wave-Universal-Studio/main/actions/runs/47724271495) verde: Debug 1.313/0 em 2m55s777, Release 1.313/0 em 2m17s014). [CI da main `4491d22` 47729847246](https://github.com/Wave-Universal-Studio/main/actions/runs/47729847246) (workflow_dispatch) verde na tentativa 1: Debug 1.313/0 em 2m57s290, Release 1.313/0 em 2m16s943, 10 Explicit excluídos, restore `--locked-mode` auditado, 0 avisos; gate de segredos [47725024189](https://github.com/Wave-Universal-Studio/main/actions/runs/47725024189) verde; o [CI da main `9cb3c5a` 47572494343](https://github.com/Wave-Universal-Studio/main/actions/runs/47572494343) (após a #63, workflow_dispatch) também ficou verde na tentativa 1: Debug 1.313/0 em 2m28s666, Release 1.313/0 em 2m16s338. A execução do script corrigido no PC continua pendente.
+
 ### Correção do índice em `Sincronizar-PC.ps1` (script)
 
 - Achado na primeira execução no PC do proprietário (06/12/2026, Windows 10 19045, .NET SDK 10.0.404): o script parou com "a branch local main tem 48 commit(s) que não estão no GitHub", com `HEAD` igual a `origin/main` e `rev-list --count` igual a 0. O PowerShell desenrola o array devolvido por `Get-Git`; com uma linha só, `(...)[0]` pegava o primeiro **caractere** (`'0'`, que `[int]` converte em 48). O mesmo padrão truncava o nome da branch (`'m'`, causando um `git switch main` inofensivo) e o SHA do relatório. As três leituras passam a usar `@(...)[0]`. Sem mudança no aplicativo nem nos testes; a nova execução no PC é a validação.
