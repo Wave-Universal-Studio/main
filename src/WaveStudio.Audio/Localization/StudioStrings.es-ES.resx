@@ -1757,6 +1757,9 @@ Salida: {2}{3}</value>
   <data name="StudioSettings.InvalidMicrophoneVoiceChain" xml:space="preserve">
     <value>Los ajustes de la cadena de voz del micrófono faltan o son incompatibles.</value>
   </data>
+  <data name="StudioSettings.InvalidSoundboard" xml:space="preserve">
+    <value>Los ajustes del banco de pads del soundboard faltan o son incompatibles.</value>
+  </data>
   <data name="AdvancedPreview.SettingsSaved" xml:space="preserve">
     <value>Ajustes de efectos avanzados guardados en este equipo.</value>
   </data>

@@ -32,6 +32,7 @@ public sealed class AdvancedEffectsPreferencesTests
         json["schemaVersion"] = 4;
         json.Remove("advancedEffects");
         json.Remove("microphoneVoiceChain");
+        json.Remove("soundboard");
         byte[] versionFour = Encoding.UTF8.GetBytes(json.ToJsonString());
         File.WriteAllBytes(directory.FilePath, versionFour);
 

@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using System.Text;
 using WaveStudio.Audio;
 using WaveStudio.Audio.Dsp;
+using WaveStudio.Audio.Soundboard;
 
 namespace WaveStudio.Desktop.Settings;
 
@@ -29,7 +30,7 @@ internal sealed record EndpointPreference([property: JsonRequired] string Endpoi
 
 internal sealed record StudioSettings
 {
-    public const int CurrentVersion = 7;
+    public const int CurrentVersion = 8;
     public int SchemaVersion { get; init; } = CurrentVersion;
     [JsonRequired] public string Language { get; init; } = StudioLanguage.PortugueseBrazil;
     public SelectionPreference Playback { get; init; } = new();
@@ -42,6 +43,8 @@ internal sealed record StudioSettings
     // Esquema 6: cadeia de voz F7 do teste de microfone, em bypass e com todas as etapas desligadas por padrão.
     // Esquema 7: a mesma cadeia passa a gravar a redução de ruído (desligada por padrão), nunca o perfil.
     [JsonRequired] public MicrophoneVoiceChainPreferences MicrophoneVoiceChain { get; init; } = new();
+    // Esquema 8: banco de pads do soundboard (só configuração e caminho do arquivo, nunca o PCM), vazio por padrão.
+    [JsonRequired] public SoundboardPreferences Soundboard { get; init; } = new();
 
     public StudioSettings WithEndpoint(EndpointPreference preference) => this with
     {
@@ -65,7 +68,8 @@ internal static class SettingsJson
         {
             new JsonStringEnumConverter<EndpointDirection>(allowIntegerValues: false),
             new JsonStringEnumConverter<GraphicEqualizerMode>(JsonNamingPolicy.CamelCase, allowIntegerValues: false),
-            new JsonStringEnumConverter<ParametricFilterType>(JsonNamingPolicy.CamelCase, allowIntegerValues: false)
+            new JsonStringEnumConverter<ParametricFilterType>(JsonNamingPolicy.CamelCase, allowIntegerValues: false),
+            new JsonStringEnumConverter<SoundboardPlaybackMode>(JsonNamingPolicy.CamelCase, allowIntegerValues: false)
         }
     };
     private static readonly JsonSerializerOptions LegacyWindowOptions = new(Options) { RespectRequiredConstructorParameters = false };
@@ -80,7 +84,7 @@ internal static class SettingsJson
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("schemaVersion", out var version)
             || version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out int number))
             throw new InvalidDataException(StudioStrings.Get("StudioSettings.AConfiguracaoPrecisaInformarSchemaVersion"));
-        if (number is not (1 or 2 or 3 or 4 or 5 or 6 or StudioSettings.CurrentVersion)) throw new NotSupportedException(StudioStrings.Get("StudioSettings.VersaoDeConfiguracaoIncompativelArquivo"));
+        if (number is not (1 or 2 or 3 or 4 or 5 or 6 or 7 or StudioSettings.CurrentVersion)) throw new NotSupportedException(StudioStrings.Get("StudioSettings.VersaoDeConfiguracaoIncompativelArquivo"));
         CheckDuplicateProperties(root);
         // Desde a v5 os efeitos avançados são gravados completos; a v5 continua validada antes de migrar.
         if (number >= 5) ValidateAdvancedEffectsShape(root);
@@ -99,6 +103,9 @@ internal static class SettingsJson
             if (number == 6 && root.TryGetProperty("microphoneVoiceChain", out var voiceChain) &&
                 voiceChain.ValueKind == JsonValueKind.Object && voiceChain.TryGetProperty("noiseSuppression", out _))
                 throw new InvalidDataException(StudioStrings.Get("StudioSettings.InvalidMicrophoneVoiceChain"));
+            // O banco de pads só existe desde a v8; um arquivo anterior que já o traga não é aceito.
+            if (root.TryGetProperty("soundboard", out _))
+                throw new InvalidDataException(StudioStrings.Get("StudioSettings.InvalidSoundboard"));
             // Migra em memória. SettingsStore conserva o arquivo original até a primeira gravação válida.
             using var migrated = new MemoryStream();
             using (var writer = new Utf8JsonWriter(migrated))
@@ -149,6 +156,10 @@ internal static class SettingsJson
                     writer.WritePropertyName("microphoneVoiceChain");
                     JsonSerializer.Serialize(writer, new MicrophoneVoiceChainPreferences(), Options);
                 }
+                // Todo arquivo anterior à v8 recebe o banco de pads vazio: nenhum arquivo de som é aberto
+                // nem carregado na migração.
+                writer.WritePropertyName("soundboard");
+                JsonSerializer.Serialize(writer, new SoundboardPreferences(), Options);
                 writer.WriteEndObject();
             }
             payload = migrated.ToArray();
@@ -177,6 +188,7 @@ internal static class SettingsJson
         if (settings.AdvancedEffects is null) throw new InvalidDataException(StudioStrings.Get("StudioSettings.InvalidAdvancedEffects"));
         if (settings.MicrophoneVoiceChain is null)
             throw new InvalidDataException(StudioStrings.Get("StudioSettings.InvalidMicrophoneVoiceChain"));
+        if (settings.Soundboard is null) throw SoundboardPadPreferences.Invalid();
         if (!StudioLanguage.IsValidPreference(settings.Language))
             throw new InvalidDataException(StudioStrings.Get("Language.InvalidPreference"));
         ValidateSelection(settings.Playback);
