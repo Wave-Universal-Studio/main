@@ -2,6 +2,11 @@
 
 ## Em desenvolvimento
 
+### Leitor de WAV dos pads (F8-I2)
+
+- [PR #71](https://github.com/Wave-Universal-Studio/main/pull/71): `SoundboardWavReader` (somente leitura) converte WAV PCM 8/16/24/32 bits, float 32/64 e WAVE_FORMAT_EXTENSIBLE em `SoundboardClip`; pula blocos desconhecidos; rejeita arquivo malformado/truncado (`InvalidDataException`) e formato, taxa, canais ou duração fora do suportado (`NotSupportedException`) antes de alocar o PCM. `SoundboardClip.CopySamples` e `SampleCount` novos. Testes com WAV montado byte a byte (`SoundboardWavReaderTests`), sem áudio versionado.
+- A PR #70 (F8-I1) foi integrada em `701ae0f`; CI da main 47871593618 verde (Debug e Release 1.328/0, 0 avisos).
+
 ### Núcleo de reprodução do soundboard (F8-I1)
 
 - [PR #70](https://github.com/Wave-Universal-Studio/main/pull/70): `SoundboardEngine`, `SoundboardPad` e `SoundboardClip` em `src/WaveStudio.Audio/Soundboard/`. Modos OneShot, Loop, Hold e Toggle; grupos exclusivos; pausa/retomada com posição preservada; Stop, Stop All e troca de pad com rampa de 5 ms; vozes pré-alocadas com `VoiceLimit` informado; volume do pad e master só atenuando; teto digital com contagem de amostras limitadas. Sem interface, arquivo, dispositivo ou rota. Testes só com PCM sintético (`SoundboardEngineTests`).
