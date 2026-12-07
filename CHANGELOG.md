@@ -2,6 +2,11 @@
 
 ## Em desenvolvimento
 
+### Modulador em anel para efeitos de voz (F9-I1)
+
+- [PR #77](https://github.com/Wave-Universal-Studio/main/pull/77): `RingModulatorSettings` e `VoiceRingModulator` (`src/WaveStudio.Audio/Dsp/`): portadora senoidal de 20 Hz a 2 kHz, mix 0 a 1, desligado por padrão (`Off`; mix zero também é neutro); saída = x·(1 − mix) + x·sen(fase)·mix, com fase contínua entre blocos, comum aos canais e reduzida a [0, 2π), então nunca amplifica o pico da entrada; 44,1/48 kHz, mono ou estéreo; amostras inválidas viram silêncio e, inativo, as válidas passam bit a bit intactas; sem alocação no `Process`; `Reset` volta à fase zero. Sem UI, cadeia de voz, dispositivo, rota ou arquivo. Testes com PCM sintético (`VoiceRingModulatorTests`).
+- A PR #76 (F8-I5) foi integrada em `5084356`; CI da main 47926534713 verde (Debug e Release 1.422/0, 0 avisos).
+
 ### Carga do banco de pads no motor (F8-I5)
 
 - [PR #76](https://github.com/Wave-Universal-Studio/main/pull/76): `SoundboardBankLoad` (Desktop/Settings) em duas etapas: `Prepare(banco, motor)` lê cada arquivo do banco só para leitura com `SoundboardWavReader`, converte a taxa com `SoundboardClipResampling` (só pares medidos) e monta os pads com `ToPad`, sem alterar o motor (lê apenas taxa, canais, número de pads e `CanPlay`); `ApplyTo(motor)` troca de uma vez todos os pads do mesmo motor do preparo. Cada pad do banco recebe um status: `Loaded`, `Empty` (sem arquivo), `Missing` (arquivo, pasta ou unidade ausentes), `Unreadable` (permissão, uso exclusivo, E/S), `Invalid` (WAV malformado ou truncado), `Unsupported` (codificação, duração, par de taxas ou canais não aceitos) ou `NoSlot` (motor com menos pads; o arquivo nem é aberto). Falha deixa só aquele pad vazio, sem derrubar os demais; nenhum pad guarda o som de uma carga anterior (fail-closed) e exceções fora dessas categorias propagam com o motor intacto. Nada é reproduzido, nenhum dispositivo é aberto e nenhum arquivo é gravado. Sem UI nem destino. `Prepare` faz E/S e não deve rodar na thread de áudio; `ApplyTo` deve ser serializado com `Render`.
