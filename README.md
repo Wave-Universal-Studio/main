@@ -11,12 +11,15 @@
 
 ### Sobre o aplicativo
 
-O **Wave Studio** é uma central universal para controlar e personalizar o áudio de headsets, microfones e aplicativos no Windows.  
-Sua mesa digital foi planejada para **mixagem geral de áudio**, com controle por aplicativo, comunicação, música, streaming e recursos específicos para jogos.  
-O projeto está em fase **Alpha**: parte dos controles já funciona, enquanto os barramentos independentes e os efeitos avançados continuam em desenvolvimento.
+O **Wave Studio** reúne num só lugar o controle do áudio do Windows: dispositivos, volume de cada aplicativo, microfone e equalização, com qualquer headset, microfone ou interface, de qualquer marca.  
+É uma **mesa de som digital** para o dia a dia, que mistura jogos, chamadas, música e transmissões com controle separado por aplicativo e tratamento de voz para o microfone.  
+Tudo roda localmente no seu PC, sem enviar gravações para a internet e sem mudar nada no Windows sem o seu clique.
+
+**O que já dá para usar:** dispositivos e volumes reais do Windows, mesa de som por aplicativo, balanço Jogo/Comunicação, teste de microfone com equalizador e cadeia de voz (redução de ruído, de-esser, AGC e dinâmica) e monitoramento experimental de um cabo virtual dedicado.  
+**O que ainda está em construção:** áudio pessoal contínuo em todo o sistema, fonte de áudio por aplicativo, efeitos e voz ao vivo nas saídas reais, cancelamento de eco, soundboard e instalador.
 
 > [!IMPORTANT]
-> **Alpha em desenvolvimento.** O aplicativo ainda não tem instalador ou release pública estável. Equalização global, áudio virtual contínuo e barramentos ligados a saídas reais **não** estão disponíveis como funções prontas.
+> **Alpha em desenvolvimento.** O aplicativo ainda não tem instalador nem versão pública estável. Equalização global, áudio virtual contínuo e barramentos ligados a saídas reais **ainda não** estão disponíveis como funções prontas: os efeitos atuam no teste de microfone e no monitor experimental.
 
 ## Recursos
 
@@ -25,7 +28,7 @@ O projeto está em fase **Alpha**: parte dos controles já funciona, enquanto os
 | **Dispositivos** | Enumeração de entradas/saídas, seleção, volume, mute, balanço estéreo e detecção de alterações. |
 | **Mesa de som** | Faders de 0–100%, mute e pico das sessões reais de aplicativos; master da saída do Windows; grupos e filtros temporários. |
 | **Jogo / Comunicação** | Balanço que atenua o grupo oposto sem elevar o volume original, com restauração condicional e avisos de conflitos. |
-| **Microfone** | Teste de gravação curta (até 10 s) e reprodução explícita, com indicação de captação e cadeia de voz opcional (de-esser, AGC, gate, compressor, saturação e limitador), em bypass por padrão. |
+| **Microfone** | Teste de gravação curta (até 10 s) e reprodução explícita, com indicação de captação e cadeia de voz opcional (redução de ruído com perfil gravado sem fala, de-esser, AGC, gate, compressor, saturação e limitador), em bypass por padrão. O perfil de ruído fica só em memória. |
 | **Equalizador e dinâmica** | Prévia local com EQ gráfico de 10 ou 31 bandas, quatro presets, perfis, EQ paramétrico, compressor, limitador e comparação com o original. |
 | **Roteamento externo** | Diagnóstico de dispositivos, preparo de rota, verificação real da fonte WASAPI por processo e monitoramento experimental de cabo dedicado em Personal. |
 | **Configurações** | Preferências persistentes, backup e restauração; interface em português brasileiro, inglês e espanhol, com opção Seguir Windows. |
@@ -46,12 +49,15 @@ Em **Dispositivos**, selecione a saída. Na **Mesa de som**, ajuste cada aplicat
 
 ## Estado do projeto
 
-**04/12/2026 — Fases 5, 6 e 7 em desenvolvimento; aceites funcionais F2/F3 preservados.**
+**07/12/2026 — Fases 5, 6 e 7 em desenvolvimento; aceites funcionais F2/F3 preservados.**
 
-- **Base integrada:** [PR #46 / 0341ab8](https://github.com/Wave-Universal-Studio/main/commit/0341ab8f72902d9c233625fd7f5e6d8857831af6) (mensagem de diagnóstico em teste WASAPI janelado, sem código de produção), com [CI Windows x64 da main](https://github.com/Wave-Universal-Studio/main/actions/runs/47463000860) verde: **1.313 testes comuns aprovados em Debug e em Release**, zero falhas, dez casos Explicit excluídos, builds sem avisos.
+- **Base integrada:** [PR #64 / 4491d22](https://github.com/Wave-Universal-Studio/main/commit/4491d220a8ad467353f65b61b68913a1ac75d873) (correção do script de sincronização no PC), com [CI Windows x64 da main](https://github.com/Wave-Universal-Studio/main/actions/runs/47729847246) verde: **1.313 testes comuns aprovados em Debug e em Release**, zero falhas, dez casos Explicit excluídos, builds sem avisos.
+- **Estabilidade dos testes (04–05/12):** testes de UI do `MainForm` em série ([#42](https://github.com/Wave-Universal-Studio/main/pull/42)), espera da evidência em testes WASAPI de tempo real ([#44](https://github.com/Wave-Universal-Studio/main/pull/44), [#52](https://github.com/Wave-Universal-Studio/main/pull/52), [#54](https://github.com/Wave-Universal-Studio/main/pull/54), [#56](https://github.com/Wave-Universal-Studio/main/pull/56), [#59](https://github.com/Wave-Universal-Studio/main/pull/59)) e medição de alocação em subprocesso isolado ([#61](https://github.com/Wave-Universal-Studio/main/pull/61)), sem afrouxar prazos, janelas ou critérios de produção.
+- **Ferramentas:** gate de segredos e arquivos proibidos no CI ([#48](https://github.com/Wave-Universal-Studio/main/pull/48)), coletor de diagnóstico de áudio somente leitura com privacidade por padrão ([#50](https://github.com/Wave-Universal-Studio/main/pull/50)) e sincronização com testes no PC por um comando ([#37](https://github.com/Wave-Universal-Studio/main/pull/37), corrigida em [#64](https://github.com/Wave-Universal-Studio/main/pull/64)). No PC do proprietário (Windows 10 19045, 06/12), a sincronização completa passou: build Release sem avisos e 3 rodadas com 1.313 aprovados e 0 falhas (o relatório ainda não lê o resumo do `dotnet` em português). A execução do coletor no Windows real continua pendente.
 - **Desktop:** compatibilidade e preparação sem áudio na aba Roteamento; prévia EQ de 10/31 bandas, paramétrico, compressor, limitador, bypass e perfis persistidos; cadeia de voz no teste de microfone. A ativação contínua de áudio ainda não está integrada na main.
 - **Tratamento vocal (F7):** dinâmica, ruído, eco, AGC e de-esser em PCM ([#31](https://github.com/Wave-Universal-Studio/main/pull/31), [#32](https://github.com/Wave-Universal-Studio/main/pull/32)), cadeia de voz no teste de microfone ([#33](https://github.com/Wave-Universal-Studio/main/pull/33)), preferências no esquema 6 ([#34](https://github.com/Wave-Universal-Studio/main/pull/34)), controles do desktop ([#35](https://github.com/Wave-Universal-Studio/main/pull/35)) e escuta da cadeia seguida do EQ gráfico ou dos efeitos avançados ([#36](https://github.com/Wave-Universal-Studio/main/pull/36)), todos integrados e em bypass por padrão. Perfil de ruído em memória e redução de ruído na cadeia de voz integrados ([#38](https://github.com/Wave-Universal-Studio/main/pull/38)); controles do perfil no painel da cadeia de voz integrados ([#39](https://github.com/Wave-Universal-Studio/main/pull/39)); redução de ruído gravada nas preferências (esquema 7, perfil só em memória) integrada ([#40](https://github.com/Wave-Universal-Studio/main/pull/40)). Sem aceite auditivo; AEC ainda fora do teste.
 - **Monitor Personal (F5/F6, experimental):** [PR #30](https://github.com/Wave-Universal-Studio/main/pull/30) integrada em 04/12 — monitor Personal por cabo dedicado, EQ/dinâmica ao vivo e verificação da fonte WASAPI por processo. As seções da aba Roteamento são criadas só ao abrir a aba (`7c1cc58`), o que devolveu a abertura da janela ao custo anterior sem afrouxar os testes. Aceite físico pendente.
+- **Teste no PC (06/12):** o proprietário testou dispositivos, mesa de som, teste de microfone (EQ, efeitos e cadeia de voz) e configurações, e relatou tudo funcionando, inclusive ao reabrir e salvar perfis. O roteamento externo ainda não tem conclusão. Detalhes em [Validação física](docs/PHYSICAL_VALIDATION.md#teste-manual-geral-do-proprietário-em-06122026).
 - **Hardware:** recuperação após reconexão, reprodução, captação e os dois fluxos externos aprovados funcionalmente pelo proprietário. Transporte nominal SILENT de 120 s e latência acústica de 55,577–62,153 ms aprovados em seus ensaios. Drift, descontinuidade do FIFINE, instrumentação externa e Windows 11 permanecem condicionados ao ambiente; não repetir aceites aprovados nem bloquear desenvolvimento independente.
 
 Consulte [Status](PROJECT_STATUS.md), [Validação física](docs/PHYSICAL_VALIDATION.md), [Plano de testes](docs/TEST_PLAN.md), [Próxima tarefa](NEXT_TASK.md) e [Guia completo de continuidade e ideias](CHAT_CONTINUITY.md). O [plano mestre](docs/PRODUCT_MASTER_PLAN.md) preserva o produto integral, inclusive funcionalidades futuras.
