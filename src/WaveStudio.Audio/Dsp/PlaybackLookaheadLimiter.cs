@@ -19,12 +19,32 @@ namespace WaveStudio.Audio.Dsp;
 // ganho é o mesmo nos dois canais, então a imagem não se desloca; em mono só o próprio canal
 // conta. Garantia: ligado, toda amostra de saída fica dentro de ±`Ceiling`; uma trava final em
 // ±`Ceiling` só absorve o arredondamento para float. Enquanto o sinal nunca passou do teto (desde
-// a criação ou o último Reset), o ganho fica 1 exato e a saída é a entrada atrasada de L quadros,
-// bit a bit (os L primeiros quadros saem em silêncio). A soma da média separa os valores iguais a
-// 1 dos demais e volta a 1 exato quando a janela inteira volta a 1, sem deriva acumulada.
-// Limitações: o pico é por amostra (picos entre amostras não são controlados; o `TruePeakMeter`
-// pode servir de detector depois); a latência de L quadros precisa ser compensada por quem ligar o
-// teto à reprodução. Amostras inválidas (NaN, infinito ou fora de ±1e12) viram silêncio antes do
+// a criação ou o último Reset), o ganho fica 1 exato e a saída é a entrada atrasada de
+// `LatencyFrames` quadros, bit a bit (os primeiros `LatencyFrames` quadros saem em silêncio). A
+// soma da média separa os valores iguais a 1 dos demais e volta a 1 exato quando a janela inteira
+// volta a 1, sem deriva acumulada.
+//
+// Detecção de pico real (EFX-I13, opcional, desligada por padrão): com `truePeakDetection`, o pico
+// de cada quadro passa a incluir os picos entre amostras dos dois intervalos vizinhos, calculados
+// com a mesma interpolação 4× do `TruePeakMeter` (mesmos coeficientes e mesma ordem de soma):
+//   q[m] = maior |valor interpolado| entre os quadros m e m + 1 (fases 1 a 3, todos os canais);
+//   pico[d] = max(|x[d]| nos canais, q[d − 1], q[d]).
+// O valor entre m e m + 1 só existe depois de entrar o quadro m + 24, então o detector atrasa o
+// áudio mais 24 quadros antes do lookahead: `LatencyFrames` = L + 24. Antes da criação (ou do
+// Reset) o histórico vale silêncio; os 24 quadros virtuais que saem primeiro do detector são
+// silêncio (podem baixar o ganho por causa do início do sinal, sem efeito na saída) e não contam
+// em `LimitedFrames`. A garantia por amostra continua exata (pico[d] ≥ |x[d]|). A do pico real é
+// aproximada: com ganho constante nos 48 quadros que cercam um intervalo, o valor interpolado da
+// saída é ganho·q[m] ≤ teto (a menos do arredondamento para float); quando o ganho varia dentro
+// desses quadros (rampa e release), a saída pode passar levemente do teto entre amostras. Em
+// emulação em Python com ruído branco forte (±2, teto de −1 dBFS), o pico real da saída ficou até
+// 1,1% acima do teto com lookahead de 0,5 ms e até 0,08% com 5 ms, contra cerca de 70% acima
+// detectando só por amostra; num seno de 1/4 da taxa a 45° (amostras ±0,8, pico real 1,131), o
+// pico real da saída estabiliza no teto.
+//
+// Limitações: sem a detecção de pico real, o pico é só por amostra; a latência (`LatencyFrames`)
+// precisa ser compensada por quem ligar o teto à reprodução; a detecção custa 3 × 48 multiplicações
+// por canal e quadro. Amostras inválidas (NaN, infinito ou fora de ±1e12) viram silêncio antes do
 // limitador, mesmo desligado; desligado, não há atraso (`LatencyFrames` = 0) e amostras válidas
 // passam bit a bit intactas. Não aloca no Process nem no Reset. Processa só PCM em memória: não
 // abre dispositivo, rota nem arquivo; sem UI, preferência ou ligação ao motor.
@@ -62,8 +82,15 @@ public sealed class PlaybackLookaheadLimiter
     private double gain = 1;
     private long limitedFrames;
 
+    // Detector de pico real: histórico espelhado por canal (2 × `TruePeakMeter.TapsPerPhase`, como
+    // no medidor; vazio sem a detecção) e o pico do intervalo anterior, q[d − 1].
+    private readonly bool truePeakDetection;
+    private readonly double[] detectionHistory;
+    private int detectionIndex;
+    private double previousIntervalPeak;
+
     public PlaybackLookaheadLimiter(int sampleRate, int channels, LimiterSettings settings,
-        double lookaheadMs = DefaultLookaheadMs)
+        double lookaheadMs = DefaultLookaheadMs, bool truePeakDetection = false)
     {
         ArgumentNullException.ThrowIfNull(settings);
         PreviewDsp.RequireSampleRate(sampleRate);
@@ -82,16 +109,23 @@ public sealed class PlaybackLookaheadLimiter
         minimumValues = new double[lookahead + 1];
         minimumFrames = new long[lookahead + 1];
         averageWindow = new double[lookahead + 1];
+        this.truePeakDetection = truePeakDetection;
+        detectionHistory = new double[truePeakDetection ? channels * 2 * TruePeakMeter.TapsPerPhase : 0];
         Reset();
     }
 
     // Teto efetivo em amplitude linear, já convertido para float.
     public float Ceiling { get; }
 
-    // Atraso da saída em quadros: L com o limitador ligado, 0 desligado.
-    public int LatencyFrames => enabled ? lookahead : 0;
+    // Atraso da saída em quadros: L com o limitador ligado (mais 24 com a detecção de pico real),
+    // 0 desligado.
+    public int LatencyFrames => enabled ? lookahead + (truePeakDetection ? TruePeakMeter.LatencyFrames : 0) : 0;
 
-    // Quadros de entrada que passaram do teto desde a criação ou o último Reset.
+    // Se o pico de cada quadro inclui os picos entre amostras (EFX-I13).
+    public bool TruePeakDetection => truePeakDetection;
+
+    // Quadros de entrada que passaram do teto desde a criação ou o último Reset. Com a detecção de
+    // pico real, conta cada quadro quando ele sai do detector (24 quadros depois de entrar).
     public long LimitedFrames => Volatile.Read(ref limitedFrames);
 
     public void Process(Span<float> interleaved)
@@ -111,12 +145,30 @@ public sealed class PlaybackLookaheadLimiter
             float left = interleaved[offset];
             float right = channels == 2 ? interleaved[offset + 1] : 0;
 
-            double peak = Math.Max(Math.Abs(left), Math.Abs(right));
+            double peak;
+            bool counts = true;
+            if (truePeakDetection)
+            {
+                // Entra o quadro i no detector; segue para o lookahead o quadro d = i − 24, com o
+                // pico dele e dos intervalos (d − 1, d) e (d, d + 1).
+                double intervalPeak = PushDetection(left, right, out float detectedLeft, out float detectedRight);
+                left = detectedLeft;
+                right = detectedRight;
+                peak = Math.Max(Math.Max(Math.Abs(left), Math.Abs(right)),
+                    Math.Max(previousIntervalPeak, intervalPeak));
+                previousIntervalPeak = intervalPeak;
+                counts = inputFrames >= TruePeakMeter.LatencyFrames;
+            }
+            else
+            {
+                peak = Math.Max(Math.Abs(left), Math.Abs(right));
+            }
+
             double required = 1;
             if (peak > ceiling)
             {
                 required = ceiling / peak;
-                Interlocked.Increment(ref limitedFrames);
+                if (counts) Interlocked.Increment(ref limitedFrames);
             }
 
             double lookaheadMinimum = PushMinimum(required);
@@ -154,7 +206,47 @@ public sealed class PlaybackLookaheadLimiter
         nonUnitSum = 0;
         inputFrames = 0;
         gain = 1;
+        Array.Clear(detectionHistory);
+        detectionIndex = 0;
+        previousIntervalPeak = 0;
         Interlocked.Exchange(ref limitedFrames, 0);
+    }
+
+    // Grava o quadro i no histórico do detector, devolve em `delayedLeft`/`delayedRight` o quadro
+    // d = i − 24 (silêncio antes do início) e retorna q[d], o maior |valor interpolado| entre os
+    // quadros d e d + 1 nos canais, com os coeficientes e a ordem de soma do `TruePeakMeter`.
+    private double PushDetection(float left, float right, out float delayedLeft, out float delayedRight)
+    {
+        const int taps = TruePeakMeter.TapsPerPhase;
+        double[] coefficients = TruePeakMeter.PhaseCoefficients;
+        double intervalPeak = 0;
+        delayedLeft = 0;
+        delayedRight = 0;
+        for (int channel = 0; channel < channels; channel++)
+        {
+            double input = channel == 0 ? left : right;
+            int baseIndex = channel * 2 * taps;
+            detectionHistory[baseIndex + detectionIndex] = input;
+            detectionHistory[baseIndex + detectionIndex + taps] = input;
+
+            // Janela do quadro mais antigo (i − 47) ao recém-escrito (i); o quadro d = i − 24 fica
+            // na posição taps − 1 − 24. O double guarda o float exato, então a volta é bit a bit.
+            var window = detectionHistory.AsSpan(baseIndex + detectionIndex + 1, taps);
+            float delayed = (float)window[taps - 1 - TruePeakMeter.LatencyFrames];
+            if (channel == 0) delayedLeft = delayed;
+            else delayedRight = delayed;
+
+            for (int phase = 0; phase < TruePeakMeter.OversamplingFactor - 1; phase++)
+            {
+                var phaseTaps = coefficients.AsSpan(phase * taps, taps);
+                double value = 0;
+                for (int tap = 0; tap < taps; tap++) value += phaseTaps[tap] * window[tap];
+                value = Math.Abs(value);
+                if (value > intervalPeak) intervalPeak = value;
+            }
+        }
+        if (++detectionIndex == taps) detectionIndex = 0;
+        return intervalPeak;
     }
 
     // Insere r[i] e devolve min(r[i − L], …, r[i]) = h[i − L]; quadros anteriores ao início valem 1
