@@ -240,10 +240,15 @@ public sealed class LoudnessMeterTests
         meter.Process(block);
         long before = GC.GetAllocatedBytesForCurrentThread();
         meter.Process(block);
-        double? readings = meter.MomentaryLufs + meter.ShortTermLufs + meter.IntegratedLufs;
+        double? momentary = meter.MomentaryLufs;
+        double? shortTerm = meter.ShortTermLufs;
+        double? integrated = meter.IntegratedLufs;
         meter.Reset();
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
-        Assert.True(readings.HasValue && double.IsFinite(readings.Value));
+        // Depois do Reset havia só ~1,17 s: o curto prazo (3 s) ainda não tem leitura.
+        Assert.True(momentary.HasValue && double.IsFinite(momentary.Value));
+        Assert.Null(shortTerm);
+        Assert.True(integrated.HasValue && double.IsFinite(integrated.Value));
     }
 
     // Senos (o mesmo valor em todos os canais) em sequência; cada parte começa na fase zero, como
