@@ -155,7 +155,8 @@ public sealed class LoudnessNormalizerTests
         const int rate = 48000;
         var signal = Sine(rate, 2, (997, -26, 8));
         var normalizer = new LoudnessNormalizer(rate, 2, new LoudnessNormalizerSettings(true));
-        normalizer.Process(signal);
+        // Processa uma cópia: o medidor de referência no fim precisa da entrada original.
+        normalizer.Process(signal.ToArray());
         double before = normalizer.GainDb;
         Assert.Equal(10, before, .01);
 
