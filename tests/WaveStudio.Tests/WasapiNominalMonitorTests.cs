@@ -250,8 +250,15 @@ public sealed class WasapiNominalMonitorTests
         if (failRelease) Assert.Null(lease); else Assert.NotNull(lease);
     }
 
+    // A medição exata de alocação roda em subprocesso (AllocationIsolation), como os demais ensaios
+    // exatos: no CI da main 48159776494 (Debug, tentativa 1) a medição no processo compartilhado leu
+    // 3.384 bytes, leitura compatível com o CoreCLR 10 contando a sobra do contexto de alocação (ver
+    // AllocationIsolation; hipótese, não confirmada). Critério e asserções inalterados.
     [Fact]
-    public void EncoderKeepsZeroDefaultAndSlewsWithFiniteLimitedOutput()
+    public Task EncoderKeepsZeroDefaultAndSlewsWithFiniteLimitedOutput() =>
+        AllocationIsolation.Run<WasapiNominalMonitorTests>(MeasureEncoderSlew, TestContext.Current.CancellationToken);
+
+    private static void MeasureEncoderSlew()
     {
         var format = WasapiContractTests.Pcm(2, floating: false);
         var encoder = new WasapiMonitorEncoder(format);

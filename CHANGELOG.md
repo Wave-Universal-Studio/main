@@ -2,6 +2,11 @@
 
 ## Em desenvolvimento
 
+### Medição de alocação isolada do encoder do monitor
+
+- [PR #102](https://github.com/Wave-Universal-Studio/main/pull/102), só teste: `WasapiNominalMonitorTests.EncoderKeepsZeroDefaultAndSlewsWithFiniteLimitedOutput` passa a medir em subprocesso via `AllocationIsolation.Run`; critério e asserções inalterados. Motivo: no CI da main 48159776494 (Debug, tentativa 1) a medição no processo compartilhado leu 3.384 bytes; a re-execução passou.
+- A PR #101 (só documentação) foi integrada em `3eabc78`.
+
 ### Faixa de loudness (EFX-I11)
 
 - [PR #100](https://github.com/Wave-Universal-Studio/main/pull/100): `LoudnessMeter` (`src/WaveStudio.Audio/Dsp/LoudnessMeter.cs`) ganha a faixa de loudness (LRA) da EBU Tech 3342: `LoudnessRangeLu` (null enquanto nenhum valor de curto prazo passou pelo portão absoluto) e `GatedShortTermValues`. A cada sub-bloco de 100 ms, depois de completar 3 s, o valor de curto prazo (janela de 3 s) entra na distribuição se passar pelo portão absoluto de −70 LUFS; o portão relativo fica 20 LU abaixo da média exata (em energia) desses valores; LRA = percentil 95 − percentil 10 dos restantes, em LU, com a regra de posição da libebur128 (índices (n − 1)·p + 0,5 truncados na lista ordenada). Mesma técnica do integrado: segundo histograma de 0,01 LU entre −70 e +10 LUFS com contagem e soma exata de energia; cada percentil lê a média em energia da faixa em que cai (erro abaixo de 0,01 LU por percentil com a mesma lista; o portão relativo inclui inteira a faixa do limiar). Só mede; momentâneo, curto prazo e integrado não mudam; sem UI, dispositivo, rota ou arquivo; `Process`, `Reset` e leituras sem alocação. Testes: 10 casos novos em `LoudnessMeterTests` (casos 1 a 4 da Tech 3342 a 44,1 e 48 kHz com a tolerância de ±1 LU da norma e 1e-4 LU contra emulação em Python; início aos 3 s, tom estável com LRA 0 exato, portão absoluto; mono, blocos e `Reset` estendidos).
