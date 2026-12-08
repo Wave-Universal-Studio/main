@@ -88,10 +88,10 @@ public sealed class VoicePhaserTests
     [Theory]
     // Dois estágios na própria frequência central somam 180°: com mix 0,5 o tom se cancela
     // (ganho esperado zero).
-    [InlineData(48000, 800, 2, .5, 800)]
-    [InlineData(44100, 300, 4, .5, 1000)]
-    [InlineData(48000, 1500, 8, 1, 440)]
-    [InlineData(44100, 2000, 6, .3, 2500)]
+    [InlineData(48000, 800d, 2, .5, 800d)]
+    [InlineData(44100, 300d, 4, .5, 1000d)]
+    [InlineData(48000, 1500d, 8, 1d, 440d)]
+    [InlineData(44100, 2000d, 6, .3, 2500d)]
     public void FixedFiltersFollowTheSteadyStateResponse(int rate, double centerHz, int stages, double mix, double toneHz)
     {
         // Sem profundidade, os filtros são fixos: depois do transitório, um seno sai com o
