@@ -6,6 +6,7 @@
 
 - [PR #102](https://github.com/Wave-Universal-Studio/main/pull/102), só teste: `WasapiNominalMonitorTests.EncoderKeepsZeroDefaultAndSlewsWithFiniteLimitedOutput` passa a medir em subprocesso via `AllocationIsolation.Run`; critério e asserções inalterados. Motivo: no CI da main 48159776494 (Debug, tentativa 1) a medição no processo compartilhado leu 3.384 bytes; a re-execução passou.
 - A PR #101 (só documentação) foi integrada em `3eabc78`.
+- A PR #102 foi integrada em `594c3ff`; CI da main 48162332061: Release 1.833/0; Debug com 1 falha intermitente de prazo em `WasapiCheckpointTests.FakeOwnersReportNativeFramesAndActualOutputFifoWithoutChangingSilentRender` na tentativa 1 e 1.833/0 na re-execução; 0 avisos.
 
 ### Faixa de loudness (EFX-I11)
 
