@@ -25,6 +25,19 @@ namespace WaveStudio.Audio.Dsp;
 // exatas em todo o resto. Blocos acima de +10 LUFS (amostras muito acima de ±1) ficam na última
 // faixa. Amostras inválidas (NaN, infinito ou fora de ±1e12) contam como silêncio; a entrada nunca
 // é modificada. Estados dos filtros abaixo de 1e-30 são zerados a cada sub-bloco (evita subnormais). Não aloca no Process, no Reset nem ao ler as medidas.
+//
+// Faixa de loudness (LRA, EFX-I11), conforme EBU Tech 3342: a cada sub-bloco de 100 ms, depois de
+// completar 3 s, o valor de curto prazo (janela de 3 s) entra na distribuição se passar pelo portão
+// absoluto de −70 LUFS; o portão relativo fica 20 LU abaixo da média (em energia, exata) desses
+// valores; LRA = percentil 95 − percentil 10 dos valores restantes, em LU. Os percentis seguem a
+// regra de posição da libebur128 (MIT): na lista ordenada de n valores, os índices
+// arredondados de (n − 1)·0,10 e (n − 1)·0,95. null enquanto nenhum valor de curto prazo passou
+// pelo portão absoluto. Mesma limitação de precisão do integrado: os valores vão para um segundo
+// histograma de 0,01 LU entre −70 e +10 LUFS; o portão relativo inclui inteira a faixa do limiar
+// (um valor até 0,01 LU abaixo dele pode entrar e mudar a contagem) e cada percentil lê a média
+// exata (em energia) dos valores da faixa em que cai, então, com a mesma lista de valores, o erro
+// de cada percentil fica abaixo de 0,01 LU e o da LRA abaixo de 0,02 LU. Valores acima de +10 LUFS
+// ficam na última faixa. Ler a LRA também não aloca (percorre só o histograma dela).
 public sealed class LoudnessMeter
 {
     // Portão absoluto (−70 LUFS) em energia: −0,691 + 10·log10(z) > −70.
@@ -50,6 +63,11 @@ public sealed class LoudnessMeter
     private long completedSubBlocks;
     private long gatedBlocks;
     private double gatedEnergySum;
+    // Distribuição dos valores de curto prazo para a LRA (mesmo formato do histograma do integrado).
+    private readonly long[] rangeCounts = new long[HistogramBins];
+    private readonly double[] rangeEnergies = new double[HistogramBins];
+    private long gatedShortTermValues;
+    private double gatedShortTermEnergySum;
 
     public LoudnessMeter(int sampleRate, int channels)
     {
@@ -93,6 +111,30 @@ public sealed class LoudnessMeter
         }
     }
 
+    // Valores de curto prazo (um a cada 100 ms depois dos primeiros 3 s) que passaram pelo portão
+    // absoluto de −70 LUFS e entram na distribuição da LRA.
+    public long GatedShortTermValues => gatedShortTermValues;
+
+    // Faixa de loudness (EBU Tech 3342) em LU; null enquanto nenhum valor de curto prazo passou pelo
+    // portão absoluto.
+    public double? LoudnessRangeLu
+    {
+        get
+        {
+            if (gatedShortTermValues == 0) return null;
+
+            // Portão relativo: média (exata) dos valores acima de −70 LUFS, menos 20 LU.
+            int first = BinOf(ToLufs(gatedShortTermEnergySum / gatedShortTermValues) - 20);
+            long count = 0;
+            for (int bin = first; bin < HistogramBins; bin++) count += rangeCounts[bin];
+
+            // Mesma regra de posição da libebur128: (n − 1)·p + 0,5 truncado, na lista ordenada.
+            long low = (long)((count - 1) * .10 + .5);
+            long high = (long)((count - 1) * .95 + .5);
+            return RangePercentile(first, high) - RangePercentile(first, low);
+        }
+    }
+
     public void Process(ReadOnlySpan<float> interleaved)
     {
         if (interleaved.Length % channels != 0)
@@ -126,6 +168,10 @@ public sealed class LoudnessMeter
         completedSubBlocks = 0;
         gatedBlocks = 0;
         gatedEnergySum = 0;
+        Array.Clear(rangeCounts);
+        Array.Clear(rangeEnergies);
+        gatedShortTermValues = 0;
+        gatedShortTermEnergySum = 0;
     }
 
     internal static double ToLufs(double energy) => energy > 0 ? -.691 + 10 * Math.Log10(energy) : double.NegativeInfinity;
@@ -178,6 +224,20 @@ public sealed class LoudnessMeter
         completedSubBlocks++;
         if (completedSubBlocks < MomentarySubBlocks) return;
 
+        // Valor de curto prazo (janela de 3 s) para a LRA, um a cada sub-bloco depois dos 3 s.
+        if (completedSubBlocks >= ShortTermSubBlocks)
+        {
+            double shortTerm = RecentEnergy(ShortTermSubBlocks);
+            if (shortTerm > AbsoluteGateEnergy)
+            {
+                int rangeBin = BinOf(ToLufs(shortTerm));
+                rangeCounts[rangeBin]++;
+                rangeEnergies[rangeBin] += shortTerm;
+                gatedShortTermValues++;
+                gatedShortTermEnergySum += shortTerm;
+            }
+        }
+
         // Bloco de 400 ms terminado agora (75% de sobreposição com o anterior).
         double block = RecentEnergy(MomentarySubBlocks);
         if (block <= AbsoluteGateEnergy) return;
@@ -186,6 +246,20 @@ public sealed class LoudnessMeter
         histogramEnergies[bin] += block;
         gatedBlocks++;
         gatedEnergySum += block;
+    }
+
+    // Valor de curto prazo na posição `index` (a partir de 0) da lista ordenada dos valores que
+    // passaram pelos dois portões, lido como a média em energia da faixa do histograma onde cai.
+    private double RangePercentile(int firstBin, long index)
+    {
+        long seen = 0;
+        for (int bin = firstBin; bin < HistogramBins; bin++)
+        {
+            seen += rangeCounts[bin];
+            if (seen > index) return ToLufs(rangeEnergies[bin] / rangeCounts[bin]);
+        }
+        // Inalcançável: index < count, e count soma as mesmas faixas.
+        throw new InvalidOperationException();
     }
 
     // Média dos últimos `count` sub-blocos, do mais antigo para o mais novo.
