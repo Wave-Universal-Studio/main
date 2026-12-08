@@ -4,9 +4,10 @@ using Xunit;
 namespace WaveStudio.Tests;
 
 // Medidor de loudness BS.1770-4 / EBU R128 (EFX-I7: momentâneo, curto prazo e integrado com
-// portões) com PCM sintético, sem dispositivo, rota ou arquivo. Os valores esperados com folga
-// apertada foram conferidos antes por emulação em Python (não é teste do projeto); os casos 1 a 5
-// da EBU Tech 3341 usam a tolerância de ±0,1 LU da própria norma.
+// portões; EFX-I11: faixa de loudness, LRA, da EBU Tech 3342) com PCM sintético, sem dispositivo,
+// rota ou arquivo. Os valores esperados com folga apertada foram conferidos antes por emulação em
+// Python (não é teste do projeto); os casos 1 a 5 da EBU Tech 3341 usam a tolerância de ±0,1 LU e
+// os casos 1 a 4 da EBU Tech 3342 a de ±1 LU, as das próprias normas.
 public sealed class LoudnessMeterTests
 {
     [Fact]
@@ -138,6 +139,68 @@ public sealed class LoudnessMeterTests
         Assert.Equal(mixed, meter.ShortTermLufs!.Value, .02);
     }
 
+    [Theory]
+    [InlineData(44100, 1, 9.999998000438968)]
+    [InlineData(44100, 2, 5.0000001114334385)]
+    [InlineData(44100, 3, 19.999999983794236)]
+    [InlineData(44100, 4, 14.999999866694154)]
+    [InlineData(48000, 1, 9.999998088593482)]
+    [InlineData(48000, 2, 5.000000155761578)]
+    [InlineData(48000, 3, 19.999999989513427)]
+    [InlineData(48000, 4, 14.999996940475146)]
+    public void LoudnessRangeMatchesEbuTech3342CasesOneToFour(int rate, int testCase, double emulated)
+    {
+        // Casos 1 a 4 da EBU Tech 3342 (seno estéreo de 1 kHz, 20 s por trecho): a norma pede
+        // 10, 5, 20 e 15 LU com tolerância de ±1 LU; a emulação em Python do mesmo algoritmo dá os
+        // valores com folga apertada. No caso 4 os trechos a −50 dBFS ficam abaixo do portão
+        // relativo (20 LU abaixo da média dos valores de curto prazo), por isso a LRA é 15 e não 30.
+        (double Hz, double Db, double Seconds)[] parts = testCase switch
+        {
+            1 => [(1000, -20, 20), (1000, -30, 20)],
+            2 => [(1000, -20, 20), (1000, -15, 20)],
+            3 => [(1000, -40, 20), (1000, -20, 20)],
+            _ => [(1000, -50, 20), (1000, -35, 20), (1000, -20, 20), (1000, -35, 20), (1000, -50, 20)],
+        };
+        double nominal = testCase switch { 1 => 10, 2 => 5, 3 => 20, _ => 15 };
+
+        var meter = new LoudnessMeter(rate, 2);
+        meter.Process(Sine(rate, 2, parts));
+
+        Assert.Equal(nominal, meter.LoudnessRangeLu!.Value, 1d);
+        Assert.Equal(emulated, meter.LoudnessRangeLu!.Value, 1e-4);
+        // Um valor de curto prazo a cada 100 ms a partir dos 3 s: 371 em 40 s, 971 em 100 s.
+        Assert.Equal(testCase == 4 ? 971 : 371, meter.GatedShortTermValues);
+    }
+
+    [Theory]
+    [InlineData(44100)]
+    [InlineData(48000)]
+    public void LoudnessRangeNeedsThreeSecondsAboveTheAbsoluteGateAndIsZeroForASteadyTone(int rate)
+    {
+        // Antes de completar 3 s não há valor de curto prazo; com exatamente 3 s há um, e a LRA é 0.
+        var tone = Sine(rate, 2, (1000, -23, 3));
+        var meter = new LoudnessMeter(rate, 2);
+        meter.Process(tone.AsSpan(0, tone.Length - 2));
+        Assert.Null(meter.LoudnessRangeLu);
+        Assert.Equal(0, meter.GatedShortTermValues);
+        meter.Process(tone.AsSpan(tone.Length - 2));
+        Assert.Equal(0d, meter.LoudnessRangeLu!.Value);
+        Assert.Equal(1, meter.GatedShortTermValues);
+
+        // Tom estável de 10 s: 71 valores iguais, LRA exatamente 0.
+        var steady = new LoudnessMeter(rate, 2);
+        steady.Process(Sine(rate, 2, (1000, -23, 10)));
+        Assert.Equal(0d, steady.LoudnessRangeLu!.Value);
+        Assert.Equal(71, steady.GatedShortTermValues);
+
+        // Abaixo do portão absoluto (−72 dBFS) e silêncio não entram na distribuição.
+        var quiet = new LoudnessMeter(rate, 2);
+        quiet.Process(Sine(rate, 2, (1000, -72, 5)));
+        quiet.Process(new float[2 * rate * 4]);
+        Assert.Null(quiet.LoudnessRangeLu);
+        Assert.Equal(0, quiet.GatedShortTermValues);
+    }
+
     [Fact]
     public void SilenceAndInvalidSamplesReadMinusInfinityAndNeverPassTheGate()
     {
@@ -194,6 +257,8 @@ public sealed class LoudnessMeterTests
         Assert.Equal(single.ShortTermLufs, pair.ShortTermLufs);
         Assert.Equal(single.IntegratedLufs, pair.IntegratedLufs);
         Assert.Equal(single.GatedBlocks, pair.GatedBlocks);
+        Assert.Equal(single.LoudnessRangeLu, pair.LoudnessRangeLu);
+        Assert.Equal(single.GatedShortTermValues, pair.GatedShortTermValues);
     }
 
     [Fact]
@@ -222,13 +287,20 @@ public sealed class LoudnessMeterTests
         Assert.Equal(reference.IntegratedLufs, meter.IntegratedLufs);
         Assert.Equal(reference.Blocks, meter.Blocks);
         Assert.Equal(reference.GatedBlocks, meter.GatedBlocks);
+        Assert.Equal(reference.LoudnessRangeLu, meter.LoudnessRangeLu);
+        Assert.Equal(reference.GatedShortTermValues, meter.GatedShortTermValues);
         Assert.True(meter.GatedBlocks > 0);
+        // 4 s de ruído forte e depois fraco: 11 valores de curto prazo e LRA positiva.
+        Assert.Equal(11, meter.GatedShortTermValues);
+        Assert.True(meter.LoudnessRangeLu > 0);
 
         // Depois do Reset, o medidor se comporta como um recém-criado.
         meter.Reset();
         Assert.Null(meter.MomentaryLufs);
         Assert.Null(meter.IntegratedLufs);
         Assert.Equal(0, meter.Blocks);
+        Assert.Null(meter.LoudnessRangeLu);
+        Assert.Equal(0, meter.GatedShortTermValues);
         var fresh = new LoudnessMeter(48000, 2);
         fresh.Process(input.AsSpan(0, 2 * 48000));
         meter.Process(input.AsSpan(0, 2 * 48000));
@@ -243,12 +315,14 @@ public sealed class LoudnessMeterTests
         double? momentary = meter.MomentaryLufs;
         double? shortTerm = meter.ShortTermLufs;
         double? integrated = meter.IntegratedLufs;
+        double? range = meter.LoudnessRangeLu;
         meter.Reset();
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
         // Depois do Reset havia só ~1,17 s: o curto prazo (3 s) ainda não tem leitura.
         Assert.True(momentary.HasValue && double.IsFinite(momentary.Value));
         Assert.Null(shortTerm);
         Assert.True(integrated.HasValue && double.IsFinite(integrated.Value));
+        Assert.Null(range);
     }
 
     // Senos (o mesmo valor em todos os canais) em sequência; cada parte começa na fase zero, como
