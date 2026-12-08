@@ -2,6 +2,11 @@
 
 ## Em desenvolvimento
 
+### Teto de saída com lookahead (EFX-I12)
+
+- [PR #104](https://github.com/Wave-Universal-Studio/main/pull/104): `PlaybackLookaheadLimiter` — limitador de pico com lookahead de 0,5 a 20 ms (padrão 5) sobre PCM mono/estéreo a 44,1/48 kHz: o ganho desce em rampa de L + 1 quadros antes do pico (mínimo deslizante + média móvel) e volta pelo release; toda amostra dentro de ±teto; sem passar do teto, saída igual à entrada atrasada de L quadros. `PlaybackOutputLimiter` (EFX-I6) inalterado. 17 casos novos (1.850 comuns esperados por configuração). Sem UI, preferência ou ligação à reprodução.
+- A PR #103 (só documentação) foi integrada em `71ab7f7`; CI da main 48165199736 verde na tentativa 1 (Debug e Release 1.833/0).
+
 ### Medição de alocação isolada do encoder do monitor
 
 - [PR #102](https://github.com/Wave-Universal-Studio/main/pull/102), só teste: `WasapiNominalMonitorTests.EncoderKeepsZeroDefaultAndSlewsWithFiniteLimitedOutput` passa a medir em subprocesso via `AllocationIsolation.Run`; critério e asserções inalterados. Motivo: no CI da main 48159776494 (Debug, tentativa 1) a medição no processo compartilhado leu 3.384 bytes; a re-execução passou.
