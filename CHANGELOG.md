@@ -2,6 +2,11 @@
 
 ## Em desenvolvimento
 
+### Flanger para efeitos de voz (F9-I3)
+
+- [PR #80](https://github.com/Wave-Universal-Studio/main/pull/80): `FlangerSettings` e `VoiceFlanger` (`src/WaveStudio.Audio/Dsp/`): cópia de atraso curto modulado por LFO senoidal, com realimentação; velocidade 0,05 a 5 Hz, atraso central 3 a 8 ms, profundidade 0 a 2 ms (atraso efetivo sempre entre 1 e 10 ms), realimentação −0,9 a 0,9 e mix 0 a 1; desligado por padrão (`Off`; mix zero também é neutro); realimentação normalizada (a linha grava x·(1 − |r|) + r·cópia), então os picos do pente têm ganho unitário e, com o mix convexo, a saída nunca passa do pico da entrada; interpolação linear numa linha alocada só no construtor (sem alocação no `Process`); LFO de fase contínua entre blocos, comum aos canais e reduzida a [0, 2π); cada canal lê e realimenta só o próprio histórico; antes de completar o atraso, a cópia lê silêncio; 44,1/48 kHz, mono ou estéreo; amostras inválidas viram silêncio também na linha de atraso e, inativo, as válidas passam bit a bit intactas; `Reset` esvazia a linha e volta o LFO à fase zero. Sem UI, cadeia de voz, dispositivo, rota ou arquivo. Testes com PCM sintético (`VoiceFlangerTests`).
+- A PR #78 (F9-I2) foi integrada em `b92f22f`; CI da main 47946988937 verde (Debug e Release 1.444/0, 0 avisos).
+
 ### Chorus para efeitos de voz (F9-I2)
 
 - [PR #78](https://github.com/Wave-Universal-Studio/main/pull/78): `ChorusSettings` e `VoiceChorus` (`src/WaveStudio.Audio/Dsp/`): mistura o sinal com uma cópia de atraso modulado por LFO senoidal; velocidade 0,1 a 5 Hz, atraso central 10 a 30 ms, profundidade 0 a 5 ms (atraso efetivo sempre entre 5 e 35 ms) e mix 0 a 1; desligado por padrão (`Off`; mix zero também é neutro); leitura por interpolação linear numa linha de atraso alocada só no construtor (sem alocação no `Process`); LFO de fase contínua entre blocos, comum aos canais e reduzida a [0, 2π); cada canal lê só o próprio histórico; antes de completar o atraso, a cópia lê silêncio; o mix é convexo, então a saída nunca passa do pico da entrada; 44,1/48 kHz, mono ou estéreo; amostras inválidas viram silêncio também na linha de atraso e, inativo, as válidas passam bit a bit intactas; `Reset` esvazia a linha e volta o LFO à fase zero. Sem UI, cadeia de voz, dispositivo, rota ou arquivo. Testes com PCM sintético (`VoiceChorusTests`).
