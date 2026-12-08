@@ -119,4 +119,11 @@ internal sealed class PeakLimiter
         left = (float)(left * gain);
         right = (float)(right * gain);
     }
+
+    // Volta ao estado de um limitador recém-criado (ganho 1, contador zerado), sem alocar.
+    public void Reset()
+    {
+        gain = 1;
+        Interlocked.Exchange(ref limitedFrames, 0);
+    }
 }
