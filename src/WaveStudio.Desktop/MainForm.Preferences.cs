@@ -51,6 +51,7 @@ internal sealed partial class MainForm
         layout.Controls.Add(recoverPreferences);
         layout.Controls.Add(resetPreferences);
         AddBackupControls(layout);
+        AddPortableProfileControls(layout);
         page.Controls.Add(layout);
         page.ClientSizeChanged += (_, _) => FitPreferencesWidth();
         FitPreferencesWidth();
@@ -189,6 +190,7 @@ internal sealed partial class MainForm
         resetPreferences.Enabled = store.CanReset && !preferenceOperation;
         recoverPreferences.Enabled = store.CanRecoverBackup && !preferenceOperation;
         ShowBackupAvailability();
+        ShowPortableProfileAvailability();
         preferencesSummary.Text = StudioStrings.Format("MainForm.Preferences.ReproducaoSalva01", SelectionText(settings.Playback), Environment.NewLine)
             + StudioStrings.Format("MainForm.Preferences.CapturaSalva01", SelectionText(settings.Capture), Environment.NewLine)
             + StudioStrings.Format("MainForm.Preferences.0PreferenciaSDeNiveis", settings.Endpoints.Length);

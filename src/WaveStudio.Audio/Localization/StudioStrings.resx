@@ -2010,4 +2010,43 @@ Saída: {2}{3}</value>
   <data name="PortableProfile.Unsupported" xml:space="preserve">
     <value>Perfil portátil de uma versão incompatível do Wave Studio. Nada foi alterado.</value>
   </data>
+  <data name="PortableProfile.ExportButton" xml:space="preserve">
+    <value>Exportar perfil portátil…</value>
+  </data>
+  <data name="PortableProfile.ImportButton" xml:space="preserve">
+    <value>Importar perfil portátil…</value>
+  </data>
+  <data name="PortableProfile.ExportHint" xml:space="preserve">
+    <value>Grava só equalizadores, efeitos avançados e cadeia de voz em um arquivo JSON escolhido por você, sem idioma, janela, dispositivos nem soundboard e sem alterar as preferências em uso.</value>
+  </data>
+  <data name="PortableProfile.ImportHint" xml:space="preserve">
+    <value>Lê e valida um perfil portátil e, depois da sua confirmação, substitui só equalizadores, efeitos avançados e cadeia de voz.</value>
+  </data>
+  <data name="PortableProfile.Exporting" xml:space="preserve">
+    <value>Exportando o perfil portátil…</value>
+  </data>
+  <data name="PortableProfile.Reading" xml:space="preserve">
+    <value>Lendo o arquivo de perfil portátil…</value>
+  </data>
+  <data name="PortableProfile.ImportCancelled" xml:space="preserve">
+    <value>Importação do perfil portátil cancelada. Nada foi alterado.</value>
+  </data>
+  <data name="PortableProfile.ImportConfirm" xml:space="preserve">
+    <value>Importar o perfil portátil {0}?{1}{1}Perfis nomeados do equalizador gráfico no arquivo: {2}{1}{1}O equalizador gráfico (com a lista inteira de perfis nomeados, sem mesclar), o equalizador da prévia, os efeitos avançados e a cadeia de voz atuais serão substituídos. Idioma, janela, seleções de reprodução e captura, níveis salvos de dispositivos e soundboard não mudam. O arquivo atual fica guardado como backup automático, e nenhum nível do Windows é alterado.</value>
+  </data>
+  <data name="PortableProfile.ImportTitle" xml:space="preserve">
+    <value>Importar perfil portátil</value>
+  </data>
+  <data name="PortableProfile.ExportDialogTitle" xml:space="preserve">
+    <value>Exportar perfil portátil</value>
+  </data>
+  <data name="PortableProfile.ImportDialogTitle" xml:space="preserve">
+    <value>Escolher perfil portátil</value>
+  </data>
+  <data name="PortableProfile.FileFilter" xml:space="preserve">
+    <value>Perfil portátil do Wave Studio (*.json)|*.json|Todos os arquivos (*.*)|*.*</value>
+  </data>
+  <data name="PortableProfile.DefaultFileName" xml:space="preserve">
+    <value>WaveStudio-perfil-portatil</value>
+  </data>
 </root>

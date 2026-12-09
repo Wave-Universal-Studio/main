@@ -1,5 +1,18 @@
 # Wave Studio — revisão técnica
 
+## 09/12/2026, 06h30 UTC — UI do perfil portátil (CFG-I4), [PR #120](https://github.com/Wave-Universal-Studio/main/pull/120) (Claude, nuvem)
+
+Revisão adversarial do próprio diff (mesmo agente que implementou; sem revisor independente nesta sessão). Escopo: novo `MainForm.PortableProfile.cs` (botões, `PortableProfileDialogs`, exportação, leitura, confirmação e importação), duas linhas em `MainForm.Preferences.cs` (botões na aba e disponibilidade junto com a do backup), parâmetro opcional no fim do construtor do `MainForm`, 13 chaves nos três idiomas e `PortableProfileUiTests`.
+
+- **Nada muda sem confirmação:** importar só grava depois de ler e validar o arquivo e de o usuário confirmar (botão padrão Não); arquivo recusado (inclusive um backup completo) não chega à confirmação; cancelar no seletor ou na confirmação não toca no armazenamento (testado byte a byte, sem `.bak`).
+- **Mescla sobre o estado mais recente:** o delegado de gravação só é chamado pelo `ReplaceStoredPreferencesAsync` depois de `FlushEqualizerPreferences` e da espera de `settingsTask`, então `settings` já contém ajustes pendentes e gravações enfileiradas; idioma, janela, seleções, níveis e soundboard vêm desse estado, não do arquivo importado (testado após fechar a janela, quando a tela é levada de novo ao arquivo).
+- **Disponibilidade:** exportar e importar exigem `settingsLoaded && store.CanSave` e nenhuma operação em andamento; com arquivo protegido ou corrompido ficam desabilitados (mesclar em padrões desta abertura sobrescreveria um arquivo inválido), e a restauração de backup continua disponível para o corrompido (testado).
+- **Sem dados da máquina na exportação:** o núcleo do CFG-I3 já restringe o conteúdo; o teste da UI confirma que o identificador do dispositivo salvo e o idioma não aparecem no arquivo.
+- **Sem áudio nem níveis do Windows:** a importação só recarrega equalizadores, efeitos e voz em memória pelo mesmo caminho da restauração; nada abre dispositivo, reproduz, captura ou lê sons.
+- **Compatibilidade:** `PreferencesBackupDialogs` e as chamadas existentes do construtor não mudaram; nenhum teste existente foi alterado.
+
+Resultado: sem problemas abertos no diff; validação pelo CI Windows x64 da PR (este ambiente não tem .NET, nada foi compilado ou testado localmente).
+
 ## 09/12/2026, 05h UTC — UI de exportar e restaurar backup das preferências (CFG-I2), [PR #116](https://github.com/Wave-Universal-Studio/main/pull/116) (Claude, nuvem)
 
 Revisão adversarial do próprio diff (mesmo agente que implementou; sem revisor independente nesta sessão). Escopo: novo `MainForm.PreferencesBackup.cs` (botões, `PreferencesBackupDialogs`, exportar e restaurar), `MainForm.Preferences.cs` (núcleo `ReplaceStoredPreferencesAsync` extraído de `RecoverOrResetAsync`; disponibilidade dos botões em `ShowStorageStatus`), parâmetro opcional `backupDialogs` no fim do construtor do `MainForm`, 14 chaves `SettingsBackup.*` nos três idiomas e `PreferencesBackupUiTests` (9 casos). Pontos conferidos:
