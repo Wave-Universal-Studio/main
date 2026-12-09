@@ -1,5 +1,18 @@
 # Wave Studio — revisão técnica
 
+## 09/12/2026, 05h UTC — UI de exportar e restaurar backup das preferências (CFG-I2), [PR #116](https://github.com/Wave-Universal-Studio/main/pull/116) (Claude, nuvem)
+
+Revisão adversarial do próprio diff (mesmo agente que implementou; sem revisor independente nesta sessão). Escopo: novo `MainForm.PreferencesBackup.cs` (botões, `PreferencesBackupDialogs`, exportar e restaurar), `MainForm.Preferences.cs` (núcleo `ReplaceStoredPreferencesAsync` extraído de `RecoverOrResetAsync`; disponibilidade dos botões em `ShowStorageStatus`), parâmetro opcional `backupDialogs` no fim do construtor do `MainForm`, 14 chaves `SettingsBackup.*` nos três idiomas e `PreferencesBackupUiTests` (9 casos). Pontos conferidos:
+
+- **Nada muda sem confirmação:** restaurar só grava depois de ler e validar o arquivo e de o usuário confirmar (botão padrão Não); arquivo recusado não chega à confirmação; cancelar no seletor ou na confirmação não toca no armazenamento (testado byte a byte, sem `.bak` criado).
+- **Mesmas proteções da recuperação e da redefinição:** a restauração passa pelo mesmo núcleo (`FlushEqualizerPreferences`, espera de `settingsTask`, `recoveringPreferences` bloqueando eventos dos painéis, gravação com trava e conflito, releitura e aplicação em memória). A extração não muda a recuperação nem a redefinição: mesma sequência, com uma checagem a mais de `stopping`/`preferenceOperation` depois da confirmação modal (mais seguro).
+- **Exportar não altera as preferências:** grava só no arquivo escolhido (CFG-I1 recusa o arquivo em uso e os de apoio, testado pela UI); desabilitado com o arquivo protegido, onde o que está em memória são padrões desta abertura, e não os do usuário.
+- **Reentrância:** `RunPreferenceAction` impede duas operações; `preferenceOperation` desabilita os botões, o idioma e as preferências de dispositivos durante leitura e gravação; prazos de 5 s com mensagem já existente.
+- **Sem áudio nem níveis do Windows:** a restauração só recarrega seleções e efeitos em memória; níveis salvos continuam exigindo o botão de restaurar de cada dispositivo com confirmação; o idioma vale na próxima abertura.
+- **Localização:** 14 chaves com os mesmos marcadores nos três idiomas (conferido pelo teste de catálogo); botões em autoajuste dentro da largura mínima da aba.
+
+Resultado: sem problemas abertos. [CI 48230193445](https://github.com/Wave-Universal-Studio/main/actions/runs/48230193445) verde no código `1e0189b` (Debug e Release 2.017/0, 0 avisos); integração somente com CI verde no SHA final.
+
 ## 09/12/2026, 03h50 UTC — backup e restauração explícitos das preferências (CFG-I1), [PR #114](https://github.com/Wave-Universal-Studio/main/pull/114) (Claude, nuvem)
 
 Revisão adversarial do próprio diff (mesmo agente que implementou; sem revisor independente nesta sessão). Escopo: `SettingsStore` passa a `partial`; novo `SettingsStore.Backup.cs` (`ExportBackupAsync`, `ReadBackupAsync`, `RestoreBackupAsync`, `SettingsBackupReadResult`); 10 chaves `SettingsBackup.*` nos três idiomas; `SettingsBackupTests` (30 casos). Pontos conferidos:
