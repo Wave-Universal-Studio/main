@@ -10,7 +10,7 @@ Revisão adversarial do próprio diff (mesmo agente que implementou; sem revisor
 - **Tempo real:** o processador é criado junto com a cadeia, na thread de controle (`Publish`), e aloca as linhas de atraso só no construtor; o `ProcessFrame` não aloca.
 - **Mono:** com um canal, a etapa não é criada e o sinal passa igual (testado na prévia e na cadeia ao vivo).
 
-Resultado: sem problemas abertos no diff. CI pendente no SHA final (este ambiente não tem .NET; nada foi compilado ou testado localmente).
+Resultado: sem problemas abertos no diff. [CI 48253586860](https://github.com/Wave-Universal-Studio/main/actions/runs/48253586860) verde no SHA final 2cef603 (Debug e Release 2.083/0, 0 avisos; este ambiente não tem .NET, nada foi compilado ou testado localmente); integrada em `5c422fd`, [CI da main `5c422fd` 48254733025](https://github.com/Wave-Universal-Studio/main/actions/runs/48254733025) verde.
 
 ## 09/12/2026, 06h30 UTC — UI do perfil portátil (CFG-I4), [PR #120](https://github.com/Wave-Universal-Studio/main/pull/120) (Claude, nuvem)
 
