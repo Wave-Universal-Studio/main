@@ -100,7 +100,7 @@ public static class ParametricPresetImporter
             int lineNumber = index + 1;
             string line = lines[index];
             // A marca de ordem de bytes só pode aparecer no começo do arquivo.
-            if (index == 0 && line.StartsWith('﻿')) line = line[1..];
+            if (index == 0 && line.StartsWith('\uFEFF')) line = line[1..];
             line = line.Trim();
             if (line.Length == 0 || line[0] == '#') continue;
 

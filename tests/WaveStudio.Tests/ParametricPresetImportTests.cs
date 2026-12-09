@@ -101,7 +101,7 @@ public sealed class ParametricPresetImportTests
     public void CommentsBlankLinesLineEndingsLabelsOrderOffAndRepeatedPreampAreAccepted()
     {
         const string text =
-            "﻿# Preset escrito à mão\r\n" +
+            "\uFEFF# Preset escrito à mão\r\n" +
             "\r\n" +
             "   \t\r\n" +
             "Preamp: -2 dB\r\n" +
