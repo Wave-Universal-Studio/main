@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### Montagem mais barata do painel avançado (09/12/2026)
+
+- [PR #131](https://github.com/Wave-Universal-Studio/main/pull/131): `Field`, `Flow` e `Stack` do `AdvancedPreviewPanel` montam os contêineres com o layout suspenso e fazem uma única passada no fim, com o mesmo resultado final. Sem mudança de comportamento, prazos ou asserções. Diagnóstico sem PR [48303280804](https://github.com/Wave-Universal-Studio/main/actions/runs/48303280804): médias dos ciclos 1–5 no modo isolado (o mais estável, ±2% dentro do job): construtor Debug 234 → 120 ms (−49%), Release 163 → 125 ms (−23%); total por ciclo Debug 1.487 → 1.371 ms (−8%); exibir e redimensionar ficaram iguais no Debug (≈765 e ≈475 ms, mesmo patamar de runner), e o runner do Release desse job foi ≈1,5× mais lento em exibir/redimensionar, então o total do Release não é comparável. CI do código [48303284805](https://github.com/Wave-Universal-Studio/main/actions/runs/48303284805): Debug e Release 2.196/0, 0 avisos.
+
 ### Diagnóstico de estabilidade dos testes de UI do painel avançado (09/12/2026)
 
 - Sem mudança de código. Branches de diagnóstico sem PR mediram o ciclo montar/exibir/redimensionar/descartar do `AdvancedPreviewPanel` ([atual 48292883626](https://github.com/Wave-Universal-Studio/main/actions/runs/48292883626), [pré-F10-I10 48292888382](https://github.com/Wave-Universal-Studio/main/actions/runs/48292888382), [pré-F10-I8 48292892369](https://github.com/Wave-Universal-Studio/main/actions/runs/48292892369)): médias por ciclo (Debug/Release) isolado 335/658 ms antes da F10-I8 (75 controles), 900/676 ms antes da F10-I10 (97), 1.487/1.047 ms hoje (115); na fase paralela, 454/4.577, 3.576/3.788 e 4.821/5.781 ms. Runners com 4 processadores lógicos. Conclusão: disputa de CPU domina e o crescimento do painel amplifica; próximo passo é otimizar a montagem sem mudar prazos.

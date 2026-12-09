@@ -1,5 +1,14 @@
 # Wave Studio — revisão técnica
 
+## 09/12/2026, 12h30 UTC — montagem do painel avançado com o layout suspenso, [PR #131](https://github.com/Wave-Universal-Studio/main/pull/131) (Claude, nuvem)
+
+Revisão adversarial do próprio diff (mesmo agente que implementou; sem revisor independente nesta sessão). Escopo: `Field`, `Flow` e `Stack` em `AdvancedPreviewPanel`.
+
+- **Mesmo resultado final:** os três auxiliares só são chamados no construtor, sempre sobre contêineres novos e ainda sem pai; `ResumeLayout(true)` faz uma passada com todos os filhos, a mesma que a última inclusão faria, e, sem pai, não propaga layout para cima. Nenhuma propriedade, ordem de filhos, ancoragem ou evento mudou.
+- **`Flow`:** `Controls.AddRange` já suspende o layout do dono internamente; o par explícito é redundante, mas inofensivo, e deixa os três auxiliares iguais.
+- **Fora do escopo, de propósito:** a cascata de `MaximumSize` no `ClientSizeChanged` da curva e o layout ao exibir não foram mexidos; mudar a ordem de layout aninhado sem Windows para conferir o visual é arriscado.
+- **Medição:** diagnóstico sem PR [48303280804](https://github.com/Wave-Universal-Studio/main/actions/runs/48303280804) (mesmo arquivo das branches de 09/12): construtor isolado Debug 234 → 120 ms, Release 163 → 125 ms; exibir/redimensionar inalterados no Debug. Testes existentes intactos; contagem 2.196 por configuração.
+
 ## 09/12/2026, 11h UTC — controles e preferência da largura estéreo e dos graves mono (F10-I10), [PR #128](https://github.com/Wave-Universal-Studio/main/pull/128) (Claude, nuvem)
 
 Revisão adversarial do próprio diff (mesmo agente que implementou; sem revisor independente nesta sessão). Escopo: `AdvancedEffectsPreferences` + `StereoWidthPreferences`/`StereoBassMonoPreferences`, `ValidateAdvancedEffectsShape` (parâmetro renomeado para `allowStereoFields`, settings e perfil portátil), controles novos na seção Imagem estéreo do `AdvancedPreviewPanel`, 7 chaves de texto × 3 idiomas e `StereoWidthBassMonoPreferencesTests`.
