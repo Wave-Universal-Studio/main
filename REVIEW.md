@@ -11,7 +11,7 @@ Revisão adversarial do próprio diff (mesmo agente que implementou; sem revisor
 - **Consumidores:** `HasEffects` inclui a imagem (botão Reproduzir com efeitos e etapa “efeitos avançados” depois da cadeia de voz); na reprodução Personal em modo EQ gráfico, `advanced with { Equalizer = Off }` mantém a imagem, e `LivePlaybackEffects` só recusa EQ duplo, não a imagem. Com um canal, `PreviewEffects` não cria a etapa (F10-I7).
 - **Layout:** controles nos moldes das seções existentes (`Flow` com quebra, `Field`); aviso com `MaximumSize` acompanhando a largura; teste confere os cinco controles visíveis dentro de 480 px nos três idiomas, e o teste existente de largura mínima passa a cobri-los também.
 
-Resultado: sem problemas abertos no diff. Este ambiente não tem .NET; nada foi compilado ou testado localmente — a validação é o CI Windows x64.
+Resultado: sem problemas abertos no diff. [CI 48263871533](https://github.com/Wave-Universal-Studio/main/actions/runs/48263871533) verde no SHA final 530453d (Debug e Release 2.114/0, 0 avisos; este ambiente não tem .NET, nada foi compilado ou testado localmente); integrada em `83ae6e5`, [CI da main `83ae6e5` 48264662851](https://github.com/Wave-Universal-Studio/main/actions/runs/48264662851) verde na tentativa 1.
 
 ## 09/12/2026, 08h UTC — imagem estéreo na cadeia de efeitos avançados (F10-I7), [PR #122](https://github.com/Wave-Universal-Studio/main/pull/122) (Claude, nuvem)
 
