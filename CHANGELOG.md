@@ -2,6 +2,11 @@
 
 ## Em desenvolvimento
 
+### Diagnóstico de estabilidade dos testes de UI do painel avançado (09/12/2026)
+
+- Sem mudança de código. Branches de diagnóstico sem PR mediram o ciclo montar/exibir/redimensionar/descartar do `AdvancedPreviewPanel` ([atual 48292883626](https://github.com/Wave-Universal-Studio/main/actions/runs/48292883626), [pré-F10-I10 48292888382](https://github.com/Wave-Universal-Studio/main/actions/runs/48292888382), [pré-F10-I8 48292892369](https://github.com/Wave-Universal-Studio/main/actions/runs/48292892369)): médias por ciclo (Debug/Release) isolado 335/658 ms antes da F10-I8 (75 controles), 900/676 ms antes da F10-I10 (97), 1.487/1.047 ms hoje (115); na fase paralela, 454/4.577, 3.576/3.788 e 4.821/5.781 ms. Runners com 4 processadores lógicos. Conclusão: disputa de CPU domina e o crescimento do painel amplifica; próximo passo é otimizar a montagem sem mudar prazos.
+- [CI da main `01508e0` 48290706390](https://github.com/Wave-Universal-Studio/main/actions/runs/48290706390): Release 2.196/0; Debug com 1 falha intermitente de prazo (3 s) em `WasapiCheckpointTests.FakeOwnersReportNativeFramesAndActualOutputFifoWithoutChangingSilentRender` na tentativa 1 e 2.196/0 na re-execução; 0 avisos.
+
 ### Controles e preferência da largura estéreo e dos graves mono (F10-I10)
 
 - A PR #128 foi integrada em `b4ca70f`; CI da main 48287096659 verde na tentativa 1 (Debug e Release 2.196/0, 0 avisos). SHA final 28294b5 com CI 48286125117 verde; as classes de UI da imagem estéreo passaram para a coleção serial `MainForm UI` depois de dois estouros de 20 s do `OnSta` no Release.
