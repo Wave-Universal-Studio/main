@@ -2,6 +2,13 @@
 
 ## Em desenvolvimento
 
+### Controles e preferência da largura estéreo e dos graves mono (F10-I10)
+
+- [PR #128](https://github.com/Wave-Universal-Studio/main/pull/128): seção **Imagem estéreo** do painel avançado ganha **Largura estéreo (0 a 2)** (padrão 1), **Normalizar o pico da largura** (ligada por padrão), **Inverter polaridade da esquerda/direita**, **Graves em mono** e **Corte dos graves mono (Hz)** (40–300, padrão 120), com aviso de pico, nos três idiomas; `AdvancedEffectsPreferences` ganha `StereoWidthPreferences` (JSON `advancedEffects.stereoWidth`) e `StereoBassMonoPreferences` (`advancedEffects.stereoBassMono`), campos opcionais do esquema 8 e do perfil portátil 1 gravados só fora do padrão e completos quando presentes (esquemas 5–7 recusam), sem esquema novo, no molde da F10-I8; cada etapa só entra em `PreviewEffectsSettings` quando ativa; `HasEffects` e `SameAs` passam a considerá-las; importar preset as mantém. Normalização desligada com largura 1 e corte alterado com graves mono desligados são lembrados sem ligar efeito.
+- [CI 48283135521](https://github.com/Wave-Universal-Studio/main/actions/runs/48283135521) no commit de código 1688626 verde: Debug 2.196/0 (2m50s279), Release 2.196/0 (2m09s696), 10 Explicit excluídos, restore `--locked-mode` auditado, 0 avisos; o SHA final (só documentação a mais) é validado na própria PR.
+- **Limitações:** sem esquema novo (arquivos com largura ou graves mono fora do padrão ficam ilegíveis, recusados sem perda, para versões anteriores do app); não é HRTF; escuta física pendente.
+- Testes: 45 casos novos em `StereoWidthBassMonoPreferencesTests` (padrão omitido; gravação completa e ida e volta; `SameAs` por campo; ajustes inativos lembrados fora da cadeia; cada etapa sozinha liga os efeitos; 18 formas inválidas recusadas; esquemas 5–7 recusando cada campo; perfil portátil com e sem os campos e 4 formas inválidas recusadas sem alterar o arquivo; painel neutro, carga sem evento, captura, um evento por controle; importação de preset; controles dentro de 480 px nos três idiomas).
+
 ### Largura estéreo e graves mono na cadeia de efeitos avançados (F10-I9)
 
 - A PR #126 foi integrada em `a606fdf`; CI da main 48273635972 verde na tentativa 1 (Debug e Release 2.151/0, 0 avisos).
