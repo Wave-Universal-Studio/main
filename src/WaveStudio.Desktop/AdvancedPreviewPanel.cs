@@ -15,6 +15,10 @@ internal sealed class AdvancedPreviewPanel : UserControl
     };
     private readonly Button add = ButtonFor("AddFilter");
     private readonly Button remove = ButtonFor("RemoveFilter");
+    private readonly Button importPreset = ButtonFor("ImportPreset");
+    private readonly Label importStatus = new() { AutoSize = true, Dock = DockStyle.Top };
+    private readonly Func<string?> choosePresetFile;
+    private readonly Func<ParametricEqualizerSettings, string, bool> confirmPresetImport;
     private readonly CheckBox filterEnabled = Toggle("EnableFilter");
     private readonly ComboBox filterType = new()
     {
@@ -41,8 +45,13 @@ internal sealed class AdvancedPreviewPanel : UserControl
     private bool bindingFilter, loadingPreferences;
     private int? recordedSampleRate;
 
-    internal AdvancedPreviewPanel()
+    // Os dois delegados existem para os testes substituírem o seletor de arquivo e a confirmação modal.
+    internal AdvancedPreviewPanel(Func<string?>? choosePresetFile = null,
+        Func<ParametricEqualizerSettings, string, bool>? confirmPresetImport = null)
     {
+        this.choosePresetFile = choosePresetFile ?? ChoosePresetFile;
+        this.confirmPresetImport = confirmPresetImport ?? ((preview, message) =>
+            ParametricPresetImportDialog.Confirm(FindForm(), preview, recordedSampleRate, message));
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
         Dock = DockStyle.Top;
@@ -61,9 +70,10 @@ internal sealed class AdvancedPreviewPanel : UserControl
             var maximum = new Size(Math.Max(1, response.ClientSize.Width), 0);
             if (responseText.MaximumSize != maximum) responseText.MaximumSize = maximum;
             if (saveStatus.MaximumSize != maximum) saveStatus.MaximumSize = maximum;
+            if (importStatus.MaximumSize != maximum) importStatus.MaximumSize = maximum;
         };
-        var eq = Section("Equalizer", Flow(equalizer, Field(preamp)), filters, Flow(add, remove), filterEditor,
-            response, responseText);
+        var eq = Section("Equalizer", Flow(equalizer, Field(preamp)), filters, Flow(add, remove, importPreset),
+            importStatus, filterEditor, response, responseText);
         var dynamics = Section("Dynamics",
             Flow(compressor, Field(threshold), Field(ratio), Field(attack), Field(compressorRelease)),
             Flow(limiter, Field(ceiling), Field(limiterRelease)));
@@ -71,6 +81,7 @@ internal sealed class AdvancedPreviewPanel : UserControl
 
         add.Click += (_, _) => AddFilter();
         remove.Click += (_, _) => RemoveFilter();
+        importPreset.Click += (_, _) => ImportPreset();
         filters.SelectedIndexChanged += (_, _) =>
         {
             if (!loadingPreferences) LoadSelectedFilter();
@@ -179,6 +190,59 @@ internal sealed class AdvancedPreviewPanel : UserControl
             filters.Items[Math.Min(index, filters.Items.Count - 1)].Selected = true;
         LoadSelectedFilter();
         NotifyEqualizerChanged();
+    }
+
+    // Importa um preset do Equalizer APO/Peace ou do AutoEQ. Arquivo ilegível ou recusado e cancelamento não
+    // mudam nada; ao confirmar, só os filtros e a pré-amplificação são substituídos. O liga/desliga do
+    // equalizador, o compressor e o limitador continuam como estavam: importar não liga efeito algum.
+    private void ImportPreset()
+    {
+        if (choosePresetFile() is not { } path) return;
+
+        var read = ParametricPresetFile.TryRead(path, out string text);
+        if (read == ParametricPresetFileStatus.Unreadable)
+        {
+            importStatus.Text = TextFor("ImportUnreadable");
+            return;
+        }
+
+        var result = read == ParametricPresetFileStatus.TooLong ? null : ParametricPresetImporter.Parse(text);
+        if (result is not { Succeeded: true })
+        {
+            var error = result?.Error ?? ParametricPresetImportError.TooLong;
+            string reason = TextFor("ImportError." + error);
+            int line = result?.LineNumber ?? 0;
+            importStatus.Text = line > 0
+                ? StudioStrings.Format("AdvancedPreview.ImportFailedAtLine", line, reason)
+                : StudioStrings.Format("AdvancedPreview.ImportFailed", reason);
+            return;
+        }
+
+        string message = StudioStrings.Format("AdvancedPreview.ImportConfirm", result.Filters.Count, result.PreampDb,
+            Path.GetFileName(path));
+        if (!confirmPresetImport(result.CreateSettings(enabled: true), message))
+        {
+            importStatus.Text = TextFor("ImportCancelled");
+            return;
+        }
+
+        var (current, compressorSettings, limiterSettings) = Snapshot();
+        LoadPreferences(new AdvancedEffectsPreferences(result.CreateSettings(current.Enabled), compressorSettings,
+            limiterSettings));
+        importStatus.Text = StudioStrings.Format("AdvancedPreview.ImportDone", result.Filters.Count);
+        NotifySettingsChanged();
+    }
+
+    private string? ChoosePresetFile()
+    {
+        using var dialog = new OpenFileDialog
+        {
+            Title = TextFor("ImportDialogTitle"), Filter = TextFor("ImportFileFilter"),
+            CheckFileExists = true, Multiselect = false, RestoreDirectory = true
+        };
+        var owner = FindForm();
+        var answer = owner is null ? dialog.ShowDialog() : dialog.ShowDialog(owner);
+        return answer == DialogResult.OK ? dialog.FileName : null;
     }
 
     private void LoadSelectedFilter()
