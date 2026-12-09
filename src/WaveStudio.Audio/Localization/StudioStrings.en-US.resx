@@ -1910,4 +1910,34 @@ Output: {2}{3}</value>
   <data name="PersonalReadiness.ProcessCancelled" xml:space="preserve">
     <value>Check cancelled.</value>
   </data>
+  <data name="SettingsBackup.Exported" xml:space="preserve">
+    <value>Preferences backup exported. It includes file paths and device identifiers from this computer; keep it safe.</value>
+  </data>
+  <data name="SettingsBackup.ExportFailed" xml:space="preserve">
+    <value>Could not export the backup. Check the folder, permissions, and available disk space. </value>
+  </data>
+  <data name="SettingsBackup.InvalidPath" xml:space="preserve">
+    <value>Choose a valid file for the backup.</value>
+  </data>
+  <data name="SettingsBackup.ProtectedPath" xml:space="preserve">
+    <value>Choose another file: the backup cannot replace the preferences in use or their support files.</value>
+  </data>
+  <data name="SettingsBackup.Read" xml:space="preserve">
+    <value>Backup read and validated. Nothing has been changed yet.</value>
+  </data>
+  <data name="SettingsBackup.Missing" xml:space="preserve">
+    <value>Backup file not found. Nothing was changed.</value>
+  </data>
+  <data name="SettingsBackup.TooLarge" xml:space="preserve">
+    <value>The backup file is larger than 1 MiB. Nothing was changed.</value>
+  </data>
+  <data name="SettingsBackup.Unreadable" xml:space="preserve">
+    <value>The backup file could not be read. Nothing was changed.</value>
+  </data>
+  <data name="SettingsBackup.Invalid" xml:space="preserve">
+    <value>The backup file is invalid or in another format. Nothing was changed.</value>
+  </data>
+  <data name="SettingsBackup.Unsupported" xml:space="preserve">
+    <value>The backup comes from an incompatible version of Wave Studio. Nothing was changed.</value>
+  </data>
 </root>

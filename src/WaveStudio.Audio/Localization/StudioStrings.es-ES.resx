@@ -1910,4 +1910,34 @@ Salida: {2}{3}</value>
   <data name="PersonalReadiness.ProcessCancelled" xml:space="preserve">
     <value>Comprobación cancelada.</value>
   </data>
+  <data name="SettingsBackup.Exported" xml:space="preserve">
+    <value>Copia de seguridad de las preferencias exportada. Incluye rutas de archivos e identificadores de dispositivos de este equipo; guárdela con cuidado.</value>
+  </data>
+  <data name="SettingsBackup.ExportFailed" xml:space="preserve">
+    <value>No se ha podido exportar la copia de seguridad. Compruebe la carpeta, los permisos y el espacio en disco. </value>
+  </data>
+  <data name="SettingsBackup.InvalidPath" xml:space="preserve">
+    <value>Elija un archivo válido para la copia de seguridad.</value>
+  </data>
+  <data name="SettingsBackup.ProtectedPath" xml:space="preserve">
+    <value>Elija otro archivo: la copia de seguridad no puede reemplazar las preferencias en uso ni sus archivos auxiliares.</value>
+  </data>
+  <data name="SettingsBackup.Read" xml:space="preserve">
+    <value>Copia de seguridad leída y validada. Todavía no se ha cambiado nada.</value>
+  </data>
+  <data name="SettingsBackup.Missing" xml:space="preserve">
+    <value>No se ha encontrado el archivo de copia de seguridad. No se ha cambiado nada.</value>
+  </data>
+  <data name="SettingsBackup.TooLarge" xml:space="preserve">
+    <value>El archivo de copia de seguridad supera 1 MiB. No se ha cambiado nada.</value>
+  </data>
+  <data name="SettingsBackup.Unreadable" xml:space="preserve">
+    <value>No se ha podido leer el archivo de copia de seguridad. No se ha cambiado nada.</value>
+  </data>
+  <data name="SettingsBackup.Invalid" xml:space="preserve">
+    <value>El archivo de copia de seguridad no es válido o tiene otro formato. No se ha cambiado nada.</value>
+  </data>
+  <data name="SettingsBackup.Unsupported" xml:space="preserve">
+    <value>La copia de seguridad procede de una versión incompatible de Wave Studio. No se ha cambiado nada.</value>
+  </data>
 </root>
