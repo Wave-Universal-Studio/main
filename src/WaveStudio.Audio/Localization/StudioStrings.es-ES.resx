@@ -1547,6 +1547,27 @@ Salida: {2}{3}</value>
   <data name="AdvancedPreview.LimiterRelease" xml:space="preserve">
     <value>Relajación (ms) del limitador</value>
   </data>
+  <data name="AdvancedPreview.StereoImage" xml:space="preserve">
+    <value>Imagen estéreo</value>
+  </data>
+  <data name="AdvancedPreview.SwapChannels" xml:space="preserve">
+    <value>Intercambiar izquierda y derecha</value>
+  </data>
+  <data name="AdvancedPreview.MonoMix" xml:space="preserve">
+    <value>Sumar a mono</value>
+  </data>
+  <data name="AdvancedPreview.CrossfeedLevel" xml:space="preserve">
+    <value>Crossfeed (0 a 1)</value>
+  </data>
+  <data name="AdvancedPreview.CrossfeedCutoff" xml:space="preserve">
+    <value>Corte del crossfeed (Hz)</value>
+  </data>
+  <data name="AdvancedPreview.CrossfeedDelay" xml:space="preserve">
+    <value>Retardo del crossfeed (µs)</value>
+  </data>
+  <data name="AdvancedPreview.StereoImageNote" xml:space="preserve">
+    <value>Solo actúa en audio estéreo (con un canal la etapa queda fuera). No es audio 3D (HRTF).</value>
+  </data>
   <data name="AdvancedPreview.Peak" xml:space="preserve">
     <value>Campana</value>
   </data>

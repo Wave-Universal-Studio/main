@@ -87,7 +87,8 @@ internal static partial class SettingsJson
         if (number is not (1 or 2 or 3 or 4 or 5 or 6 or 7 or StudioSettings.CurrentVersion)) throw new NotSupportedException(StudioStrings.Get("StudioSettings.VersaoDeConfiguracaoIncompativelArquivo"));
         CheckDuplicateProperties(root);
         // Desde a v5 os efeitos avançados são gravados completos; a v5 continua validada antes de migrar.
-        if (number >= 5) ValidateAdvancedEffectsShape(root);
+        // A imagem estéreo (F10-I8) é um campo opcional só da versão atual: as anteriores nunca a gravaram.
+        if (number >= 5) ValidateAdvancedEffectsShape(root, allowStereoImage: number == StudioSettings.CurrentVersion);
         if (number < StudioSettings.CurrentVersion)
         {
             if (number < 3 && root.TryGetProperty("language", out _))
@@ -207,7 +208,7 @@ internal static partial class SettingsJson
         settings.Window?.Validate();
     }
 
-    private static void ValidateAdvancedEffectsShape(JsonElement root)
+    private static void ValidateAdvancedEffectsShape(JsonElement root, bool allowStereoImage)
     {
         // A v5 grava todos os campos. Campos omitidos não devem assumir os defaults dos construtores DSP.
         if (!root.TryGetProperty("advancedEffects", out var effects) || effects.ValueKind != JsonValueKind.Object ||
@@ -217,6 +218,11 @@ internal static partial class SettingsJson
             !effects.TryGetProperty("compressor", out var compressor) ||
             !HasFields(compressor, "enabled", "thresholdDb", "ratio", "attackMs", "releaseMs") ||
             !effects.TryGetProperty("limiter", out var limiter) || !HasFields(limiter, "enabled", "ceilingDb", "releaseMs"))
+            throw new InvalidDataException(StudioStrings.Get("StudioSettings.InvalidAdvancedEffects"));
+        // A imagem estéreo pode faltar (equivale a tudo desligado), mas, quando presente, precisa ser um objeto
+        // com todos os campos: um campo omitido não assume silenciosamente o padrão do construtor DSP.
+        if (effects.TryGetProperty("stereoImage", out var stereoImage) && (!allowStereoImage ||
+                !HasFields(stereoImage, "swapChannels", "crossfeedLevel", "crossfeedCutoffHz", "mono", "crossfeedDelayMicroseconds")))
             throw new InvalidDataException(StudioStrings.Get("StudioSettings.InvalidAdvancedEffects"));
 
         static bool HasFields(JsonElement element, params string[] fields) =>
