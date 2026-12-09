@@ -1940,4 +1940,46 @@ Output: {2}{3}</value>
   <data name="SettingsBackup.Unsupported" xml:space="preserve">
     <value>The backup comes from an incompatible version of Wave Studio. Nothing was changed.</value>
   </data>
+  <data name="SettingsBackup.ExportButton" xml:space="preserve">
+    <value>Export backup to file…</value>
+  </data>
+  <data name="SettingsBackup.RestoreButton" xml:space="preserve">
+    <value>Restore backup from file…</value>
+  </data>
+  <data name="SettingsBackup.ExportHint" xml:space="preserve">
+    <value>Saves the current preferences to a JSON file you choose, without changing the preferences in use.</value>
+  </data>
+  <data name="SettingsBackup.RestoreHint" xml:space="preserve">
+    <value>Reads and validates a backup file and, after your confirmation, replaces the saved preferences with it.</value>
+  </data>
+  <data name="SettingsBackup.NoFileChosen" xml:space="preserve">
+    <value>No file was chosen. Nothing was changed.</value>
+  </data>
+  <data name="SettingsBackup.Exporting" xml:space="preserve">
+    <value>Exporting the preferences backup…</value>
+  </data>
+  <data name="SettingsBackup.Reading" xml:space="preserve">
+    <value>Reading the backup file…</value>
+  </data>
+  <data name="SettingsBackup.RestoreCancelled" xml:space="preserve">
+    <value>Restore cancelled. Nothing was changed.</value>
+  </data>
+  <data name="SettingsBackup.RestoreConfirm" xml:space="preserve">
+    <value>Restore the preferences from the backup {0}?{1}{1}Playback: {2}{1}Capture: {3}{1}Device level preferences: {4}{1}Soundboard sounds: {5}{1}{1}The current preferences (selections, saved levels, language, equalizers, effects, voice chain, and soundboard) will be replaced. The current file is kept as the automatic backup, or archived if it is invalid. No Windows level is changed now, and the chosen language takes effect the next time the app opens.</value>
+  </data>
+  <data name="SettingsBackup.RestoreTitle" xml:space="preserve">
+    <value>Restore preferences backup</value>
+  </data>
+  <data name="SettingsBackup.ExportDialogTitle" xml:space="preserve">
+    <value>Export preferences backup</value>
+  </data>
+  <data name="SettingsBackup.RestoreDialogTitle" xml:space="preserve">
+    <value>Choose preferences backup</value>
+  </data>
+  <data name="SettingsBackup.FileFilter" xml:space="preserve">
+    <value>Preferences backup (*.json)|*.json|All files (*.*)|*.*</value>
+  </data>
+  <data name="SettingsBackup.DefaultFileName" xml:space="preserve">
+    <value>WaveStudio-preferences</value>
+  </data>
 </root>

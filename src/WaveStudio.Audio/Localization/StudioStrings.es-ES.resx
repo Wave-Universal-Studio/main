@@ -1940,4 +1940,46 @@ Salida: {2}{3}</value>
   <data name="SettingsBackup.Unsupported" xml:space="preserve">
     <value>La copia de seguridad procede de una versión incompatible de Wave Studio. No se ha cambiado nada.</value>
   </data>
+  <data name="SettingsBackup.ExportButton" xml:space="preserve">
+    <value>Exportar copia de seguridad a un archivo…</value>
+  </data>
+  <data name="SettingsBackup.RestoreButton" xml:space="preserve">
+    <value>Restaurar copia de seguridad desde un archivo…</value>
+  </data>
+  <data name="SettingsBackup.ExportHint" xml:space="preserve">
+    <value>Guarda las preferencias actuales en un archivo JSON que usted elija, sin cambiar las preferencias en uso.</value>
+  </data>
+  <data name="SettingsBackup.RestoreHint" xml:space="preserve">
+    <value>Lee y valida un archivo de copia de seguridad y, tras su confirmación, reemplaza con él las preferencias guardadas.</value>
+  </data>
+  <data name="SettingsBackup.NoFileChosen" xml:space="preserve">
+    <value>No se ha elegido ningún archivo. No se ha cambiado nada.</value>
+  </data>
+  <data name="SettingsBackup.Exporting" xml:space="preserve">
+    <value>Exportando la copia de seguridad de las preferencias…</value>
+  </data>
+  <data name="SettingsBackup.Reading" xml:space="preserve">
+    <value>Leyendo el archivo de copia de seguridad…</value>
+  </data>
+  <data name="SettingsBackup.RestoreCancelled" xml:space="preserve">
+    <value>Restauración cancelada. No se ha cambiado nada.</value>
+  </data>
+  <data name="SettingsBackup.RestoreConfirm" xml:space="preserve">
+    <value>¿Restaurar las preferencias de la copia de seguridad {0}?{1}{1}Reproducción: {2}{1}Captura: {3}{1}Preferencias de niveles de dispositivos: {4}{1}Sonidos del soundboard: {5}{1}{1}Las preferencias actuales (selecciones, niveles guardados, idioma, ecualizadores, efectos, cadena de voz y soundboard) se reemplazarán. El archivo actual se conserva como copia de seguridad automática, o se archiva si no es válido. No se cambia ahora ningún nivel de Windows, y el idioma elegido se aplica la próxima vez que se abra la aplicación.</value>
+  </data>
+  <data name="SettingsBackup.RestoreTitle" xml:space="preserve">
+    <value>Restaurar copia de seguridad de las preferencias</value>
+  </data>
+  <data name="SettingsBackup.ExportDialogTitle" xml:space="preserve">
+    <value>Exportar copia de seguridad de las preferencias</value>
+  </data>
+  <data name="SettingsBackup.RestoreDialogTitle" xml:space="preserve">
+    <value>Elegir copia de seguridad de las preferencias</value>
+  </data>
+  <data name="SettingsBackup.FileFilter" xml:space="preserve">
+    <value>Copia de seguridad de preferencias (*.json)|*.json|Todos los archivos (*.*)|*.*</value>
+  </data>
+  <data name="SettingsBackup.DefaultFileName" xml:space="preserve">
+    <value>WaveStudio-preferencias</value>
+  </data>
 </root>

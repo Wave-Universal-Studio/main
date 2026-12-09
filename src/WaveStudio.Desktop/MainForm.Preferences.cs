@@ -50,6 +50,7 @@ internal sealed partial class MainForm
         AddLanguageControls(layout);
         layout.Controls.Add(recoverPreferences);
         layout.Controls.Add(resetPreferences);
+        AddBackupControls(layout);
         page.Controls.Add(layout);
         page.ClientSizeChanged += (_, _) => FitPreferencesWidth();
         FitPreferencesWidth();
@@ -187,6 +188,7 @@ internal sealed partial class MainForm
         language.Enabled = settingsLoaded && store.CanSave && !stopping && !preferenceOperation;
         resetPreferences.Enabled = store.CanReset && !preferenceOperation;
         recoverPreferences.Enabled = store.CanRecoverBackup && !preferenceOperation;
+        ShowBackupAvailability();
         preferencesSummary.Text = StudioStrings.Format("MainForm.Preferences.ReproducaoSalva01", SelectionText(settings.Playback), Environment.NewLine)
             + StudioStrings.Format("MainForm.Preferences.CapturaSalva01", SelectionText(settings.Capture), Environment.NewLine)
             + StudioStrings.Format("MainForm.Preferences.0PreferenciaSDeNiveis", settings.Endpoints.Length);
@@ -274,6 +276,14 @@ internal sealed partial class MainForm
             : StudioStrings.Get("MainForm.Preferences.RedefinirSelecoesNiveisSalvosE");
         if (MessageBox.Show(this, prompt, StudioStrings.Get("MainForm.Preferences.PreferenciasLocais"), MessageBoxButtons.YesNo,
             MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        await ReplaceStoredPreferencesAsync(token => useBackup ? store.RecoverBackupAsync(token) : store.ResetAsync(token));
+    }
+
+    // Núcleo comum da recuperação do backup automático, da redefinição e da restauração de um backup escolhido
+    // (CFG-I2): grava pelas proteções do armazenamento, relê o arquivo e aplica em memória o que foi gravado.
+    private async Task ReplaceStoredPreferencesAsync(Func<CancellationToken, Task<SettingsSaveResult>> write)
+    {
+        if (stopping || preferenceOperation) return;
         preferenceOperation = true;
         recoveringPreferences = true;
         FlushEqualizerPreferences();
@@ -284,7 +294,7 @@ internal sealed partial class MainForm
         {
             await settingsTask.WaitAsync(TimeSpan.FromSeconds(5));
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
-            var result = useBackup ? await store.RecoverBackupAsync(timeout.Token) : await store.ResetAsync(timeout.Token);
+            var result = await write(timeout.Token);
             if (result.Success)
             {
                 var loaded = await store.LoadAsync(timeout.Token);
