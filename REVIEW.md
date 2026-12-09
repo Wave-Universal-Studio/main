@@ -11,7 +11,7 @@ Revisão adversarial do próprio diff (mesmo agente que implementou; sem revisor
 - **Sem áudio nem níveis do Windows:** a importação só recarrega equalizadores, efeitos e voz em memória pelo mesmo caminho da restauração; nada abre dispositivo, reproduz, captura ou lê sons.
 - **Compatibilidade:** `PreferencesBackupDialogs` e as chamadas existentes do construtor não mudaram; nenhum teste existente foi alterado.
 
-Resultado: sem problemas abertos no diff; validação pelo CI Windows x64 da PR (este ambiente não tem .NET, nada foi compilado ou testado localmente).
+Resultado: sem problemas abertos no diff. [CI 48245324146](https://github.com/Wave-Universal-Studio/main/actions/runs/48245324146) verde no SHA final 5eaada1 (Debug e Release 2.056/0, 0 avisos; este ambiente não tem .NET, nada foi compilado ou testado localmente); integrada em `d0abe59`, [CI da main `d0abe59` 48246002025](https://github.com/Wave-Universal-Studio/main/actions/runs/48246002025) verde.
 
 ## 09/12/2026, 05h UTC — UI de exportar e restaurar backup das preferências (CFG-I2), [PR #116](https://github.com/Wave-Universal-Studio/main/pull/116) (Claude, nuvem)
 
