@@ -212,15 +212,15 @@ public sealed class SettingsBackupTests
     }
 
     [Theory]
-    [InlineData("invalid json", SettingsBackupReadStatus.Invalid)]
-    [InlineData("{}", SettingsBackupReadStatus.Invalid)]
-    [InlineData("[]", SettingsBackupReadStatus.Invalid)]
-    [InlineData("{\"schemaVersion\":1,\"schemaVersion\":1}", SettingsBackupReadStatus.Invalid)]
-    [InlineData("{\"schemaVersion\":1,\"sessions\":[{\"pid\":42}]}", SettingsBackupReadStatus.Invalid)]
-    [InlineData("{\"schemaVersion\":1,\"endpoints\":[{\"endpointId\":\"x\",\"direction\":\"Playback\",\"volumePercent\":101}]}", SettingsBackupReadStatus.Invalid)]
-    [InlineData("{\"schemaVersion\":0}", SettingsBackupReadStatus.Unsupported)]
-    [InlineData("{\"schemaVersion\":99,\"future\":true}", SettingsBackupReadStatus.Unsupported)]
-    public async Task ReadRefusesInvalidOrIncompatibleFilesWithoutChangingThem(string json, SettingsBackupReadStatus expected)
+    [InlineData("invalid json", false)]
+    [InlineData("{}", false)]
+    [InlineData("[]", false)]
+    [InlineData("{\"schemaVersion\":1,\"schemaVersion\":1}", false)]
+    [InlineData("{\"schemaVersion\":1,\"sessions\":[{\"pid\":42}]}", false)]
+    [InlineData("{\"schemaVersion\":1,\"endpoints\":[{\"endpointId\":\"x\",\"direction\":\"Playback\",\"volumePercent\":101}]}", false)]
+    [InlineData("{\"schemaVersion\":0}", true)]
+    [InlineData("{\"schemaVersion\":99,\"future\":true}", true)]
+    public async Task ReadRefusesInvalidOrIncompatibleFilesWithoutChangingThem(string json, bool unsupported)
     {
         using var directory = new TemporarySettingsDirectory();
         string path = Path.Combine(directory.Path, "backup.json");
@@ -229,10 +229,9 @@ public sealed class SettingsBackupTests
 
         var read = await SettingsStore.ReadBackupAsync(path, Token);
 
-        Assert.Equal(expected, read.Status);
+        Assert.Equal(unsupported ? SettingsBackupReadStatus.Unsupported : SettingsBackupReadStatus.Invalid, read.Status);
         Assert.Null(read.Settings);
-        Assert.Equal(StudioStrings.Get(expected == SettingsBackupReadStatus.Invalid
-            ? "SettingsBackup.Invalid" : "SettingsBackup.Unsupported"), read.Message);
+        Assert.Equal(StudioStrings.Get(unsupported ? "SettingsBackup.Unsupported" : "SettingsBackup.Invalid"), read.Message);
         Assert.Equal(original, File.ReadAllBytes(path));
     }
 
