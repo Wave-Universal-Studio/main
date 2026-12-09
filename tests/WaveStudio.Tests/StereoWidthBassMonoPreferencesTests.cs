@@ -13,6 +13,13 @@ namespace WaveStudio.Tests;
 // `stereoBassMono` dentro de `advancedEffects` no esquema atual e no perfil portátil 1, gravados só quando
 // diferem do padrão, e controles na seção Imagem estéreo do painel avançado. Arquivos sintéticos em pasta
 // temporária exclusiva; nenhum dispositivo, rota ou áudio é usado.
+// Na coleção serial "MainForm UI" (F10-I10): os testes de STA montam o painel avançado inteiro, três vezes
+// no teste de idiomas, e, na fase paralela em runners de 2 núcleos, disputam a CPU com as demais classes.
+// O Release do CI 48284048163 estourou o prazo de 20 s do OnSta duas vezes seguidas em
+// ImageControlsFitTheMinimumPreviewWidthInEveryLanguage depois que o painel ganhou os controles da largura e
+// dos graves mono e a classe StereoWidthBassMonoPreferencesTests passou a rodar em paralelo. Prazos, asserções e critérios não
+// mudam; o prazo de 20 s segue valendo como guarda contra travamento real da UI.
+[Collection("MainForm UI")]
 public sealed class StereoWidthBassMonoPreferencesTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
