@@ -1908,4 +1908,34 @@ Saída: {2}{3}</value>
   <data name="PersonalReadiness.ProcessCancelled" xml:space="preserve">
     <value>Verificação cancelada.</value>
   </data>
+  <data name="SettingsBackup.Exported" xml:space="preserve">
+    <value>Backup das preferências exportado. Ele inclui caminhos de arquivos e identificadores de dispositivos deste computador; guarde-o com cuidado.</value>
+  </data>
+  <data name="SettingsBackup.ExportFailed" xml:space="preserve">
+    <value>Falha ao exportar o backup. Confira a pasta, a permissão e o espaço em disco. </value>
+  </data>
+  <data name="SettingsBackup.InvalidPath" xml:space="preserve">
+    <value>Escolha um arquivo válido para o backup.</value>
+  </data>
+  <data name="SettingsBackup.ProtectedPath" xml:space="preserve">
+    <value>Escolha outro arquivo: o backup não pode substituir as preferências em uso nem os arquivos de apoio delas.</value>
+  </data>
+  <data name="SettingsBackup.Read" xml:space="preserve">
+    <value>Backup lido e validado. Nada foi alterado ainda.</value>
+  </data>
+  <data name="SettingsBackup.Missing" xml:space="preserve">
+    <value>Arquivo de backup não encontrado. Nada foi alterado.</value>
+  </data>
+  <data name="SettingsBackup.TooLarge" xml:space="preserve">
+    <value>Arquivo de backup maior que 1 MiB. Nada foi alterado.</value>
+  </data>
+  <data name="SettingsBackup.Unreadable" xml:space="preserve">
+    <value>Não foi possível ler o arquivo de backup. Nada foi alterado.</value>
+  </data>
+  <data name="SettingsBackup.Invalid" xml:space="preserve">
+    <value>Arquivo de backup inválido ou em outro formato. Nada foi alterado.</value>
+  </data>
+  <data name="SettingsBackup.Unsupported" xml:space="preserve">
+    <value>Backup de uma versão incompatível do Wave Studio. Nada foi alterado.</value>
+  </data>
 </root>

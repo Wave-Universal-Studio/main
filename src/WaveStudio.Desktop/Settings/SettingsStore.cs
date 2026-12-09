@@ -50,7 +50,7 @@ internal sealed class SettingsWriter : ISettingsWriter
 }
 
 /// <summary>Serializa as operações de I/O fora da thread da interface. Um lease e o hash do conteúdo protegem as instâncias cooperantes.</summary>
-internal sealed class SettingsStore
+internal sealed partial class SettingsStore
 {
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly ISettingsWriter writer;
