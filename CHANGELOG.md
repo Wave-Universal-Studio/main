@@ -4,6 +4,7 @@
 
 ### Montagem mais barata do painel avançado (09/12/2026)
 
+- A PR #131 foi integrada em `bc617f8`; CI da main [48305971640](https://github.com/Wave-Universal-Studio/main/actions/runs/48305971640) verde na tentativa 1 (Debug e Release 2.196/0, 0 avisos). SHA final fadc926 com CI 48304754735 verde.
 - [PR #131](https://github.com/Wave-Universal-Studio/main/pull/131): `Field`, `Flow` e `Stack` do `AdvancedPreviewPanel` montam os contêineres com o layout suspenso e fazem uma única passada no fim, com o mesmo resultado final. Sem mudança de comportamento, prazos ou asserções. Diagnóstico sem PR [48303280804](https://github.com/Wave-Universal-Studio/main/actions/runs/48303280804): médias dos ciclos 1–5 no modo isolado (o mais estável, ±2% dentro do job): construtor Debug 234 → 120 ms (−49%), Release 163 → 125 ms (−23%); total por ciclo Debug 1.487 → 1.371 ms (−8%); exibir e redimensionar ficaram iguais no Debug (≈765 e ≈475 ms, mesmo patamar de runner), e o runner do Release desse job foi ≈1,5× mais lento em exibir/redimensionar, então o total do Release não é comparável. CI do código [48303284805](https://github.com/Wave-Universal-Studio/main/actions/runs/48303284805): Debug e Release 2.196/0, 0 avisos.
 
 ### Diagnóstico de estabilidade dos testes de UI do painel avançado (09/12/2026)
