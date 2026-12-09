@@ -97,27 +97,31 @@ public sealed class StereoWidthProcessor
             throw new ArgumentException("O bloco deve conter frames completos.", nameof(interleaved));
 
         for (int offset = 0; offset < interleaved.Length; offset += Channels)
+            ProcessFrame(ref interleaved[offset], ref interleaved[offset + 1]);
+    }
+
+    // Processa um único quadro estéreo (L, R) no lugar, com as mesmas contas do Process: chamar
+    // quadro a quadro dá o mesmo resultado, bit a bit, que processar o bloco inteiro. Usado pela
+    // cadeia de efeitos avançados (F10-I9), que trabalha quadro a quadro. Não há estado.
+    internal void ProcessFrame(ref float leftSample, ref float rightSample)
+    {
+        if (!PreviewDsp.IsValidSample(leftSample)) leftSample = 0;
+        if (!PreviewDsp.IsValidSample(rightSample)) rightSample = 0;
+        if (!active) return;
+
+        float left = invertLeft ? -leftSample : leftSample;
+        float right = invertRight ? -rightSample : rightSample;
+
+        if (widthChange)
         {
-            ref float leftSample = ref interleaved[offset];
-            ref float rightSample = ref interleaved[offset + 1];
-            if (!PreviewDsp.IsValidSample(leftSample)) leftSample = 0;
-            if (!PreviewDsp.IsValidSample(rightSample)) rightSample = 0;
-            if (!active) continue;
-
-            float left = invertLeft ? -leftSample : leftSample;
-            float right = invertRight ? -rightSample : rightSample;
-
-            if (widthChange)
-            {
-                // Forma direta da recomposição mid/side, calculada em double.
-                leftSample = (float)(directGain * left + crossGain * right);
-                rightSample = (float)(crossGain * left + directGain * right);
-            }
-            else
-            {
-                leftSample = left;
-                rightSample = right;
-            }
+            // Forma direta da recomposição mid/side, calculada em double.
+            leftSample = (float)(directGain * left + crossGain * right);
+            rightSample = (float)(crossGain * left + directGain * right);
+        }
+        else
+        {
+            leftSample = left;
+            rightSample = right;
         }
     }
 }

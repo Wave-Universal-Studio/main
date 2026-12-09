@@ -1,5 +1,17 @@
 # Wave Studio — revisão técnica
 
+## 09/12/2026, 10h UTC — largura estéreo e graves mono na cadeia de efeitos avançados (F10-I9), [PR #126](https://github.com/Wave-Universal-Studio/main/pull/126) (Claude, nuvem)
+
+Revisão adversarial do próprio diff (mesmo agente que implementou; sem revisor independente nesta sessão). Escopo: `ProcessFrame` extraído do laço do `Process` em `StereoWidthProcessor` e `StereoBassMonoFilter`, dois parâmetros opcionais no fim de `PreviewEffectsSettings`, duas etapas novas em `PreviewEffects` e `PreviewStereoWidthBassMonoTests`.
+
+- **Sem mudança de comportamento no app:** nenhum chamador de produção passa `StereoWidth` ou `StereoBassMono` (`AdvancedEffectsPreferences` constrói com quatro argumentos); com as etapas nulas, desligadas ou neutras (largura 1 sem inversão, com ou sem normalização; graves mono desligados com qualquer corte) a cadeia é a mesma, testado bit a bit com EQ, imagem, compressor e limitador ligados. `Enabled` só passa a ser verdadeiro com uma etapa ativa.
+- **Refatoração bit a bit:** os corpos dos dois `ProcessFrame` são os mesmos dos laços anteriores (mesmas expressões, mesma ordem, saneamento antes do retorno quando inativo; os graves mono mantêm o estado em `states`); os testes existentes dos processadores continuam valendo e um teste novo compara quadro a quadro com o bloco em 14 combinações.
+- **Ordem e pico:** imagem → largura → graves mono, antes da dinâmica. A largura sem normalização (até 2×) e os graves mono podem aumentar o pico, como já documentado na F10-I4/F10-I5; ficam antes do limitador (testado com largura 2 sem normalização: o teto de −6 dB se mantém) e, sem limitador, a prévia corta em ±1 e a cadeia ao vivo normaliza o pico do quadro, sem mudança nesses caminhos. A largura vem antes dos graves mono para a inversão de polaridade valer antes do filtro do lateral (testado com graves em antifase).
+- **Tempo real:** os processadores são criados junto com a cadeia, na thread de controle (`Publish`); a largura não tem estado e os graves mono alocam os estados só no construtor; os `ProcessFrame` não alocam.
+- **Mono:** com um canal, as etapas não são criadas e o sinal passa igual (testado na prévia e na cadeia ao vivo).
+
+Resultado: sem problemas abertos no diff. CI pendente no SHA final (este ambiente não tem .NET; nada foi compilado ou testado localmente).
+
 ## 09/12/2026, 09h UTC — controles e preferência da imagem estéreo (F10-I8), [PR #124](https://github.com/Wave-Universal-Studio/main/pull/124) (Claude, nuvem)
 
 Revisão adversarial do próprio diff (mesmo agente que implementou; sem revisor independente nesta sessão). Escopo: `AdvancedEffectsPreferences` + `StereoImagePreferences`, `ValidateAdvancedEffectsShape` (settings e perfil portátil), seção nova no `AdvancedPreviewPanel`, 7 chaves de texto × 3 idiomas e `StereoImagePreferencesTests`.

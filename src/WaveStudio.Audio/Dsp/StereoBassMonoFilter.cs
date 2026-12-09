@@ -71,28 +71,32 @@ public sealed class StereoBassMonoFilter
             throw new ArgumentException("O bloco deve conter frames completos.", nameof(interleaved));
 
         for (int offset = 0; offset < interleaved.Length; offset += Channels)
-        {
-            ref float leftSample = ref interleaved[offset];
-            ref float rightSample = ref interleaved[offset + 1];
-            if (!PreviewDsp.IsValidSample(leftSample)) leftSample = 0;
-            if (!PreviewDsp.IsValidSample(rightSample)) rightSample = 0;
-            if (!active) continue;
+            ProcessFrame(ref interleaved[offset], ref interleaved[offset + 1]);
+    }
 
-            double mid = ((double)leftSample + rightSample) / 2;
-            double side = ((double)leftSample - rightSample) / 2;
-            for (int i = 0; i < Sections; i++)
-            {
-                ref double first = ref states[2 * i];
-                ref double second = ref states[2 * i + 1];
-                // Forma direta II transposta, como no equalizador paramétrico.
-                double filtered = section.B0 * side + first;
-                first = section.B1 * side - section.A1 * filtered + second;
-                second = section.B2 * side - section.A2 * filtered;
-                side = filtered;
-            }
-            leftSample = (float)(mid + side);
-            rightSample = (float)(mid - side);
+    // Processa um único quadro estéreo (L, R) no lugar, com as mesmas contas e o mesmo estado do
+    // Process: chamar quadro a quadro dá o mesmo resultado, bit a bit, que processar o bloco
+    // inteiro. Usado pela cadeia de efeitos avançados (F10-I9), que trabalha quadro a quadro.
+    internal void ProcessFrame(ref float leftSample, ref float rightSample)
+    {
+        if (!PreviewDsp.IsValidSample(leftSample)) leftSample = 0;
+        if (!PreviewDsp.IsValidSample(rightSample)) rightSample = 0;
+        if (!active) return;
+
+        double mid = ((double)leftSample + rightSample) / 2;
+        double side = ((double)leftSample - rightSample) / 2;
+        for (int i = 0; i < Sections; i++)
+        {
+            ref double first = ref states[2 * i];
+            ref double second = ref states[2 * i + 1];
+            // Forma direta II transposta, como no equalizador paramétrico.
+            double filtered = section.B0 * side + first;
+            first = section.B1 * side - section.A1 * filtered + second;
+            second = section.B2 * side - section.A2 * filtered;
+            side = filtered;
         }
+        leftSample = (float)(mid + side);
+        rightSample = (float)(mid - side);
     }
 
     // Zera os estados do filtro, como num processador recém-criado.
