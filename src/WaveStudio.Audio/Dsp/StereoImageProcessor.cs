@@ -132,47 +132,51 @@ public sealed class StereoImageProcessor
             throw new ArgumentException("O bloco deve conter frames completos.", nameof(interleaved));
 
         for (int offset = 0; offset < interleaved.Length; offset += Channels)
+            ProcessFrame(ref interleaved[offset], ref interleaved[offset + 1]);
+    }
+
+    // Processa um único quadro estéreo (L, R) no lugar, com as mesmas contas e o mesmo estado do
+    // Process: chamar quadro a quadro dá o mesmo resultado, bit a bit, que processar o bloco
+    // inteiro. Usado pela cadeia de efeitos avançados (F10-I7), que trabalha quadro a quadro.
+    internal void ProcessFrame(ref float leftSample, ref float rightSample)
+    {
+        if (!PreviewDsp.IsValidSample(leftSample)) leftSample = 0;
+        if (!PreviewDsp.IsValidSample(rightSample)) rightSample = 0;
+        if (!active) return;
+
+        float left = swap ? rightSample : leftSample;
+        float right = swap ? leftSample : rightSample;
+
+        if (mono)
         {
-            ref float leftSample = ref interleaved[offset];
-            ref float rightSample = ref interleaved[offset + 1];
-            if (!PreviewDsp.IsValidSample(leftSample)) leftSample = 0;
-            if (!PreviewDsp.IsValidSample(rightSample)) rightSample = 0;
-            if (!active) continue;
-
-            float left = swap ? rightSample : leftSample;
-            float right = swap ? leftSample : rightSample;
-
-            if (mono)
+            float sum = (float)(.5 * left + .5 * right);
+            leftSample = sum;
+            rightSample = sum;
+        }
+        else if (crossfeed)
+        {
+            // Cada estado acompanha só o próprio canal; o lado oposto o recebe filtrado.
+            leftLowPass += coefficient * (left - leftLowPass);
+            rightLowPass += coefficient * (right - rightLowPass);
+            double crossToLeft = rightLowPass;
+            double crossToRight = leftLowPass;
+            if (delayFrames > 0)
             {
-                float sum = (float)(.5 * left + .5 * right);
-                leftSample = sum;
-                rightSample = sum;
+                // Linha circular: lê o valor filtrado de D quadros atrás antes de guardar o
+                // atual na mesma posição.
+                crossToLeft = rightDelayLine[delayIndex];
+                crossToRight = leftDelayLine[delayIndex];
+                rightDelayLine[delayIndex] = rightLowPass;
+                leftDelayLine[delayIndex] = leftLowPass;
+                if (++delayIndex == delayFrames) delayIndex = 0;
             }
-            else if (crossfeed)
-            {
-                // Cada estado acompanha só o próprio canal; o lado oposto o recebe filtrado.
-                leftLowPass += coefficient * (left - leftLowPass);
-                rightLowPass += coefficient * (right - rightLowPass);
-                double crossToLeft = rightLowPass;
-                double crossToRight = leftLowPass;
-                if (delayFrames > 0)
-                {
-                    // Linha circular: lê o valor filtrado de D quadros atrás antes de guardar o
-                    // atual na mesma posição.
-                    crossToLeft = rightDelayLine[delayIndex];
-                    crossToRight = leftDelayLine[delayIndex];
-                    rightDelayLine[delayIndex] = rightLowPass;
-                    leftDelayLine[delayIndex] = leftLowPass;
-                    if (++delayIndex == delayFrames) delayIndex = 0;
-                }
-                leftSample = (float)(directGain * left + crossGain * crossToLeft);
-                rightSample = (float)(directGain * right + crossGain * crossToRight);
-            }
-            else
-            {
-                leftSample = left;
-                rightSample = right;
-            }
+            leftSample = (float)(directGain * left + crossGain * crossToLeft);
+            rightSample = (float)(directGain * right + crossGain * crossToRight);
+        }
+        else
+        {
+            leftSample = left;
+            rightSample = right;
         }
     }
 

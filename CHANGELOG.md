@@ -2,6 +2,12 @@
 
 ## Em desenvolvimento
 
+### Imagem estéreo na cadeia de efeitos avançados (F10-I7)
+
+- [PR #122](https://github.com/Wave-Universal-Studio/main/pull/122): `PreviewEffectsSettings` ganha o parâmetro opcional `StereoImage` (`StereoImageSettings?`, nulo por padrão; `HasStereoImage` só com a imagem ativa) e `PreviewEffects` aplica troca L/R, crossfeed (com o atraso opcional da F10-I6) e mono **depois do equalizador e antes do compressor, do nível e do limitador**, só com dois canais (com um canal a etapa fica de fora e o sinal passa igual). Assim a cadeia ao vivo (`LivePlaybackEffects`, rota Personal) e a prévia avançada já aceitam a imagem estéreo, mas **nenhum chamador a liga ainda**: sem UI, preferência ou perfil, o comportamento do app não muda. `StereoImageProcessor` ganha `ProcessFrame` (um quadro por vez), extraído do `Process` sem mudar as contas; o `Process` passa a chamá-lo.
+- **Limitações:** sem UI, persistência nem perfil portátil (próximo passo: controles no painel avançado e campo nas preferências com migração); a prévia do teste de microfone (`BoundedTestAudio`) continua recusando EQ gráfico junto com qualquer efeito avançado, regra já existente; não é HRTF.
+- Testes: 27 casos novos em `PreviewStereoImageTests` (imagem ausente, desligada ou só com atraso mantém a cadeia desligada; `ProcessFrame` quadro a quadro igual ao `Process` em bloco, bit a bit, em 5 ajustes × 44,1/48 kHz; cadeia só com a imagem igual ao processador sozinho, bit a bit, com contagem de amostras inválidas, nos mesmos 10 casos; imagem inativa deixando EQ + compressor + limitador bit a bit iguais; fluxo mono ignorando a imagem; composição EQ → imagem → limitador igual à montada à mão, bit a bit; limitador vendo a soma mono de canais em antifase, sem limitar; cadeia ao vivo trocando L/R desde o primeiro pacote só em estéreo; EQ gráfico convivendo com a imagem). Nenhum teste existente foi alterado. Contagem esperada 2.083 comuns por configuração (2.056 + 27).
+
 ### UI do perfil portátil (CFG-I4)
 
 - A PR #120 foi integrada em `d0abe59`; CI da main 48246002025 verde na tentativa 1 (Debug e Release 2.056/0, 0 avisos).

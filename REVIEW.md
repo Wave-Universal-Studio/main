@@ -1,5 +1,17 @@
 # Wave Studio — revisão técnica
 
+## 09/12/2026, 08h UTC — imagem estéreo na cadeia de efeitos avançados (F10-I7), [PR #122](https://github.com/Wave-Universal-Studio/main/pull/122) (Claude, nuvem)
+
+Revisão adversarial do próprio diff (mesmo agente que implementou; sem revisor independente nesta sessão). Escopo: `StereoImageProcessor.ProcessFrame` extraído do laço do `Process`, parâmetro opcional `StereoImage` no fim de `PreviewEffectsSettings`, etapa nova em `PreviewEffects` e `PreviewStereoImageTests`.
+
+- **Sem mudança de comportamento no app:** nenhum chamador de produção passa `StereoImage`; `AdvancedEffectsPreferences`, perfis, backup e perfil portátil não mudaram, e com a imagem nula, desligada ou só com atraso a cadeia é a mesma (testado bit a bit com EQ, compressor e limitador ligados). `Enabled` só passa a ser verdadeiro com a imagem ativa.
+- **Refatoração bit a bit:** o corpo do `ProcessFrame` é o mesmo do laço anterior (mesmas expressões, mesma ordem, saneamento antes do retorno quando inativo); os testes existentes do processador continuam valendo e um teste novo compara quadro a quadro com o bloco em 10 combinações.
+- **Ordem e pico:** a imagem entra depois do EQ e antes da dinâmica; troca, crossfeed convexo e média mono não aumentam o pico, então o compressor e o limitador veem o sinal que sai (testado com antifase em mono: o limitador não age). A proteção final de pico do `LivePlaybackEffects` continua igual.
+- **Tempo real:** o processador é criado junto com a cadeia, na thread de controle (`Publish`), e aloca as linhas de atraso só no construtor; o `ProcessFrame` não aloca.
+- **Mono:** com um canal, a etapa não é criada e o sinal passa igual (testado na prévia e na cadeia ao vivo).
+
+Resultado: sem problemas abertos no diff. CI pendente no SHA final (este ambiente não tem .NET; nada foi compilado ou testado localmente).
+
 ## 09/12/2026, 06h30 UTC — UI do perfil portátil (CFG-I4), [PR #120](https://github.com/Wave-Universal-Studio/main/pull/120) (Claude, nuvem)
 
 Revisão adversarial do próprio diff (mesmo agente que implementou; sem revisor independente nesta sessão). Escopo: novo `MainForm.PortableProfile.cs` (botões, `PortableProfileDialogs`, exportação, leitura, confirmação e importação), duas linhas em `MainForm.Preferences.cs` (botões na aba e disponibilidade junto com a do backup), parâmetro opcional no fim do construtor do `MainForm`, 13 chaves nos três idiomas e `PortableProfileUiTests`.
