@@ -389,15 +389,22 @@ internal sealed class AdvancedPreviewPanel : UserControl
             AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
             FlowDirection = FlowDirection.TopDown, WrapContents = false, Margin = Padding.Empty
         };
+        // Montagem com o layout suspenso: o contêiner ainda não tem pai, então ResumeLayout(true) faz uma
+        // única passada de layout com todos os filhos, igual à que a última inclusão faria, sem as
+        // passadas intermediárias (diagnóstico de 09/12/2026 em NEXT_TASK).
+        field.SuspendLayout();
         field.Controls.Add(new Label { Text = input.AccessibleName, AutoSize = true });
         field.Controls.Add(input);
+        field.ResumeLayout(true);
         return field;
     }
 
     private static FlowLayoutPanel Flow(params Control[] controls)
     {
         var row = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Top };
+        row.SuspendLayout();
         row.Controls.AddRange(controls);
+        row.ResumeLayout(true);
         return row;
     }
 
@@ -415,9 +422,13 @@ internal sealed class AdvancedPreviewPanel : UserControl
             AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
             ColumnCount = 1, RowCount = controls.Length, Dock = DockStyle.Top
         };
+        // Cada inclusão numa TableLayoutPanel com AutoSize refaz o layout e mede de novo todos os filhos já
+        // incluídos; suspenso, o layout acontece uma vez só no fim, com o mesmo resultado final.
+        stack.SuspendLayout();
         stack.ColumnStyles.Add(new(SizeType.Percent, 100));
         for (int i = 0; i < controls.Length; i++)
             stack.Controls.Add(controls[i], 0, i);
+        stack.ResumeLayout(true);
         return stack;
     }
 
