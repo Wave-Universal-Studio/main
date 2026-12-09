@@ -1,5 +1,18 @@
 # Wave Studio — revisão técnica
 
+## 09/12/2026, 09h UTC — controles e preferência da imagem estéreo (F10-I8), [PR #124](https://github.com/Wave-Universal-Studio/main/pull/124) (Claude, nuvem)
+
+Revisão adversarial do próprio diff (mesmo agente que implementou; sem revisor independente nesta sessão). Escopo: `AdvancedEffectsPreferences` + `StereoImagePreferences`, `ValidateAdvancedEffectsShape` (settings e perfil portátil), seção nova no `AdvancedPreviewPanel`, 7 chaves de texto × 3 idiomas e `StereoImagePreferencesTests`.
+
+- **Por que sem esquema novo:** subir para o esquema 9 exigiria alterar testes existentes que montam arquivos de versões anteriores a partir do formato atual (por exemplo, o backup “versão anterior” de `SettingsBackupTests`, que pressupõe a v7) e o teste do perfil portátil que trata o formato 2 como futuro. Em vez disso, o campo é opcional e omitido no padrão (`JsonIgnore` `WhenWritingNull`), então arquivos com a imagem no padrão são idênticos byte a byte aos de antes e continuam legíveis pela versão anterior; só arquivos com a imagem ligada ficam ilegíveis (recusados como inválidos, sem perda) para ela. Esquemas 5–7 continuam proibidos de trazer o campo.
+- **Campo nunca assume padrão em silêncio quando presente:** a forma é conferida antes da desserialização (objeto com os cinco campos); nulo, lista, campo desconhecido (`UnmappedMemberHandling.Disallow`), texto e fora da faixa (`ValidateRange` do construtor DSP) são recusados por `IsValidationError`.
+- **Cadeia inalterada com a imagem inativa:** `ToDsp()` só passa `StereoImage` quando `IsActive`; com troca, mono e nível zero o `PreviewEffectsSettings` é o mesmo de antes (sem imagem). Ajustes de corte/atraso com nível zero são lembrados, não aplicados.
+- **Nada se perde no painel:** `CapturePreferences`, `LoadPreferences` e a importação de preset carregam a imagem; carregar não dispara `SettingsChanged`; cada controle novo dispara uma vez ao editar (testado).
+- **Consumidores:** `HasEffects` inclui a imagem (botão Reproduzir com efeitos e etapa “efeitos avançados” depois da cadeia de voz); na reprodução Personal em modo EQ gráfico, `advanced with { Equalizer = Off }` mantém a imagem, e `LivePlaybackEffects` só recusa EQ duplo, não a imagem. Com um canal, `PreviewEffects` não cria a etapa (F10-I7).
+- **Layout:** controles nos moldes das seções existentes (`Flow` com quebra, `Field`); aviso com `MaximumSize` acompanhando a largura; teste confere os cinco controles visíveis dentro de 480 px nos três idiomas, e o teste existente de largura mínima passa a cobri-los também.
+
+Resultado: sem problemas abertos no diff. Este ambiente não tem .NET; nada foi compilado ou testado localmente — a validação é o CI Windows x64.
+
 ## 09/12/2026, 08h UTC — imagem estéreo na cadeia de efeitos avançados (F10-I7), [PR #122](https://github.com/Wave-Universal-Studio/main/pull/122) (Claude, nuvem)
 
 Revisão adversarial do próprio diff (mesmo agente que implementou; sem revisor independente nesta sessão). Escopo: `StereoImageProcessor.ProcessFrame` extraído do laço do `Process`, parâmetro opcional `StereoImage` no fim de `PreviewEffectsSettings`, etapa nova em `PreviewEffects` e `PreviewStereoImageTests`.

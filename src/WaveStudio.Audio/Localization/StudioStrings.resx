@@ -1545,6 +1545,27 @@ Saída: {2}{3}</value>
   <data name="AdvancedPreview.LimiterRelease" xml:space="preserve">
     <value>Recuperação (ms) do limitador</value>
   </data>
+  <data name="AdvancedPreview.StereoImage" xml:space="preserve">
+    <value>Imagem estéreo</value>
+  </data>
+  <data name="AdvancedPreview.SwapChannels" xml:space="preserve">
+    <value>Trocar esquerda e direita</value>
+  </data>
+  <data name="AdvancedPreview.MonoMix" xml:space="preserve">
+    <value>Somar em mono</value>
+  </data>
+  <data name="AdvancedPreview.CrossfeedLevel" xml:space="preserve">
+    <value>Crossfeed (0 a 1)</value>
+  </data>
+  <data name="AdvancedPreview.CrossfeedCutoff" xml:space="preserve">
+    <value>Corte do crossfeed (Hz)</value>
+  </data>
+  <data name="AdvancedPreview.CrossfeedDelay" xml:space="preserve">
+    <value>Atraso do crossfeed (µs)</value>
+  </data>
+  <data name="AdvancedPreview.StereoImageNote" xml:space="preserve">
+    <value>Só atua em áudio estéreo (com um canal a etapa fica de fora). Não é áudio 3D (HRTF).</value>
+  </data>
   <data name="AdvancedPreview.Peak" xml:space="preserve">
     <value>Pico</value>
   </data>

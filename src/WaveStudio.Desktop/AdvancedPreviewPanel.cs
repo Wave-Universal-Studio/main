@@ -38,6 +38,17 @@ internal sealed class AdvancedPreviewPanel : UserControl
     private readonly CheckBox limiter = Toggle("EnableLimiter");
     private readonly NumericUpDown ceiling = Number("Ceiling", -24, 0, -1);
     private readonly NumericUpDown limiterRelease = Number("LimiterRelease", 1, 500, 80);
+    // Imagem estéreo (F10-I8): tudo desligado por padrão; os limites vêm de StereoImageSettings.
+    private readonly CheckBox swapChannels = Toggle("SwapChannels");
+    private readonly CheckBox mono = Toggle("MonoMix");
+    private readonly NumericUpDown crossfeedLevel = Number("CrossfeedLevel", 0, 1, 0, decimalPlaces: 2, increment: .05m);
+    private readonly NumericUpDown crossfeedCutoff = Number("CrossfeedCutoff",
+        (decimal)StereoImageSettings.MinimumCrossfeedCutoffHz, (decimal)StereoImageSettings.MaximumCrossfeedCutoffHz,
+        (decimal)StereoImageSettings.DefaultCrossfeedCutoffHz, decimalPlaces: 0, increment: 10);
+    private readonly NumericUpDown crossfeedDelay = Number("CrossfeedDelay",
+        (decimal)StereoImageSettings.MinimumCrossfeedDelayMicroseconds, (decimal)StereoImageSettings.MaximumCrossfeedDelayMicroseconds,
+        (decimal)StereoImageSettings.DefaultCrossfeedDelayMicroseconds, decimalPlaces: 0, increment: 10);
+    private readonly Label stereoImageNote = new() { AutoSize = true, Dock = DockStyle.Top, Text = TextFor("StereoImageNote") };
     private readonly ParametricResponsePlot response = new();
     private readonly Label responseText = new() { AutoSize = true, Dock = DockStyle.Top };
     private readonly Label saveStatus = new() { AutoSize = true, Dock = DockStyle.Top };
@@ -71,13 +82,18 @@ internal sealed class AdvancedPreviewPanel : UserControl
             if (responseText.MaximumSize != maximum) responseText.MaximumSize = maximum;
             if (saveStatus.MaximumSize != maximum) saveStatus.MaximumSize = maximum;
             if (importStatus.MaximumSize != maximum) importStatus.MaximumSize = maximum;
+            if (stereoImageNote.MaximumSize != maximum) stereoImageNote.MaximumSize = maximum;
         };
         var eq = Section("Equalizer", Flow(equalizer, Field(preamp)), filters, Flow(add, remove, importPreset),
             importStatus, filterEditor, response, responseText);
         var dynamics = Section("Dynamics",
             Flow(compressor, Field(threshold), Field(ratio), Field(attack), Field(compressorRelease)),
             Flow(limiter, Field(ceiling), Field(limiterRelease)));
-        Controls.Add(Stack(eq, dynamics, saveStatus));
+        // A imagem estéreo entra na cadeia depois do equalizador e antes da dinâmica (F10-I7); a seção segue
+        // a mesma ordem visual.
+        var stereo = Section("StereoImage", Flow(swapChannels, mono),
+            Flow(Field(crossfeedLevel), Field(crossfeedCutoff), Field(crossfeedDelay)), stereoImageNote);
+        Controls.Add(Stack(eq, stereo, dynamics, saveStatus));
 
         add.Click += (_, _) => AddFilter();
         remove.Click += (_, _) => RemoveFilter();
@@ -92,9 +108,10 @@ internal sealed class AdvancedPreviewPanel : UserControl
             number.ValueChanged += (_, _) => EditSelectedFilter();
         equalizer.CheckedChanged += (_, _) => NotifyEqualizerChanged();
         preamp.ValueChanged += (_, _) => NotifyEqualizerChanged();
-        foreach (var toggle in new[] { compressor, limiter })
+        foreach (var toggle in new[] { compressor, limiter, swapChannels, mono })
             toggle.CheckedChanged += (_, _) => NotifySettingsChanged();
-        foreach (var number in new[] { threshold, ratio, attack, compressorRelease, ceiling, limiterRelease })
+        foreach (var number in new[] { threshold, ratio, attack, compressorRelease, ceiling, limiterRelease,
+                     crossfeedLevel, crossfeedCutoff, crossfeedDelay })
             number.ValueChanged += (_, _) => NotifySettingsChanged();
 
         LoadSelectedFilter();
@@ -116,7 +133,7 @@ internal sealed class AdvancedPreviewPanel : UserControl
     internal AdvancedEffectsPreferences CapturePreferences()
     {
         var (equalizer, compressor, limiter) = Snapshot();
-        return new(equalizer, compressor, limiter);
+        return new(equalizer, compressor, limiter, SnapshotStereoImage());
     }
 
     internal void LoadPreferences(AdvancedEffectsPreferences preferences)
@@ -139,6 +156,12 @@ internal sealed class AdvancedPreviewPanel : UserControl
             limiter.Checked = preferences.Limiter.Enabled;
             ceiling.Value = (decimal)preferences.Limiter.CeilingDb;
             limiterRelease.Value = (decimal)preferences.Limiter.ReleaseMs;
+            var image = preferences.Image;
+            swapChannels.Checked = image.SwapChannels;
+            mono.Checked = image.Mono;
+            crossfeedLevel.Value = (decimal)image.CrossfeedLevel;
+            crossfeedCutoff.Value = (decimal)image.CrossfeedCutoffHz;
+            crossfeedDelay.Value = (decimal)image.CrossfeedDelayMicroseconds;
             LoadSelectedFilter();
         }
         finally
@@ -156,6 +179,10 @@ internal sealed class AdvancedPreviewPanel : UserControl
         (SnapshotEqualizer(),
             new(compressor.Checked, (double)threshold.Value, (double)ratio.Value, (double)attack.Value, (double)compressorRelease.Value),
             new(limiter.Checked, (double)ceiling.Value, (double)limiterRelease.Value));
+
+    internal StereoImagePreferences SnapshotStereoImage() =>
+        new(swapChannels.Checked, (double)crossfeedLevel.Value, (double)crossfeedCutoff.Value, mono.Checked,
+            (double)crossfeedDelay.Value);
 
     private ParametricEqualizerSettings SnapshotEqualizer()
     {
@@ -194,7 +221,8 @@ internal sealed class AdvancedPreviewPanel : UserControl
 
     // Importa um preset do Equalizer APO/Peace ou do AutoEQ. Arquivo ilegível ou recusado e cancelamento não
     // mudam nada; ao confirmar, só os filtros e a pré-amplificação são substituídos. O liga/desliga do
-    // equalizador, o compressor e o limitador continuam como estavam: importar não liga efeito algum.
+    // equalizador, o compressor, o limitador e a imagem estéreo continuam como estavam: importar não liga
+    // efeito algum.
     private void ImportPreset()
     {
         if (choosePresetFile() is not { } path) return;
@@ -228,7 +256,7 @@ internal sealed class AdvancedPreviewPanel : UserControl
 
         var (current, compressorSettings, limiterSettings) = Snapshot();
         LoadPreferences(new AdvancedEffectsPreferences(result.CreateSettings(current.Enabled), compressorSettings,
-            limiterSettings));
+            limiterSettings, SnapshotStereoImage()));
         importStatus.Text = StudioStrings.Format("AdvancedPreview.ImportDone", result.Filters.Count);
         NotifySettingsChanged();
     }

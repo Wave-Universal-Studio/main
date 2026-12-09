@@ -1547,6 +1547,27 @@ Output: {2}{3}</value>
   <data name="AdvancedPreview.LimiterRelease" xml:space="preserve">
     <value>Limiter release (ms)</value>
   </data>
+  <data name="AdvancedPreview.StereoImage" xml:space="preserve">
+    <value>Stereo image</value>
+  </data>
+  <data name="AdvancedPreview.SwapChannels" xml:space="preserve">
+    <value>Swap left and right</value>
+  </data>
+  <data name="AdvancedPreview.MonoMix" xml:space="preserve">
+    <value>Mix to mono</value>
+  </data>
+  <data name="AdvancedPreview.CrossfeedLevel" xml:space="preserve">
+    <value>Crossfeed (0 to 1)</value>
+  </data>
+  <data name="AdvancedPreview.CrossfeedCutoff" xml:space="preserve">
+    <value>Crossfeed cutoff (Hz)</value>
+  </data>
+  <data name="AdvancedPreview.CrossfeedDelay" xml:space="preserve">
+    <value>Crossfeed delay (µs)</value>
+  </data>
+  <data name="AdvancedPreview.StereoImageNote" xml:space="preserve">
+    <value>Only acts on stereo audio (with one channel the stage is skipped). It is not 3D audio (HRTF).</value>
+  </data>
   <data name="AdvancedPreview.Peak" xml:space="preserve">
     <value>Bell</value>
   </data>
