@@ -2,6 +2,12 @@
 
 ## Em desenvolvimento
 
+### Perfil portátil sem dados da máquina (CFG-I3)
+
+- [PR #118](https://github.com/Wave-Universal-Studio/main/pull/118) (em validação): núcleo sem UI do perfil portátil. `SettingsStore.ExportPortableProfileAsync` grava em arquivo escolhido pelo usuário só equalizador gráfico (com perfis nomeados), equalizador da prévia, efeitos avançados e cadeia de voz, no formato `waveStudioPortableProfile` versão 1, pelo mesmo caminho seguro do backup; `ReadPortableProfileAsync` lê fail-closed sem alterar nada; `ImportPortableProfileAsync` grava as preferências atuais com só essas partes substituídas, com as proteções da restauração e `.bak` do anterior. Idioma, janela, seleções, níveis salvos de dispositivos e soundboard não entram no arquivo. Textos pt-BR/en-US/es-ES (10 chaves `PortableProfile.*`).
+- **Limitações:** sem UI (CFG-I4); importar substitui a lista inteira de perfis do EQ, sem mesclar; os nomes dos perfis de EQ digitados pelo usuário vão no arquivo.
+- Testes: 31 casos novos em `PortableProfileTests` (conteúdo exportado sem dados da máquina, leitura e aplicação preservando o restante, importação com `.bak`, recusas de caminho, formato, versão, campos desconhecidos ou ausentes e backup completo). Nenhum teste existente foi alterado. Contagem esperada 2.048 comuns por configuração (2.017 + 31), a confirmar no CI.
+
 ### UI de exportar e restaurar backup das preferências (CFG-I2)
 
 - A PR #116 foi integrada em `6ffa1ce`; CI da main 48231530251 verde na tentativa 1 (Debug e Release 2.017/0, 0 avisos).

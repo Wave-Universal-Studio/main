@@ -53,7 +53,7 @@ internal sealed record StudioSettings
     };
 }
 
-internal static class SettingsJson
+internal static partial class SettingsJson
 {
     public const int MaximumBytes = 1024 * 1024;
     public static bool IsValidationError(Exception error) => error is JsonException or InvalidDataException or ArgumentException or NotSupportedException;

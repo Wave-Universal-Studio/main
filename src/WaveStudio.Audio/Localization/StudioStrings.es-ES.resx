@@ -1982,4 +1982,34 @@ Salida: {2}{3}</value>
   <data name="SettingsBackup.DefaultFileName" xml:space="preserve">
     <value>WaveStudio-preferencias</value>
   </data>
+  <data name="PortableProfile.InvalidFormat" xml:space="preserve">
+    <value>El archivo no es un perfil portátil de Wave Studio.</value>
+  </data>
+  <data name="PortableProfile.UnsupportedVersion" xml:space="preserve">
+    <value>Perfil portátil de una versión incompatible de Wave Studio.</value>
+  </data>
+  <data name="PortableProfile.Exported" xml:space="preserve">
+    <value>Perfil portátil exportado: ecualizadores, efectos y cadena de voz, sin idioma, ventana, dispositivos ni sonidos del soundboard de este equipo.</value>
+  </data>
+  <data name="PortableProfile.ExportFailed" xml:space="preserve">
+    <value>No se ha podido exportar el perfil portátil. Compruebe la carpeta, los permisos y el espacio en disco. </value>
+  </data>
+  <data name="PortableProfile.Read" xml:space="preserve">
+    <value>Perfil portátil leído y validado. Todavía no se ha cambiado nada.</value>
+  </data>
+  <data name="PortableProfile.Missing" xml:space="preserve">
+    <value>No se encontró el archivo de perfil portátil. No se cambió nada.</value>
+  </data>
+  <data name="PortableProfile.TooLarge" xml:space="preserve">
+    <value>El archivo de perfil portátil supera 1 MiB. No se cambió nada.</value>
+  </data>
+  <data name="PortableProfile.Unreadable" xml:space="preserve">
+    <value>No se pudo leer el archivo de perfil portátil. No se cambió nada.</value>
+  </data>
+  <data name="PortableProfile.Invalid" xml:space="preserve">
+    <value>El archivo no es válido o no es un perfil portátil de Wave Studio. No se cambió nada.</value>
+  </data>
+  <data name="PortableProfile.Unsupported" xml:space="preserve">
+    <value>Perfil portátil de una versión incompatible de Wave Studio. No se cambió nada.</value>
+  </data>
 </root>
