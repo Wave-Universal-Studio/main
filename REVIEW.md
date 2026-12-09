@@ -10,7 +10,7 @@ Revisão adversarial do próprio diff (mesmo agente que implementou; sem revisor
 - **Tempo real:** os processadores são criados junto com a cadeia, na thread de controle (`Publish`); a largura não tem estado e os graves mono alocam os estados só no construtor; os `ProcessFrame` não alocam.
 - **Mono:** com um canal, as etapas não são criadas e o sinal passa igual (testado na prévia e na cadeia ao vivo).
 
-Resultado: sem problemas abertos no diff. CI pendente no SHA final (este ambiente não tem .NET; nada foi compilado ou testado localmente).
+Resultado: sem problemas abertos no diff. [CI 48272519774](https://github.com/Wave-Universal-Studio/main/actions/runs/48272519774) verde no SHA final d85b975 (Debug e Release 2.151/0, 0 avisos); integrada em `a606fdf`, [CI da main `a606fdf` 48273635972](https://github.com/Wave-Universal-Studio/main/actions/runs/48273635972) verde. Este ambiente não tem .NET; nada foi compilado ou testado localmente.
 
 ## 09/12/2026, 09h UTC — controles e preferência da imagem estéreo (F10-I8), [PR #124](https://github.com/Wave-Universal-Studio/main/pull/124) (Claude, nuvem)
 
