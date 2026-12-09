@@ -1448,6 +1448,66 @@ Salida: {2}{3}</value>
   <data name="AdvancedPreview.RemoveFilter" xml:space="preserve">
     <value>Quitar filtro</value>
   </data>
+  <data name="AdvancedPreview.ImportPreset" xml:space="preserve">
+    <value>Importar preajuste…</value>
+  </data>
+  <data name="AdvancedPreview.ImportDialogTitle" xml:space="preserve">
+    <value>Importar preajuste del ecualizador</value>
+  </data>
+  <data name="AdvancedPreview.ImportFileFilter" xml:space="preserve">
+    <value>Preajustes de Equalizer APO o AutoEQ (*.txt)|*.txt|Todos los archivos (*.*)|*.*</value>
+  </data>
+  <data name="AdvancedPreview.ImportConfirm" xml:space="preserve">
+    <value>¿Reemplazar los filtros y el preamplificador del ecualizador paramétrico por los {0} filtros de "{2}" (preamplificación {1:0.0} dB)? Los filtros actuales se perderán. El interruptor del ecualizador, el compresor y el limitador no cambian. Los mismos tipos y parámetros no garantizan una respuesta idéntica a la de Equalizer APO.</value>
+  </data>
+  <data name="AdvancedPreview.ImportReplace" xml:space="preserve">
+    <value>Reemplazar</value>
+  </data>
+  <data name="AdvancedPreview.ImportCancel" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="AdvancedPreview.ImportDone" xml:space="preserve">
+    <value>Preajuste importado con {0} filtros. Revisa la curva antes de escuchar.</value>
+  </data>
+  <data name="AdvancedPreview.ImportCancelled" xml:space="preserve">
+    <value>Importación cancelada; el ecualizador no cambió.</value>
+  </data>
+  <data name="AdvancedPreview.ImportUnreadable" xml:space="preserve">
+    <value>No se pudo leer el archivo del preajuste; el ecualizador no cambió.</value>
+  </data>
+  <data name="AdvancedPreview.ImportFailed" xml:space="preserve">
+    <value>Preajuste rechazado: {0} El ecualizador no cambió.</value>
+  </data>
+  <data name="AdvancedPreview.ImportFailedAtLine" xml:space="preserve">
+    <value>Preajuste rechazado en la línea {0}: {1} El ecualizador no cambió.</value>
+  </data>
+  <data name="AdvancedPreview.ImportError.TooLong" xml:space="preserve">
+    <value>el archivo es demasiado largo para un preajuste.</value>
+  </data>
+  <data name="AdvancedPreview.ImportError.Empty" xml:space="preserve">
+    <value>no se encontró ningún filtro.</value>
+  </data>
+  <data name="AdvancedPreview.ImportError.MalformedLine" xml:space="preserve">
+    <value>línea fuera del formato de Equalizer APO.</value>
+  </data>
+  <data name="AdvancedPreview.ImportError.UnsupportedCommand" xml:space="preserve">
+    <value>comando no compatible; solo se aceptan Preamp y Filter.</value>
+  </data>
+  <data name="AdvancedPreview.ImportError.UnsupportedFilterType" xml:space="preserve">
+    <value>tipo de filtro no compatible.</value>
+  </data>
+  <data name="AdvancedPreview.ImportError.UnsupportedParameter" xml:space="preserve">
+    <value>parámetro no compatible con este tipo de filtro.</value>
+  </data>
+  <data name="AdvancedPreview.ImportError.MissingParameter" xml:space="preserve">
+    <value>falta un parámetro obligatorio del filtro.</value>
+  </data>
+  <data name="AdvancedPreview.ImportError.OutOfRange" xml:space="preserve">
+    <value>valor fuera del rango del ecualizador paramétrico.</value>
+  </data>
+  <data name="AdvancedPreview.ImportError.TooManyFilters" xml:space="preserve">
+    <value>más filtros de los que acepta el ecualizador paramétrico.</value>
+  </data>
   <data name="AdvancedPreview.EnableFilter" xml:space="preserve">
     <value>Activar filtro</value>
   </data>
