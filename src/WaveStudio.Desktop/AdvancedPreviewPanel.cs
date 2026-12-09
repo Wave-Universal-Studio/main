@@ -49,6 +49,19 @@ internal sealed class AdvancedPreviewPanel : UserControl
         (decimal)StereoImageSettings.MinimumCrossfeedDelayMicroseconds, (decimal)StereoImageSettings.MaximumCrossfeedDelayMicroseconds,
         (decimal)StereoImageSettings.DefaultCrossfeedDelayMicroseconds, decimalPlaces: 0, increment: 10);
     private readonly Label stereoImageNote = new() { AutoSize = true, Dock = DockStyle.Top, Text = TextFor("StereoImageNote") };
+    // Largura estéreo e graves mono (F10-I10): neutros por padrão; os limites vêm de StereoWidthSettings e
+    // StereoBassMonoSettings. A normalização começa ligada, como no padrão DSP.
+    private readonly NumericUpDown stereoWidth = Number("StereoWidth",
+        (decimal)StereoWidthSettings.MinimumWidth, (decimal)StereoWidthSettings.MaximumWidth,
+        (decimal)StereoWidthSettings.NeutralWidth, decimalPlaces: 2, increment: .05m);
+    private readonly CheckBox normalizeWidth = Toggle("NormalizeWidth", isChecked: true);
+    private readonly CheckBox invertLeft = Toggle("InvertLeftPolarity");
+    private readonly CheckBox invertRight = Toggle("InvertRightPolarity");
+    private readonly CheckBox bassMono = Toggle("BassMono");
+    private readonly NumericUpDown bassMonoCrossover = Number("BassMonoCrossover",
+        (decimal)StereoBassMonoSettings.MinimumCrossoverHz, (decimal)StereoBassMonoSettings.MaximumCrossoverHz,
+        (decimal)StereoBassMonoSettings.DefaultCrossoverHz, decimalPlaces: 0, increment: 10);
+    private readonly Label stereoWidthNote = new() { AutoSize = true, Dock = DockStyle.Top, Text = TextFor("StereoWidthNote") };
     private readonly ParametricResponsePlot response = new();
     private readonly Label responseText = new() { AutoSize = true, Dock = DockStyle.Top };
     private readonly Label saveStatus = new() { AutoSize = true, Dock = DockStyle.Top };
@@ -83,16 +96,19 @@ internal sealed class AdvancedPreviewPanel : UserControl
             if (saveStatus.MaximumSize != maximum) saveStatus.MaximumSize = maximum;
             if (importStatus.MaximumSize != maximum) importStatus.MaximumSize = maximum;
             if (stereoImageNote.MaximumSize != maximum) stereoImageNote.MaximumSize = maximum;
+            if (stereoWidthNote.MaximumSize != maximum) stereoWidthNote.MaximumSize = maximum;
         };
         var eq = Section("Equalizer", Flow(equalizer, Field(preamp)), filters, Flow(add, remove, importPreset),
             importStatus, filterEditor, response, responseText);
         var dynamics = Section("Dynamics",
             Flow(compressor, Field(threshold), Field(ratio), Field(attack), Field(compressorRelease)),
             Flow(limiter, Field(ceiling), Field(limiterRelease)));
-        // A imagem estéreo entra na cadeia depois do equalizador e antes da dinâmica (F10-I7); a seção segue
-        // a mesma ordem visual.
+        // A imagem estéreo, a largura e os graves mono entram na cadeia depois do equalizador e antes da
+        // dinâmica, nessa ordem (F10-I7/F10-I9); a seção segue a mesma ordem visual.
         var stereo = Section("StereoImage", Flow(swapChannels, mono),
-            Flow(Field(crossfeedLevel), Field(crossfeedCutoff), Field(crossfeedDelay)), stereoImageNote);
+            Flow(Field(crossfeedLevel), Field(crossfeedCutoff), Field(crossfeedDelay)), stereoImageNote,
+            Flow(Field(stereoWidth), normalizeWidth), Flow(invertLeft, invertRight),
+            Flow(bassMono, Field(bassMonoCrossover)), stereoWidthNote);
         Controls.Add(Stack(eq, stereo, dynamics, saveStatus));
 
         add.Click += (_, _) => AddFilter();
@@ -108,10 +124,10 @@ internal sealed class AdvancedPreviewPanel : UserControl
             number.ValueChanged += (_, _) => EditSelectedFilter();
         equalizer.CheckedChanged += (_, _) => NotifyEqualizerChanged();
         preamp.ValueChanged += (_, _) => NotifyEqualizerChanged();
-        foreach (var toggle in new[] { compressor, limiter, swapChannels, mono })
+        foreach (var toggle in new[] { compressor, limiter, swapChannels, mono, normalizeWidth, invertLeft, invertRight, bassMono })
             toggle.CheckedChanged += (_, _) => NotifySettingsChanged();
         foreach (var number in new[] { threshold, ratio, attack, compressorRelease, ceiling, limiterRelease,
-                     crossfeedLevel, crossfeedCutoff, crossfeedDelay })
+                     crossfeedLevel, crossfeedCutoff, crossfeedDelay, stereoWidth, bassMonoCrossover })
             number.ValueChanged += (_, _) => NotifySettingsChanged();
 
         LoadSelectedFilter();
@@ -133,7 +149,7 @@ internal sealed class AdvancedPreviewPanel : UserControl
     internal AdvancedEffectsPreferences CapturePreferences()
     {
         var (equalizer, compressor, limiter) = Snapshot();
-        return new(equalizer, compressor, limiter, SnapshotStereoImage());
+        return new(equalizer, compressor, limiter, SnapshotStereoImage(), SnapshotStereoWidth(), SnapshotStereoBassMono());
     }
 
     internal void LoadPreferences(AdvancedEffectsPreferences preferences)
@@ -162,6 +178,13 @@ internal sealed class AdvancedPreviewPanel : UserControl
             crossfeedLevel.Value = (decimal)image.CrossfeedLevel;
             crossfeedCutoff.Value = (decimal)image.CrossfeedCutoffHz;
             crossfeedDelay.Value = (decimal)image.CrossfeedDelayMicroseconds;
+            var width = preferences.Width;
+            stereoWidth.Value = (decimal)width.Width;
+            normalizeWidth.Checked = width.Normalize;
+            invertLeft.Checked = width.InvertLeftPolarity;
+            invertRight.Checked = width.InvertRightPolarity;
+            bassMono.Checked = preferences.BassMono.Enabled;
+            bassMonoCrossover.Value = (decimal)preferences.BassMono.CrossoverHz;
             LoadSelectedFilter();
         }
         finally
@@ -183,6 +206,11 @@ internal sealed class AdvancedPreviewPanel : UserControl
     internal StereoImagePreferences SnapshotStereoImage() =>
         new(swapChannels.Checked, (double)crossfeedLevel.Value, (double)crossfeedCutoff.Value, mono.Checked,
             (double)crossfeedDelay.Value);
+
+    internal StereoWidthPreferences SnapshotStereoWidth() =>
+        new((double)stereoWidth.Value, invertLeft.Checked, invertRight.Checked, normalizeWidth.Checked);
+
+    internal StereoBassMonoPreferences SnapshotStereoBassMono() => new(bassMono.Checked, (double)bassMonoCrossover.Value);
 
     private ParametricEqualizerSettings SnapshotEqualizer()
     {
@@ -221,8 +249,8 @@ internal sealed class AdvancedPreviewPanel : UserControl
 
     // Importa um preset do Equalizer APO/Peace ou do AutoEQ. Arquivo ilegível ou recusado e cancelamento não
     // mudam nada; ao confirmar, só os filtros e a pré-amplificação são substituídos. O liga/desliga do
-    // equalizador, o compressor, o limitador e a imagem estéreo continuam como estavam: importar não liga
-    // efeito algum.
+    // equalizador, o compressor, o limitador, a imagem estéreo, a largura e os graves mono continuam como
+    // estavam: importar não liga efeito algum.
     private void ImportPreset()
     {
         if (choosePresetFile() is not { } path) return;
@@ -256,7 +284,7 @@ internal sealed class AdvancedPreviewPanel : UserControl
 
         var (current, compressorSettings, limiterSettings) = Snapshot();
         LoadPreferences(new AdvancedEffectsPreferences(result.CreateSettings(current.Enabled), compressorSettings,
-            limiterSettings, SnapshotStereoImage()));
+            limiterSettings, SnapshotStereoImage(), SnapshotStereoWidth(), SnapshotStereoBassMono()));
         importStatus.Text = StudioStrings.Format("AdvancedPreview.ImportDone", result.Filters.Count);
         NotifySettingsChanged();
     }
@@ -342,7 +370,8 @@ internal sealed class AdvancedPreviewPanel : UserControl
 
     private static string TextFor(string key) => StudioStrings.Get("AdvancedPreview." + key);
 
-    private static CheckBox Toggle(string key) => new() { AutoSize = true, Text = TextFor(key), AccessibleName = TextFor(key) };
+    private static CheckBox Toggle(string key, bool isChecked = false) =>
+        new() { AutoSize = true, Text = TextFor(key), AccessibleName = TextFor(key), Checked = isChecked };
 
     private static Button ButtonFor(string key) => new() { AutoSize = true, Text = TextFor(key), AccessibleName = TextFor(key) };
 

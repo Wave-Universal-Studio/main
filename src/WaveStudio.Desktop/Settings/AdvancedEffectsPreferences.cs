@@ -7,6 +7,8 @@ internal sealed class AdvancedEffectsPreferences
 {
     private readonly PreviewEffectsSettings settings;
     private readonly StereoImagePreferences stereoImage;
+    private readonly StereoWidthPreferences stereoWidth;
+    private readonly StereoBassMonoPreferences stereoBassMono;
     public bool EqualizerEnabled => settings.Equalizer.Enabled;
     public double PreampDb => settings.Equalizer.PreampDb;
     public IReadOnlyList<ParametricFilterSettings> Filters => settings.Equalizer.Filters;
@@ -23,25 +25,46 @@ internal sealed class AdvancedEffectsPreferences
     // Mesma imagem para o código, nunca nula (padrão: tudo desligado).
     internal StereoImagePreferences Image => stereoImage;
 
+    // Largura estéreo e graves mono (F10-I10): campos opcionais do esquema 8 e do perfil portátil 1, no
+    // mesmo molde da imagem estéreo: omitidos no padrão e, quando presentes, com todos os campos.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public StereoWidthPreferences? StereoWidth => stereoWidth.IsDefault ? null : stereoWidth;
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public StereoBassMonoPreferences? StereoBassMono => stereoBassMono.IsDefault ? null : stereoBassMono;
+
+    // Mesmos ajustes para o código, nunca nulos (padrão: largura 1 sem inversão e graves mono desligados).
+    internal StereoWidthPreferences Width => stereoWidth;
+
+    internal StereoBassMonoPreferences BassMono => stereoBassMono;
+
     internal bool HasEffects => (EqualizerEnabled && (PreampDb != 0 || Filters.Any(filter => filter.IsActive))) ||
-        (Compressor.Enabled && Compressor.Ratio > 1) || Limiter.Enabled || stereoImage.IsActive;
+        (Compressor.Enabled && Compressor.Ratio > 1) || Limiter.Enabled || stereoImage.IsActive ||
+        stereoWidth.IsActive || stereoBassMono.IsActive;
 
     internal AdvancedEffectsPreferences() : this(ParametricEqualizerSettings.Off, CompressorSettings.Off, LimiterSettings.Off) { }
 
     [JsonConstructor]
     public AdvancedEffectsPreferences(bool equalizerEnabled, double preampDb, IReadOnlyList<ParametricFilterSettings> filters,
-        CompressorSettings compressor, LimiterSettings limiter, StereoImagePreferences? stereoImage = null)
-        : this(new(equalizerEnabled, filters, preampDb), compressor, limiter, stereoImage) { }
+        CompressorSettings compressor, LimiterSettings limiter, StereoImagePreferences? stereoImage = null,
+        StereoWidthPreferences? stereoWidth = null, StereoBassMonoPreferences? stereoBassMono = null)
+        : this(new(equalizerEnabled, filters, preampDb), compressor, limiter, stereoImage, stereoWidth, stereoBassMono) { }
 
     internal AdvancedEffectsPreferences(ParametricEqualizerSettings equalizer, CompressorSettings compressor, LimiterSettings limiter,
-        StereoImagePreferences? stereoImage = null)
+        StereoImagePreferences? stereoImage = null, StereoWidthPreferences? stereoWidth = null,
+        StereoBassMonoPreferences? stereoBassMono = null)
     {
         ArgumentNullException.ThrowIfNull(equalizer);
         ArgumentNullException.ThrowIfNull(compressor);
         ArgumentNullException.ThrowIfNull(limiter);
         this.stereoImage = stereoImage ?? new();
-        // A cadeia DSP só recebe a imagem quando ela está ativa: inativa, a cadeia é a mesma de antes da F10-I8.
-        settings = new(equalizer, compressor, limiter, this.stereoImage.IsActive ? this.stereoImage.ToDsp() : null);
+        this.stereoWidth = stereoWidth ?? new();
+        this.stereoBassMono = stereoBassMono ?? new();
+        // A cadeia DSP só recebe cada etapa estéreo quando ela está ativa: inativas, a cadeia é a mesma de
+        // antes da F10-I8 e da F10-I10.
+        settings = new(equalizer, compressor, limiter, this.stereoImage.IsActive ? this.stereoImage.ToDsp() : null,
+            this.stereoWidth.IsActive ? this.stereoWidth.ToDsp() : null,
+            this.stereoBassMono.IsActive ? this.stereoBassMono.ToDsp() : null);
     }
 
     internal PreviewEffectsSettings ToDsp() => settings;
@@ -52,7 +75,8 @@ internal sealed class AdvancedEffectsPreferences
         Compressor.Ratio == other.Compressor.Ratio && Compressor.AttackMs == other.Compressor.AttackMs &&
         Compressor.ReleaseMs == other.Compressor.ReleaseMs && Limiter.Enabled == other.Limiter.Enabled &&
         Limiter.CeilingDb == other.Limiter.CeilingDb && Limiter.ReleaseMs == other.Limiter.ReleaseMs &&
-        stereoImage.SameAs(other.stereoImage);
+        stereoImage.SameAs(other.stereoImage) && stereoWidth.SameAs(other.stereoWidth) &&
+        stereoBassMono.SameAs(other.stereoBassMono);
 }
 
 // Preferências da imagem estéreo de reprodução (F10-I8): troca L/R, crossfeed (nível, corte e atraso) e
@@ -92,4 +116,71 @@ internal sealed class StereoImagePreferences
         SwapChannels == other.SwapChannels && CrossfeedLevel == other.CrossfeedLevel &&
         CrossfeedCutoffHz == other.CrossfeedCutoffHz && Mono == other.Mono &&
         CrossfeedDelayMicroseconds == other.CrossfeedDelayMicroseconds;
+}
+
+// Preferências da largura estéreo (F10-I10): largura mid/side, inversão de polaridade por canal e
+// normalização do pico, sobre StereoWidthSettings (F10-I4). O padrão é neutro (largura 1, nenhuma
+// inversão, normalização ligada). A normalização é lembrada mesmo quando não age (largura até 1).
+internal sealed class StereoWidthPreferences
+{
+    private readonly StereoWidthSettings settings;
+    public double Width => settings.Width;
+    public bool InvertLeftPolarity => settings.InvertLeftPolarity;
+    public bool InvertRightPolarity => settings.InvertRightPolarity;
+    public bool Normalize => settings.Normalize;
+    internal bool IsActive => settings.IsActive;
+
+    // Igual ao padrão em todos os campos: nesse caso o campo não é gravado.
+    internal bool IsDefault => SameAs(Default);
+
+    private static readonly StereoWidthPreferences Default = new(StereoWidthSettings.Off);
+
+    internal StereoWidthPreferences() : this(StereoWidthSettings.Off) { }
+
+    [JsonConstructor]
+    public StereoWidthPreferences(double width, bool invertLeftPolarity, bool invertRightPolarity, bool normalize)
+        : this(new StereoWidthSettings(width, invertLeftPolarity, invertRightPolarity, normalize)) { }
+
+    internal StereoWidthPreferences(StereoWidthSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        this.settings = settings;
+    }
+
+    internal StereoWidthSettings ToDsp() => settings;
+
+    internal bool SameAs(StereoWidthPreferences other) =>
+        Width == other.Width && InvertLeftPolarity == other.InvertLeftPolarity &&
+        InvertRightPolarity == other.InvertRightPolarity && Normalize == other.Normalize;
+}
+
+// Preferências dos graves mono (F10-I10): liga/desliga e corte do passa-altas do lateral, sobre
+// StereoBassMonoSettings (F10-I5). Desligado por padrão; o corte é lembrado mesmo desligado.
+internal sealed class StereoBassMonoPreferences
+{
+    private readonly StereoBassMonoSettings settings;
+    public bool Enabled => settings.Enabled;
+    public double CrossoverHz => settings.CrossoverHz;
+    internal bool IsActive => settings.IsActive;
+
+    // Igual ao padrão em todos os campos: nesse caso o campo não é gravado.
+    internal bool IsDefault => SameAs(Default);
+
+    private static readonly StereoBassMonoPreferences Default = new(StereoBassMonoSettings.Off);
+
+    internal StereoBassMonoPreferences() : this(StereoBassMonoSettings.Off) { }
+
+    [JsonConstructor]
+    public StereoBassMonoPreferences(bool enabled, double crossoverHz)
+        : this(new StereoBassMonoSettings(enabled, crossoverHz)) { }
+
+    internal StereoBassMonoPreferences(StereoBassMonoSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        this.settings = settings;
+    }
+
+    internal StereoBassMonoSettings ToDsp() => settings;
+
+    internal bool SameAs(StereoBassMonoPreferences other) => Enabled == other.Enabled && CrossoverHz == other.CrossoverHz;
 }
