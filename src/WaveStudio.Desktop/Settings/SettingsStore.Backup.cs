@@ -45,7 +45,7 @@ internal sealed partial class SettingsStore
         if (!TryResolveBackupPath(path, out string target)) return new(false, StudioStrings.Get("SettingsBackup.InvalidPath"));
         if (IsStoreFile(target)) return new(false, StudioStrings.Get("SettingsBackup.ProtectedPath"));
         await gate.WaitAsync(token).ConfigureAwait(false);
-        try { return await Task.Run(() => WriteBackup(encoded, target, token), token).ConfigureAwait(false); }
+        try { return await Task.Run(() => WriteBackup(encoded, target, "SettingsBackup.Exported", "SettingsBackup.ExportFailed", token), token).ConfigureAwait(false); }
         finally { gate.Release(); }
     }
 
@@ -88,7 +88,8 @@ internal sealed partial class SettingsStore
         catch (Exception error) when (IsStorageError(error)) { return new(SettingsBackupReadStatus.Unreadable, null); }
     }
 
-    private SettingsSaveResult WriteBackup(byte[] encoded, string target, CancellationToken token)
+    // Usada pelo backup completo e pelo perfil portátil; só as mensagens de sucesso e de falha mudam.
+    private SettingsSaveResult WriteBackup(byte[] encoded, string target, string exportedKey, string failedKey, CancellationToken token)
     {
         string temporary = Path.Combine(Path.GetDirectoryName(target)!,
             Path.GetFileName(target) + "." + Guid.NewGuid().ToString("N") + ".tmp");
@@ -99,11 +100,11 @@ internal sealed partial class SettingsStore
             token.ThrowIfCancellationRequested();
             // Move com substituição (e não File.Replace) para funcionar também em pendrives FAT/exFAT.
             File.Move(temporary, target, overwrite: true);
-            return new(true, StudioStrings.Get("SettingsBackup.Exported"));
+            return new(true, StudioStrings.Get(exportedKey));
         }
         catch (Exception error) when (IsStorageError(error))
         {
-            return new(false, StudioStrings.Get("SettingsBackup.ExportFailed") + error.GetType().Name);
+            return new(false, StudioStrings.Get(failedKey) + error.GetType().Name);
         }
         finally
         {
