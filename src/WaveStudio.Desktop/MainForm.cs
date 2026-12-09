@@ -38,9 +38,11 @@ internal sealed partial class MainForm : Form
     public MainForm(SettingsStore? settingsStore = null, Action<string>? storageWarning = null,
         AudioWatchWorker? audioWatch = null, MicrophoneTestSession? microphoneSession = null,
         Func<WindowArea[]>? workAreas = null, TimeSpan? shutdownTimeout = null,
-        SettingsLoadResult? initialSettings = null, System.Globalization.CultureInfo? windowsUiCulture = null)
+        SettingsLoadResult? initialSettings = null, System.Globalization.CultureInfo? windowsUiCulture = null,
+        PreferencesBackupDialogs? backupDialogs = null)
     {
         this.initialSettings = initialSettings;
+        this.backupDialogs = backupDialogs ?? DefaultBackupDialogs();
         this.windowsUiCulture = windowsUiCulture ?? System.Globalization.CultureInfo.CurrentUICulture;
         closeTimeout = shutdownTimeout ?? TimeSpan.FromSeconds(5);
         if (closeTimeout <= TimeSpan.Zero || closeTimeout > TimeSpan.FromSeconds(30)) throw new ArgumentOutOfRangeException(nameof(shutdownTimeout));
