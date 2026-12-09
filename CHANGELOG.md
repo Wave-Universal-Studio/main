@@ -4,9 +4,11 @@
 
 ### Controles e preferência da imagem estéreo (F10-I8)
 
+- A PR #124 foi integrada em `83ae6e5`; CI da main 48264662851 verde na tentativa 1 (Debug e Release 2.114/0, 0 avisos).
 - [PR #124](https://github.com/Wave-Universal-Studio/main/pull/124): seção **Imagem estéreo** no painel avançado (trocar esquerda e direita, somar em mono, crossfeed com nível, corte e atraso), desligada por padrão, entre o equalizador e a dinâmica. Campo opcional `advancedEffects.stereoImage` (`StereoImagePreferences`) no esquema 8 e no perfil portátil 1, gravado só fora do padrão e, quando presente, com os cinco campos obrigatórios e validados; esquemas 5–7 não podem trazê-lo. A imagem só entra na cadeia DSP quando ativa. Importar preset a preserva. Textos em pt-BR, en-US e es-ES.
 - **Limitações:** versão anterior do app recusa (sem perder) arquivo com a imagem fora do padrão; com captura mono a etapa fica de fora; não é HRTF; largura estéreo e graves mono ainda não ligados.
-- Testes: 31 casos novos em `StereoImagePreferencesTests`; nenhum teste existente alterado; contagem esperada 2.114 comuns por configuração.
+- Testes: 31 casos novos em `StereoImagePreferencesTests`; nenhum teste existente alterado; contagem 2.114 comuns por configuração.
+- [CI 48263871533](https://github.com/Wave-Universal-Studio/main/actions/runs/48263871533) no SHA final 530453d verde na tentativa 1: Debug 2.114/0 (2m10s988), Release 2.114/0 (2m11s664), 10 Explicit excluídos, restore `--locked-mode` auditado, 0 avisos.
 
 ### Imagem estéreo na cadeia de efeitos avançados (F10-I7)
 
