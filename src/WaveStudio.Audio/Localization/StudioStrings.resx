@@ -1566,6 +1566,27 @@ Saída: {2}{3}</value>
   <data name="AdvancedPreview.StereoImageNote" xml:space="preserve">
     <value>Só atua em áudio estéreo (com um canal a etapa fica de fora). Não é áudio 3D (HRTF).</value>
   </data>
+  <data name="AdvancedPreview.StereoWidth" xml:space="preserve">
+    <value>Largura estéreo (0 a 2)</value>
+  </data>
+  <data name="AdvancedPreview.NormalizeWidth" xml:space="preserve">
+    <value>Normalizar o pico da largura</value>
+  </data>
+  <data name="AdvancedPreview.InvertLeftPolarity" xml:space="preserve">
+    <value>Inverter polaridade da esquerda</value>
+  </data>
+  <data name="AdvancedPreview.InvertRightPolarity" xml:space="preserve">
+    <value>Inverter polaridade da direita</value>
+  </data>
+  <data name="AdvancedPreview.BassMono" xml:space="preserve">
+    <value>Graves em mono</value>
+  </data>
+  <data name="AdvancedPreview.BassMonoCrossover" xml:space="preserve">
+    <value>Corte dos graves mono (Hz)</value>
+  </data>
+  <data name="AdvancedPreview.StereoWidthNote" xml:space="preserve">
+    <value>Largura 0 deixa mono, 1 mantém a imagem e 2 dobra o lateral. Sem normalização, a largura acima de 1 pode aumentar o pico; os graves mono também podem, mesmo com ela. Ligue o limitador se precisar.</value>
+  </data>
   <data name="AdvancedPreview.Peak" xml:space="preserve">
     <value>Pico</value>
   </data>

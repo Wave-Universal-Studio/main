@@ -1568,6 +1568,27 @@ Salida: {2}{3}</value>
   <data name="AdvancedPreview.StereoImageNote" xml:space="preserve">
     <value>Solo actúa en audio estéreo (con un canal la etapa queda fuera). No es audio 3D (HRTF).</value>
   </data>
+  <data name="AdvancedPreview.StereoWidth" xml:space="preserve">
+    <value>Anchura estéreo (0 a 2)</value>
+  </data>
+  <data name="AdvancedPreview.NormalizeWidth" xml:space="preserve">
+    <value>Normalizar el pico de la anchura</value>
+  </data>
+  <data name="AdvancedPreview.InvertLeftPolarity" xml:space="preserve">
+    <value>Invertir polaridad izquierda</value>
+  </data>
+  <data name="AdvancedPreview.InvertRightPolarity" xml:space="preserve">
+    <value>Invertir polaridad derecha</value>
+  </data>
+  <data name="AdvancedPreview.BassMono" xml:space="preserve">
+    <value>Graves en mono</value>
+  </data>
+  <data name="AdvancedPreview.BassMonoCrossover" xml:space="preserve">
+    <value>Corte de graves mono (Hz)</value>
+  </data>
+  <data name="AdvancedPreview.StereoWidthNote" xml:space="preserve">
+    <value>Anchura 0 deja mono, 1 mantiene la imagen y 2 duplica el lateral. Sin normalización, la anchura por encima de 1 puede subir el pico; los graves mono también, incluso con ella. Activa el limitador si hace falta.</value>
+  </data>
   <data name="AdvancedPreview.Peak" xml:space="preserve">
     <value>Campana</value>
   </data>

@@ -1,5 +1,19 @@
 # Wave Studio — revisão técnica
 
+## 09/12/2026, 11h UTC — controles e preferência da largura estéreo e dos graves mono (F10-I10), [PR #128](https://github.com/Wave-Universal-Studio/main/pull/128) (Claude, nuvem)
+
+Revisão adversarial do próprio diff (mesmo agente que implementou; sem revisor independente nesta sessão). Escopo: `AdvancedEffectsPreferences` + `StereoWidthPreferences`/`StereoBassMonoPreferences`, `ValidateAdvancedEffectsShape` (parâmetro renomeado para `allowStereoFields`, settings e perfil portátil), controles novos na seção Imagem estéreo do `AdvancedPreviewPanel`, 7 chaves de texto × 3 idiomas e `StereoWidthBassMonoPreferencesTests`.
+
+- **Sem esquema novo, como na F10-I8:** campos omitidos no padrão (`JsonIgnore` `WhenWritingNull`), então arquivos com largura e graves mono no padrão são idênticos byte a byte aos de antes; esquemas 5–7 continuam proibidos de trazê-los.
+- **Campo presente nunca assume padrão em silêncio:** forma conferida antes da desserialização (objeto com todos os campos); nulo, lista, campo desconhecido, texto e fora da faixa (construtores DSP) são recusados por `IsValidationError`.
+- **Cadeia inalterada com as etapas inativas:** `ToDsp()` só passa `StereoWidth`/`StereoBassMono` quando `IsActive`; normalização desligada com largura 1 e corte alterado com graves mono desligados ficam só lembrados.
+- **Nada se perde no painel:** `CapturePreferences`, `LoadPreferences` e a importação de preset carregam as duas preferências; carregar não dispara `SettingsChanged`; cada controle novo dispara uma vez ao editar (testado). A normalização começa marcada, igual ao padrão DSP, para o painel recém-aberto continuar no padrão.
+- **Consumidores:** `HasEffects` inclui as duas etapas; a reprodução Personal em modo EQ gráfico usa `with { Equalizer = Off }` sobre o record e mantém as etapas; com um canal, `PreviewEffects` não as cria (F10-I9).
+
+- **Intermitência de tempo no Release (achado no CI):** o commit de código 1688626 passou nas duas configurações ([CI 48283135521](https://github.com/Wave-Universal-Studio/main/actions/runs/48283135521)), mas no commit seguinte, só de documentação (cd74722), o Release do [CI 48284048163](https://github.com/Wave-Universal-Studio/main/actions/runs/48284048163) falhou nas tentativas 1 e 2 com o mesmo `TimeoutException` de 20 s do `OnSta` em `StereoImagePreferencesTests.ImageControlsFitTheMinimumPreviewWidthInEveryLanguage` (2.195/1; Debug 2.196/0). Código idêntico ao que passou, então não é erro determinístico; a hipótese é disputa de CPU na fase paralela, o mesmo mecanismo documentado na PR #42: o painel ficou maior e a classe nova `StereoWidthBassMonoPreferencesTests` monta o painel três vezes (três idiomas) ao mesmo tempo que a classe da F10-I8. Correção no molde da PR #42: as duas classes entram na coleção serial `MainForm UI`; prazos, asserções e critérios não mudam. Não há dado de duração por teste (os artefatos do CI não são acessíveis deste ambiente), então a causa não está comprovada; se a falha voltar na coleção serial, tratar como possível lentidão real do painel e investigar.
+
+Resultado: sem problemas abertos no diff. Este ambiente não tem .NET; nada foi compilado ou testado localmente — a validação é o CI Windows x64.
+
 ## 09/12/2026, 10h UTC — largura estéreo e graves mono na cadeia de efeitos avançados (F10-I9), [PR #126](https://github.com/Wave-Universal-Studio/main/pull/126) (Claude, nuvem)
 
 Revisão adversarial do próprio diff (mesmo agente que implementou; sem revisor independente nesta sessão). Escopo: `ProcessFrame` extraído do laço do `Process` em `StereoWidthProcessor` e `StereoBassMonoFilter`, dois parâmetros opcionais no fim de `PreviewEffectsSettings`, duas etapas novas em `PreviewEffects` e `PreviewStereoWidthBassMonoTests`.

@@ -1568,6 +1568,27 @@ Output: {2}{3}</value>
   <data name="AdvancedPreview.StereoImageNote" xml:space="preserve">
     <value>Only acts on stereo audio (with one channel the stage is skipped). It is not 3D audio (HRTF).</value>
   </data>
+  <data name="AdvancedPreview.StereoWidth" xml:space="preserve">
+    <value>Stereo width (0 to 2)</value>
+  </data>
+  <data name="AdvancedPreview.NormalizeWidth" xml:space="preserve">
+    <value>Normalize width peak</value>
+  </data>
+  <data name="AdvancedPreview.InvertLeftPolarity" xml:space="preserve">
+    <value>Invert left polarity</value>
+  </data>
+  <data name="AdvancedPreview.InvertRightPolarity" xml:space="preserve">
+    <value>Invert right polarity</value>
+  </data>
+  <data name="AdvancedPreview.BassMono" xml:space="preserve">
+    <value>Mono bass</value>
+  </data>
+  <data name="AdvancedPreview.BassMonoCrossover" xml:space="preserve">
+    <value>Mono bass crossover (Hz)</value>
+  </data>
+  <data name="AdvancedPreview.StereoWidthNote" xml:space="preserve">
+    <value>Width 0 makes it mono, 1 keeps the image and 2 doubles the side. Without normalization, width above 1 can raise the peak; mono bass can too, even with it. Turn on the limiter if needed.</value>
+  </data>
   <data name="AdvancedPreview.Peak" xml:space="preserve">
     <value>Bell</value>
   </data>

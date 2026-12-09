@@ -87,8 +87,9 @@ internal static partial class SettingsJson
         if (number is not (1 or 2 or 3 or 4 or 5 or 6 or 7 or StudioSettings.CurrentVersion)) throw new NotSupportedException(StudioStrings.Get("StudioSettings.VersaoDeConfiguracaoIncompativelArquivo"));
         CheckDuplicateProperties(root);
         // Desde a v5 os efeitos avançados são gravados completos; a v5 continua validada antes de migrar.
-        // A imagem estéreo (F10-I8) é um campo opcional só da versão atual: as anteriores nunca a gravaram.
-        if (number >= 5) ValidateAdvancedEffectsShape(root, allowStereoImage: number == StudioSettings.CurrentVersion);
+        // A imagem estéreo (F10-I8), a largura estéreo e os graves mono (F10-I10) são campos opcionais só da
+        // versão atual: as anteriores nunca os gravaram.
+        if (number >= 5) ValidateAdvancedEffectsShape(root, allowStereoFields: number == StudioSettings.CurrentVersion);
         if (number < StudioSettings.CurrentVersion)
         {
             if (number < 3 && root.TryGetProperty("language", out _))
@@ -208,7 +209,7 @@ internal static partial class SettingsJson
         settings.Window?.Validate();
     }
 
-    private static void ValidateAdvancedEffectsShape(JsonElement root, bool allowStereoImage)
+    private static void ValidateAdvancedEffectsShape(JsonElement root, bool allowStereoFields)
     {
         // A v5 grava todos os campos. Campos omitidos não devem assumir os defaults dos construtores DSP.
         if (!root.TryGetProperty("advancedEffects", out var effects) || effects.ValueKind != JsonValueKind.Object ||
@@ -221,8 +222,15 @@ internal static partial class SettingsJson
             throw new InvalidDataException(StudioStrings.Get("StudioSettings.InvalidAdvancedEffects"));
         // A imagem estéreo pode faltar (equivale a tudo desligado), mas, quando presente, precisa ser um objeto
         // com todos os campos: um campo omitido não assume silenciosamente o padrão do construtor DSP.
-        if (effects.TryGetProperty("stereoImage", out var stereoImage) && (!allowStereoImage ||
+        if (effects.TryGetProperty("stereoImage", out var stereoImage) && (!allowStereoFields ||
                 !HasFields(stereoImage, "swapChannels", "crossfeedLevel", "crossfeedCutoffHz", "mono", "crossfeedDelayMicroseconds")))
+            throw new InvalidDataException(StudioStrings.Get("StudioSettings.InvalidAdvancedEffects"));
+        // Mesma regra para a largura estéreo e os graves mono (F10-I10).
+        if (effects.TryGetProperty("stereoWidth", out var stereoWidth) && (!allowStereoFields ||
+                !HasFields(stereoWidth, "width", "invertLeftPolarity", "invertRightPolarity", "normalize")))
+            throw new InvalidDataException(StudioStrings.Get("StudioSettings.InvalidAdvancedEffects"));
+        if (effects.TryGetProperty("stereoBassMono", out var stereoBassMono) && (!allowStereoFields ||
+                !HasFields(stereoBassMono, "enabled", "crossoverHz")))
             throw new InvalidDataException(StudioStrings.Get("StudioSettings.InvalidAdvancedEffects"));
 
         static bool HasFields(JsonElement element, params string[] fields) =>
