@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### Conferência do item 6 do roteiro (09/12/2026)
+
+- Só documentação: a lista do item 6 (efeitos de reprodução) em NEXT_TASK foi corrigida após conferência via REST — EFX-I1 a EFX-I13 integradas (#90–#100, #104, #106); a EFX-I2 ainda aparecia “em validação”. [CI da main `324358f` 48308546949](https://github.com/Wave-Universal-Studio/main/actions/runs/48308546949) verde na tentativa 1 (Debug e Release 2.196/0, 0 avisos).
+
 ### Montagem mais barata do painel avançado (09/12/2026)
 
 - A PR #131 foi integrada em `bc617f8`; CI da main [48305971640](https://github.com/Wave-Universal-Studio/main/actions/runs/48305971640) verde na tentativa 1 (Debug e Release 2.196/0, 0 avisos). SHA final fadc926 com CI 48304754735 verde.
