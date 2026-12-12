@@ -4,6 +4,7 @@
 
 ### Medição do custo do AdvancedPreviewPanel (CI-T5)
 
+- A PR #148 foi integrada em `20d44c2`; CI da main 49006151666 verde na tentativa 1 (Debug e Release 2.328/0, 0 avisos; Debug 3m33s, Release 2m22s). Medição na main: exibir 1.048 ms (Debug) e 772 ms (Release).
 - [PR #148](https://github.com/Wave-Universal-Studio/main/pull/148): teste comum `AdvancedPreviewCostMeasurementTests.ReportsBuildShowPaintAndDisposeCostPerPhase` (coleção serial `MainForm UI`) imprime, com o marcador `[medicao]`, o tempo de parede e o de CPU da thread STA por fase (construir, exibir, pintar, redimensionar, `Snapshot`, descartar); sem asserção de tempo. O passo "Resumir duração por coleção" do workflow extrai essas linhas do `<output>` do relatório XML v2. Primeira medição ([CI 49004740251](https://github.com/Wave-Universal-Studio/main/actions/runs/49004740251)): exibir ≈1,0 s em Release e ≈1,53 s em Debug, ≈81–83% do custo, todo em CPU da thread STA e igual nas rodadas fria e quentes. Testes, prazos e asserções existentes inalterados.
 
 ### Instabilidade de fakes WASAPI: falhas iniciais checadas após a janela (CI-T4)
