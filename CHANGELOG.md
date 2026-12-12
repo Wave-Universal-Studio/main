@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### Exceção do proprietário na falha de WaitForCut (CI-T10)
+
+- [PR #158](https://github.com/Wave-Universal-Studio/main/pull/158): `WasapiCheckpointTests` passa a registrar tipo, mensagem, thread e pilha das exceções (fora cancelamento) lançadas no contexto do teste `FakeOwnersReportNativeFrames...` e a incluí-las na falha de `WaitForCut`; prazo e asserções iguais, produção inalterada. [CI 49035258672](https://github.com/Wave-Universal-Studio/main/actions/runs/49035258672): Debug e Release 2.328/0, 0 avisos.
+
 ### Passadas PreferredSize da raiz por controle afetado (CI-T9)
 
 - A PR #156 foi integrada em `f101c66`; CI da main 49030411736 verde na tentativa 1 (Debug e Release 2.328/0, 0 avisos; Debug 5m01s, Release 2m06s). No CI 49031099934 da PR #157, `FakeOwnersReportNativeFrames...` falhou de novo no Debug; o diagnóstico CI-T7 mostrou `Failure=Capture` com `InvalidOperationException` na captura falsa antes do primeiro pacote.
