@@ -948,7 +948,7 @@ public sealed class WasapiSilentTests
 
     // Cópia da janela privada StartupDiscardWindow100ns de WasapiSilentSession (500 ms), usada só para classificar
     // a tentativa; a produção continua aplicando o próprio valor.
-    private const long StartupDiscardWindow100ns = 5_000_000;
+    internal const long StartupDiscardWindow100ns = 5_000_000;
     private const int WindowedAttempts = 3;
     private const int StartupDiscardAttempts = 3;
 
@@ -989,7 +989,7 @@ public sealed class WasapiSilentTests
     // pacote de inicialização dentro da janela não casa (atraso ≤ 500 ms); uma que atrase o dreno casa em todas as
     // tentativas e falha na última. Quando o caso injeta o carimbo (injectedQpc), exige-se exatamente esse carimbo em
     // vez de um carimbo posterior ao Start; o atraso continua medido por CheckedAt100ns, nunca pelo carimbo.
-    private static bool StartupPacketRejectedAfterRealWindow(WasapiSilentSnapshot result, Role input, ulong? injectedQpc = null) =>
+    internal static bool StartupPacketRejectedAfterRealWindow(WasapiSilentSnapshot result, Role input, ulong? injectedQpc = null) =>
         input.Started &&
         result.Completed && !result.ResourcesRetained &&
         result.Failure == "Capture" && !result.TransportObserved &&

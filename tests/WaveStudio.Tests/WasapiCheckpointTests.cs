@@ -264,49 +264,62 @@ public sealed class WasapiCheckpointTests
     [Fact]
     public async Task FakeOwnersReportNativeFramesAndActualOutputFifoWithoutChangingSilentRender()
     {
-        var route = WasapiContractTests.Route(inputRate: 44_100, outputRate: 48_000);
-        long generation = route.Capture.Endpoint.Generation;
-        var calls = new WasapiSilentTests.Calls(route);
-        calls.Input.PacketFrames = calls.Input.Capacity;
-        calls.Input.PacketLimit = 7;
-        calls.Input.StartupFlags = 3;
-        calls.Output.PaddingAfterStart = calls.Output.Capacity;
-        int drain = 0;
-        calls.Output.OnStep = step =>
+        // CI-T11: a pré-condição deste caso é de tempo real. O pacote de descontinuidade de inicialização precisa ser
+        // drenado dentro da janela real de produção (500 ms após o pedido de Start). No CI 49035800460 (CI-T10) o
+        // primeiro dreno da captura veio depois disso e a sessão falhou fechada com UnexpectedDiscontinuity, como a
+        // produção deve. Só essa assinatura exata, comprovada por StartupDrainedAfterRealWindow, torna a tentativa
+        // inconclusiva e permite repetir o cenário com objetos novos; a última tentativa e qualquer outro resultado
+        // seguem o diagnóstico e as asserções completas. Prazo de 3 s, janela de 500 ms, predicados e produção não mudam.
+        for (int attempt = 1; ; attempt++)
         {
-            if (step == "Padding" && Volatile.Read(ref drain) != 0) calls.Output.PaddingAfterStart = 0;
-        };
+            var route = WasapiContractTests.Route(inputRate: 44_100, outputRate: 48_000);
+            long generation = route.Capture.Endpoint.Generation;
+            var calls = new WasapiSilentTests.Calls(route);
+            calls.Input.PacketFrames = calls.Input.Capacity;
+            calls.Input.PacketLimit = 7;
+            calls.Input.StartupFlags = 3;
+            calls.Output.PaddingAfterStart = calls.Output.Capacity;
+            int drain = 0;
+            calls.Output.OnStep = step =>
+            {
+                if (step == "Padding" && Volatile.Read(ref drain) != 0) calls.Output.PaddingAfterStart = 0;
+            };
 
-        var guard = new TransportActivityGuard();
-        using var exceptions = new OwnerExceptionLog();
-        await using var session = new WasapiSilentSession(route, guard, calls.Open, observeCheckpoints: true);
-        var run = session.RunAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
-        var full = await WaitForCut(session, generation, cut => cut.Capture.Counts.PacketsAccepted == 6, run: run, exceptions: exceptions);
-        Assert.Equal(7L * calls.Input.Capacity, full.Capture.Counts.FramesReleased);
-        Assert.Equal(calls.Input.Capacity, full.Capture.Counts.StartupDiscardedFrames);
-        Assert.Equal(calls.Output.Capacity, full.Render.Counts.PrimedFrames);
-        Assert.Equal(0, full.Render.Counts.FifoFrames);
-        Assert.True(full.Capture.Counts.FifoAttemptedFrames > full.Capture.Counts.FramesAccepted);
-        Assert.True(full.Capture.Counts.FifoMissingFrames > 0);
-        Assert.Equal(full.Capture.Counts.FifoFrames, full.QueuedFrames);
+            var guard = new TransportActivityGuard();
+            using var exceptions = new OwnerExceptionLog();
+            await using var session = new WasapiSilentSession(route, guard, calls.Open, observeCheckpoints: true);
+            var run = session.RunAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            var maybeFull = await TryWaitForCut(session, generation, cut => cut.Capture.Counts.PacketsAccepted == 6, null, run, exceptions,
+                attempt < StartupAttempts ? snapshot => StartupDrainedAfterRealWindow(snapshot, calls.Input) : null,
+                string.Create(CultureInfo.InvariantCulture, $"tentativa={attempt}/{StartupAttempts}"));
+            if (maybeFull is not { } full) continue;
+            Assert.Equal(7L * calls.Input.Capacity, full.Capture.Counts.FramesReleased);
+            Assert.Equal(calls.Input.Capacity, full.Capture.Counts.StartupDiscardedFrames);
+            Assert.Equal(calls.Output.Capacity, full.Render.Counts.PrimedFrames);
+            Assert.Equal(0, full.Render.Counts.FifoFrames);
+            Assert.True(full.Capture.Counts.FifoAttemptedFrames > full.Capture.Counts.FramesAccepted);
+            Assert.True(full.Capture.Counts.FifoMissingFrames > 0);
+            Assert.Equal(full.Capture.Counts.FifoFrames, full.QueuedFrames);
 
-        Volatile.Write(ref drain, 1);
-        var empty = await WaitForCut(session, generation, cut => cut.Render.Counts.FifoMissingFrames > 0, full, run, exceptions);
-        Assert.Equal(0, empty.QueuedFrames);
-        Assert.Equal(full.QueuedFrames, empty.Render.Counts.FifoFrames);
-        Assert.Equal(empty.Render.Counts.FramesReleased,
-            empty.Render.Counts.FifoAttemptedFrames + empty.Render.Counts.PrimedFrames + empty.Render.Counts.PreTicketRenderFrames);
-        Assert.NotNull(empty.Mean);
-        session.RequestStop();
-        var stopped = await run;
+            Volatile.Write(ref drain, 1);
+            var empty = await WaitForCut(session, generation, cut => cut.Render.Counts.FifoMissingFrames > 0, full, run, exceptions);
+            Assert.Equal(0, empty.QueuedFrames);
+            Assert.Equal(full.QueuedFrames, empty.Render.Counts.FifoFrames);
+            Assert.Equal(empty.Render.Counts.FramesReleased,
+                empty.Render.Counts.FifoAttemptedFrames + empty.Render.Counts.PrimedFrames + empty.Render.Counts.PreTicketRenderFrames);
+            Assert.NotNull(empty.Mean);
+            session.RequestStop();
+            var stopped = await run;
 
-        Assert.True(stopped.Completed);
-        Assert.Null(stopped.Failure);
-        Assert.True(stopped.AlwaysSilent);
-        Assert.False(stopped.DriftControlEnabled);
-        Assert.Equal(WasapiCheckpointStatus.Inactive, session.ReadCheckpoint(generation, empty).Status);
-        using var lease = guard.TryAcquire(AudioActivity.NativePreparation);
-        Assert.NotNull(lease);
+            Assert.True(stopped.Completed);
+            Assert.Null(stopped.Failure);
+            Assert.True(stopped.AlwaysSilent);
+            Assert.False(stopped.DriftControlEnabled);
+            Assert.Equal(WasapiCheckpointStatus.Inactive, session.ReadCheckpoint(generation, empty).Status);
+            using var lease = guard.TryAcquire(AudioActivity.NativePreparation);
+            Assert.NotNull(lease);
+            return;
+        }
     }
 
     [Fact]
@@ -394,12 +407,36 @@ public sealed class WasapiCheckpointTests
         Assert.NotNull(lease);
     }
 
+    // Número de execuções do cenário permitido pelo CI-T11 (mesmo valor de StartupDiscardAttempts em WasapiSilentTests).
+    private const int StartupAttempts = 3;
+
+    // CI-T11: verdadeiro somente quando a sessão falhou fechada no próprio pacote de inicialização (primeiro e único
+    // adquirido, posição 0, com descontinuidade), rejeitado por UnexpectedDiscontinuity com ReleaseBuffer(0), sem nenhum
+    // pacote aceito ou descartado, e tanto a primeira aquisição do fake quanto a checagem da produção ocorreram mais de
+    // 500 ms depois do Start do fake. Reutiliza StartupPacketRejectedAfterRealWindow de WasapiSilentTests, que já exige
+    // a sessão concluída sem recursos retidos e Failure="Capture". O Start do fake ocorre depois de
+    // startRequested100ns na mesma thread, então medir a partir dele nunca superestima o atraso visto pela produção.
+    // Uma regressão sistemática que atrase o primeiro dreno casa em todas as tentativas e falha na última.
+    private static bool StartupDrainedAfterRealWindow(WasapiSilentSnapshot snapshot, WasapiSilentTests.Role input) =>
+        WasapiSilentTests.StartupPacketRejectedAfterRealWindow(snapshot, input) &&
+        input.FirstCaptureAcquiredAt != 0 &&
+        input.FirstCaptureAcquiredAt - input.StartTime > WasapiSilentTests.StartupDiscardWindow100ns;
+
     // CI-T7 (só diagnóstico): o prazo de 3 s, as leituras e as asserções são os mesmos de antes. Ao estourar o
     // prazo, a falha passa a informar a última Status, o último corte lido e, se a sessão já terminou, o resultado
     // dela, para separar lentidão sob disputa de CPU de parada da sessão. O cancelamento do próprio teste segue igual.
     private static async Task<WasapiCheckpoint> WaitForCut(WasapiSilentSession session, long generation,
         Func<WasapiCheckpoint, bool> ready, WasapiCheckpoint? baseline = null, Task<WasapiSilentSnapshot>? run = null,
-        OwnerExceptionLog? exceptions = null)
+        OwnerExceptionLog? exceptions = null) =>
+        await TryWaitForCut(session, generation, ready, baseline, run, exceptions, null, null)
+            ?? throw new UnreachableException("Sem classificador de tentativa inconclusiva, TryWaitForCut nunca devolve nulo.");
+
+    // Igual a WaitForCut, com o mesmo prazo de 3 s. CI-T11: só quando o prazo estoura, a sessão já terminou com sucesso
+    // e o classificador informado reconhece a assinatura inconclusiva, devolve nulo (registrando a evidência) em vez de
+    // falhar; sem classificador, ou em qualquer outro caso, falha com o mesmo diagnóstico de antes.
+    private static async Task<WasapiCheckpoint?> TryWaitForCut(WasapiSilentSession session, long generation,
+        Func<WasapiCheckpoint, bool> ready, WasapiCheckpoint? baseline, Task<WasapiSilentSnapshot>? run,
+        OwnerExceptionLog? exceptions, Func<WasapiSilentSnapshot, bool>? inconclusive, string? label)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(3));
@@ -428,7 +465,14 @@ public sealed class WasapiCheckpointTests
             }
             catch (OperationCanceledException) when (!TestContext.Current.CancellationToken.IsCancellationRequested)
             {
-                Assert.Fail(await DescribeTimeout(clock.Elapsed, reads, lastStatus, lastCut, run, exceptions));
+                string description = await DescribeTimeout(clock.Elapsed, reads, lastStatus, lastCut, run, exceptions);
+                if (inconclusive is not null && run is { IsCompletedSuccessfully: true } && inconclusive(await run))
+                {
+                    TestContext.Current.TestOutputHelper?.WriteLine(
+                        $"Tentativa inconclusiva (pacote de inicialização drenado fora da janela real; {label}): {description}");
+                    return null;
+                }
+                Assert.Fail((label is null ? "" : label + "; ") + description);
             }
         }
     }
