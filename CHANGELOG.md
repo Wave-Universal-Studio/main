@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### Decomposição da fase exibir do AdvancedPreviewPanel (CI-T6)
+
+- [PR #150](https://github.com/Wave-Universal-Studio/main/pull/150): `AdvancedPreviewCostMeasurementTests` divide `exibir` em `anexar` (`Controls.Add`) e `mostrar` (`Show`) e conta os eventos `Layout` e `HandleCreated` de cada subfase; sem asserção de tempo. [CI 49010794069](https://github.com/Wave-Universal-Studio/main/actions/runs/49010794069): `mostrar` ≈95% de `exibir` (Release 1.484 ms de CPU; 331 `Layout` e 179 handles), `anexar` 79 `Layout` e 0 handles.
+
 ### Medição do custo do AdvancedPreviewPanel (CI-T5)
 
 - A PR #148 foi integrada em `20d44c2`; CI da main 49006151666 verde na tentativa 1 (Debug e Release 2.328/0, 0 avisos; Debug 3m33s, Release 2m22s). Medição na main: exibir 1.048 ms (Debug) e 772 ms (Release).
