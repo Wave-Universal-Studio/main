@@ -4,6 +4,7 @@
 
 ### Instabilidade de fakes WASAPI: dreno tardio do pacote de inicialização (CI-T3)
 
+- A PR #144 foi integrada em `79bf75d`; CI da main 48993161619 verde na tentativa 1 (Debug e Release 2.327/0, 0 avisos; Debug 3m28s, Release 2m39s).
 - [PR #144](https://github.com/Wave-Universal-Studio/main/pull/144): `WasapiSilentTests.ASecondDiscontinuityFailsEvenInsideStartupWindow` e `DiscardsOnlyFirstMarkedPacketAndObservesSubsequentTransport` repetem com objetos novos (até 3 tentativas) somente quando a sessão falhou fechada porque o próprio pacote de inicialização foi drenado fora da janela real de 500 ms (causa comprovada da falha do CI 48986283851). A última tentativa e qualquer outro resultado seguem as asserções completas; a asserção de `TransportObserved` passa a imprimir evidência de tempo real. Produção, janela, prazos e critérios inalterados.
 
 ### Soma de tempo por classe no CI (CI-T2)
