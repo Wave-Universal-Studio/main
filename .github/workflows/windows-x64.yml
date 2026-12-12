@@ -103,6 +103,31 @@ jobs:
             }
           }
           $porColecao = $linhas | Sort-Object ParedeS -Descending | Select-Object -First 30
+          # Classe de cada caso: atributo "type" do XML v2; sem ele, o nome sem
+          # argumentos de teoria e sem o método.
+          function Get-Classe($no) {
+            $t = $no.GetAttribute('type')
+            if ([string]::IsNullOrWhiteSpace($t)) { $t = ($no.GetAttribute('name') -replace '\(.*$', '') -replace '\.[^.]*$', '' }
+            return ($t -replace '^WaveStudio\.Tests\.', '')
+          }
+          # Soma por classe dentro de cada coleção: separa as classes que dividem
+          # as coleções seriais ("MainForm UI" e "Synthetic engine measurement").
+          $classes = foreach ($c in $xml.SelectNodes('//collection')) {
+            $nomeColecao = $c.GetAttribute('name')
+            if ($nomeColecao -like 'Test collection for *') { $nomeColecao = '(própria)' }
+            foreach ($g in (@($c.SelectNodes('test')) | Group-Object { Get-Classe $_ })) {
+              $soma = 0.0
+              foreach ($caso in $g.Group) { $soma += Get-Segundos $caso }
+              [pscustomobject]@{
+                Classe = $g.Name
+                Colecao = $nomeColecao
+                Casos = $g.Count
+                SomaS = [math]::Round($soma, 1)
+                MediaS = [math]::Round($soma / [math]::Max(1, $g.Count), 2)
+              }
+            }
+          }
+          $porClasse = $classes | Sort-Object SomaS -Descending | Select-Object -First 30
           $lentos = $tests | ForEach-Object {
             [pscustomobject]@{ TempoS = [math]::Round((Get-Segundos $_), 2); Caso = $_.GetAttribute('name') }
           } | Sort-Object TempoS -Descending | Select-Object -First 30
@@ -111,11 +136,15 @@ jobs:
           Write-Output $cabecalho
           Write-Output '--- 30 coleções com maior duração de parede (início do 1º caso ao fim do último) ---'
           $porColecao | Format-Table -AutoSize | Out-String -Width 400 | Write-Output
+          Write-Output '--- 30 classes com maior soma de tempo (coleção "(própria)" = classe paralela) ---'
+          $porClasse | Format-Table -AutoSize | Out-String -Width 400 | Write-Output
           Write-Output '--- 30 casos mais lentos ---'
           $lentos | Format-Table -AutoSize | Out-String -Width 400 | Write-Output
           if ($env:GITHUB_STEP_SUMMARY) {
             $md = @("### $cabecalho", '', '| Coleção | Casos | Soma (s) | Parede (s) |', '|---|---:|---:|---:|')
             $md += $porColecao | ForEach-Object { "| $($_.Colecao -replace '\|', '/') | $($_.Casos) | $($_.SomaS) | $($_.ParedeS) |" }
+            $md += @('', '| Classe | Coleção | Casos | Soma (s) | Média (s) |', '|---|---|---:|---:|---:|')
+            $md += $porClasse | ForEach-Object { "| $($_.Classe -replace '\|', '/') | $($_.Colecao -replace '\|', '/') | $($_.Casos) | $($_.SomaS) | $($_.MediaS) |" }
             $md += @('', '| Caso | Tempo (s) |', '|---|---:|')
             $md += $lentos | ForEach-Object { "| $($_.Caso -replace '\|', '/') | $($_.TempoS) |" }
             $md -join "`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
