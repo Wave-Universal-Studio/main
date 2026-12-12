@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### Passadas de Layout por tipo e motivo no AdvancedPreviewPanel (CI-T8)
+
+- [PR #154](https://github.com/Wave-Universal-Studio/main/pull/154): `AdvancedPreviewCostMeasurementTests` passa a imprimir, por subfase, os eventos `Layout` agrupados pelo tipo do controle e por `AffectedProperty`; sem asserção de tempo. [CI 49023092916](https://github.com/Wave-Universal-Studio/main/actions/runs/49023092916): Debug e Release 2.328/0, 0 avisos (Debug na tentativa 2; tentativa 1 falhou só na instabilidade nova de `ClockDriftTests.ClockControlHasNoSteadyStateAllocationAndMeasuresCost`, 6.880 bytes alocados). Em `mostrar`, 251 de 331 passadas têm motivo `PreferredSize`; `Form` e `AdvancedPreviewPanel` refazem o layout 48 vezes cada.
+
 ### Diagnóstico do prazo de WaitForCut (CI-T7)
 
 - A PR #152 foi integrada em `d5c9c28`; CI da main 49018239962 verde na tentativa 1 (Debug e Release 2.328/0, 0 avisos; Debug 3m58s, Release 4m10s).
