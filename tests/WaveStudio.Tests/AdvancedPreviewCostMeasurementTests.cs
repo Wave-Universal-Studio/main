@@ -18,9 +18,10 @@ namespace WaveStudio.Tests;
 [Collection("MainForm UI")]
 public sealed class AdvancedPreviewCostMeasurementTests(ITestOutputHelper output)
 {
-    // Primeira rodada fria (JIT e criação de classes de janela) e duas quentes; poucas para não pesar
-    // na fase serial da regressão.
-    private const int Rounds = 3;
+    // Uma rodada: no commit 61e7dc4 (CI 49004740251) as três rodadas (1 fria, 2 quentes) deram o mesmo
+    // custo (Release ~1,24 s, Debug ~1,85 s cada), e cada rodada pesa na fase serial da regressão,
+    // cuja regressão Debug chegou a 4m52s nesse CI, com prazo global de 330 s.
+    private const int Rounds = 1;
 
     [Fact]
     public Task ReportsBuildShowPaintAndDisposeCostPerPhase() => PreferencesUiTests.OnSta(() =>
