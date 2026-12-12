@@ -9,6 +9,8 @@ internal sealed class AdvancedEffectsPreferences
     private readonly StereoImagePreferences stereoImage;
     private readonly StereoWidthPreferences stereoWidth;
     private readonly StereoBassMonoPreferences stereoBassMono;
+    private readonly PlaybackDelayPreferences delay;
+    private readonly PlaybackReverbPreferences reverb;
     public bool EqualizerEnabled => settings.Equalizer.Enabled;
     public double PreampDb => settings.Equalizer.PreampDb;
     public IReadOnlyList<ParametricFilterSettings> Filters => settings.Equalizer.Filters;
@@ -38,21 +40,37 @@ internal sealed class AdvancedEffectsPreferences
 
     internal StereoBassMonoPreferences BassMono => stereoBassMono;
 
+    // Delay e reverb (EFX-I15): campos opcionais do esquema 8 e do perfil portátil 1, no mesmo molde da
+    // imagem estéreo: omitidos no padrão e, quando presentes, com todos os campos.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PlaybackDelayPreferences? Delay => delay.IsDefault ? null : delay;
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PlaybackReverbPreferences? Reverb => reverb.IsDefault ? null : reverb;
+
+    // Mesmos ajustes para o código, nunca nulos (padrão: delay e reverb desligados).
+    internal PlaybackDelayPreferences DelayEffect => delay;
+
+    internal PlaybackReverbPreferences ReverbEffect => reverb;
+
     internal bool HasEffects => (EqualizerEnabled && (PreampDb != 0 || Filters.Any(filter => filter.IsActive))) ||
         (Compressor.Enabled && Compressor.Ratio > 1) || Limiter.Enabled || stereoImage.IsActive ||
-        stereoWidth.IsActive || stereoBassMono.IsActive;
+        stereoWidth.IsActive || stereoBassMono.IsActive || delay.IsActive || reverb.IsActive;
 
     internal AdvancedEffectsPreferences() : this(ParametricEqualizerSettings.Off, CompressorSettings.Off, LimiterSettings.Off) { }
 
     [JsonConstructor]
     public AdvancedEffectsPreferences(bool equalizerEnabled, double preampDb, IReadOnlyList<ParametricFilterSettings> filters,
         CompressorSettings compressor, LimiterSettings limiter, StereoImagePreferences? stereoImage = null,
-        StereoWidthPreferences? stereoWidth = null, StereoBassMonoPreferences? stereoBassMono = null)
-        : this(new(equalizerEnabled, filters, preampDb), compressor, limiter, stereoImage, stereoWidth, stereoBassMono) { }
+        StereoWidthPreferences? stereoWidth = null, StereoBassMonoPreferences? stereoBassMono = null,
+        PlaybackDelayPreferences? delay = null, PlaybackReverbPreferences? reverb = null)
+        : this(new(equalizerEnabled, filters, preampDb), compressor, limiter, stereoImage, stereoWidth, stereoBassMono,
+            delay, reverb) { }
 
     internal AdvancedEffectsPreferences(ParametricEqualizerSettings equalizer, CompressorSettings compressor, LimiterSettings limiter,
         StereoImagePreferences? stereoImage = null, StereoWidthPreferences? stereoWidth = null,
-        StereoBassMonoPreferences? stereoBassMono = null)
+        StereoBassMonoPreferences? stereoBassMono = null, PlaybackDelayPreferences? delay = null,
+        PlaybackReverbPreferences? reverb = null)
     {
         ArgumentNullException.ThrowIfNull(equalizer);
         ArgumentNullException.ThrowIfNull(compressor);
@@ -60,11 +78,14 @@ internal sealed class AdvancedEffectsPreferences
         this.stereoImage = stereoImage ?? new();
         this.stereoWidth = stereoWidth ?? new();
         this.stereoBassMono = stereoBassMono ?? new();
-        // A cadeia DSP só recebe cada etapa estéreo quando ela está ativa: inativas, a cadeia é a mesma de
-        // antes da F10-I8 e da F10-I10.
+        this.delay = delay ?? new();
+        this.reverb = reverb ?? new();
+        // A cadeia DSP só recebe cada etapa opcional quando ela está ativa: inativas, a cadeia é a mesma de
+        // antes da F10-I8, da F10-I10 e da EFX-I15.
         settings = new(equalizer, compressor, limiter, this.stereoImage.IsActive ? this.stereoImage.ToDsp() : null,
             this.stereoWidth.IsActive ? this.stereoWidth.ToDsp() : null,
-            this.stereoBassMono.IsActive ? this.stereoBassMono.ToDsp() : null);
+            this.stereoBassMono.IsActive ? this.stereoBassMono.ToDsp() : null,
+            this.delay.IsActive ? this.delay.ToDsp() : null, this.reverb.IsActive ? this.reverb.ToDsp() : null);
     }
 
     internal PreviewEffectsSettings ToDsp() => settings;
@@ -76,7 +97,7 @@ internal sealed class AdvancedEffectsPreferences
         Compressor.ReleaseMs == other.Compressor.ReleaseMs && Limiter.Enabled == other.Limiter.Enabled &&
         Limiter.CeilingDb == other.Limiter.CeilingDb && Limiter.ReleaseMs == other.Limiter.ReleaseMs &&
         stereoImage.SameAs(other.stereoImage) && stereoWidth.SameAs(other.stereoWidth) &&
-        stereoBassMono.SameAs(other.stereoBassMono);
+        stereoBassMono.SameAs(other.stereoBassMono) && delay.SameAs(other.delay) && reverb.SameAs(other.reverb);
 }
 
 // Preferências da imagem estéreo de reprodução (F10-I8): troca L/R, crossfeed (nível, corte e atraso) e
@@ -183,4 +204,102 @@ internal sealed class StereoBassMonoPreferences
     internal StereoBassMonoSettings ToDsp() => settings;
 
     internal bool SameAs(StereoBassMonoPreferences other) => Enabled == other.Enabled && CrossoverHz == other.CrossoverHz;
+}
+
+// Preferências do delay de reprodução (EFX-I15): liga/desliga, tempo, realimentação, mix, damping opcional
+// e ping-pong, sobre PlaybackDelaySettings (EFX-I1/EFX-I2). Desligado por padrão, com os padrões DSP. O
+// damping da DSP é opcional (nulo = sem filtro); aqui ele vira um liga/desliga mais o corte, que é lembrado
+// e validado mesmo desligado, para o arquivo nunca ter nulo e o usuário não perder o ajuste ao desligar.
+internal sealed class PlaybackDelayPreferences
+{
+    // Corte inicial do damping quando o usuário o liga pela primeira vez (dentro de 500 Hz a 10 kHz).
+    internal const double DefaultDampingHz = 4000;
+
+    private readonly PlaybackDelaySettings settings;
+    public bool Enabled => settings.Enabled;
+    public double DelayMs => settings.DelayMs;
+    public double Feedback => settings.Feedback;
+    public double Mix => settings.Mix;
+    public bool DampingEnabled => settings.DampingHz is not null;
+    public double DampingHz { get; }
+    public bool PingPong => settings.PingPong;
+    internal bool IsActive => settings.IsActive;
+
+    // Igual ao padrão em todos os campos: nesse caso o campo não é gravado.
+    internal bool IsDefault => SameAs(Default);
+
+    private static readonly PlaybackDelayPreferences Default = new();
+
+    internal PlaybackDelayPreferences() : this(PlaybackDelaySettings.Off, DefaultDampingHz) { }
+
+    [JsonConstructor]
+    public PlaybackDelayPreferences(bool enabled, double delayMs, double feedback, double mix, bool dampingEnabled,
+        double dampingHz, bool pingPong)
+        : this(new PlaybackDelaySettings(enabled, delayMs, feedback, mix, dampingEnabled ? dampingHz : null, pingPong),
+            dampingHz) { }
+
+    private PlaybackDelayPreferences(PlaybackDelaySettings settings, double dampingHz)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        PreviewDsp.ValidateRange(dampingHz, PlaybackDelaySettings.MinimumDampingHz, PlaybackDelaySettings.MaximumDampingHz,
+            nameof(dampingHz));
+        this.settings = settings;
+        DampingHz = dampingHz;
+    }
+
+    internal PlaybackDelaySettings ToDsp() => settings;
+
+    internal bool SameAs(PlaybackDelayPreferences other) =>
+        Enabled == other.Enabled && DelayMs == other.DelayMs && Feedback == other.Feedback && Mix == other.Mix &&
+        DampingEnabled == other.DampingEnabled && DampingHz == other.DampingHz && PingPong == other.PingPong;
+}
+
+// Preferências do reverb de reprodução (EFX-I15): liga/desliga, pré-atraso, tamanho do ambiente, decaimento,
+// damping opcional da cauda, equilíbrio reflexões/cauda e mix, sobre PlaybackReverbSettings (EFX-I5).
+// Desligado por padrão, com os padrões DSP; o damping segue a mesma regra do delay (liga/desliga + corte
+// lembrado e validado mesmo desligado).
+internal sealed class PlaybackReverbPreferences
+{
+    // Corte inicial do damping quando o usuário o liga pela primeira vez (dentro de 500 Hz a 10 kHz).
+    internal const double DefaultDampingHz = 4000;
+
+    private readonly PlaybackReverbSettings settings;
+    public bool Enabled => settings.Enabled;
+    public double PreDelayMs => settings.PreDelayMs;
+    public double RoomSize => settings.RoomSize;
+    public double DecaySeconds => settings.DecaySeconds;
+    public bool DampingEnabled => settings.DampingHz is not null;
+    public double DampingHz { get; }
+    public double TailBalance => settings.TailBalance;
+    public double Mix => settings.Mix;
+    internal bool IsActive => settings.IsActive;
+
+    // Igual ao padrão em todos os campos: nesse caso o campo não é gravado.
+    internal bool IsDefault => SameAs(Default);
+
+    private static readonly PlaybackReverbPreferences Default = new();
+
+    internal PlaybackReverbPreferences() : this(PlaybackReverbSettings.Off, DefaultDampingHz) { }
+
+    [JsonConstructor]
+    public PlaybackReverbPreferences(bool enabled, double preDelayMs, double roomSize, double decaySeconds,
+        bool dampingEnabled, double dampingHz, double tailBalance, double mix)
+        : this(new PlaybackReverbSettings(enabled, preDelayMs, roomSize, decaySeconds, dampingEnabled ? dampingHz : null,
+            tailBalance, mix), dampingHz) { }
+
+    private PlaybackReverbPreferences(PlaybackReverbSettings settings, double dampingHz)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        PreviewDsp.ValidateRange(dampingHz, PlaybackReverbTailSettings.MinimumDampingHz,
+            PlaybackReverbTailSettings.MaximumDampingHz, nameof(dampingHz));
+        this.settings = settings;
+        DampingHz = dampingHz;
+    }
+
+    internal PlaybackReverbSettings ToDsp() => settings;
+
+    internal bool SameAs(PlaybackReverbPreferences other) =>
+        Enabled == other.Enabled && PreDelayMs == other.PreDelayMs && RoomSize == other.RoomSize &&
+        DecaySeconds == other.DecaySeconds && DampingEnabled == other.DampingEnabled && DampingHz == other.DampingHz &&
+        TailBalance == other.TailBalance && Mix == other.Mix;
 }

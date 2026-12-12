@@ -1589,6 +1589,57 @@ Output: {2}{3}</value>
   <data name="AdvancedPreview.StereoWidthNote" xml:space="preserve">
     <value>Width 0 makes it mono, 1 keeps the image and 2 doubles the side. Without normalization, width above 1 can raise the peak; mono bass can too, even with it. Turn on the limiter if needed.</value>
   </data>
+  <data name="AdvancedPreview.Ambience" xml:space="preserve">
+    <value>Ambience (delay and reverb)</value>
+  </data>
+  <data name="AdvancedPreview.EnableDelay" xml:space="preserve">
+    <value>Enable delay</value>
+  </data>
+  <data name="AdvancedPreview.DelayTime" xml:space="preserve">
+    <value>Delay time (ms)</value>
+  </data>
+  <data name="AdvancedPreview.DelayFeedback" xml:space="preserve">
+    <value>Feedback (0 to 0.9)</value>
+  </data>
+  <data name="AdvancedPreview.DelayMix" xml:space="preserve">
+    <value>Delay mix (0 to 1)</value>
+  </data>
+  <data name="AdvancedPreview.DelayDamping" xml:space="preserve">
+    <value>Damp repeats</value>
+  </data>
+  <data name="AdvancedPreview.DelayDampingFrequency" xml:space="preserve">
+    <value>Delay damping cutoff (Hz)</value>
+  </data>
+  <data name="AdvancedPreview.DelayPingPong" xml:space="preserve">
+    <value>Ping-pong (alternate left and right)</value>
+  </data>
+  <data name="AdvancedPreview.EnableReverb" xml:space="preserve">
+    <value>Enable reverb</value>
+  </data>
+  <data name="AdvancedPreview.ReverbPreDelay" xml:space="preserve">
+    <value>Pre-delay (ms)</value>
+  </data>
+  <data name="AdvancedPreview.ReverbRoomSize" xml:space="preserve">
+    <value>Room size (0.5 to 2)</value>
+  </data>
+  <data name="AdvancedPreview.ReverbDecay" xml:space="preserve">
+    <value>Decay (s)</value>
+  </data>
+  <data name="AdvancedPreview.ReverbDamping" xml:space="preserve">
+    <value>Damp the tail</value>
+  </data>
+  <data name="AdvancedPreview.ReverbDampingFrequency" xml:space="preserve">
+    <value>Reverb damping cutoff (Hz)</value>
+  </data>
+  <data name="AdvancedPreview.ReverbTailBalance" xml:space="preserve">
+    <value>Reflections/tail (0 to 1)</value>
+  </data>
+  <data name="AdvancedPreview.ReverbMix" xml:space="preserve">
+    <value>Reverb mix (0 to 1)</value>
+  </data>
+  <data name="AdvancedPreview.AmbienceNote" xml:space="preserve">
+    <value>Delay and reverb work on mono or stereo audio; with one channel, ping-pong becomes a plain delay. High feedback, mix or decay can raise the peak a lot. Turn on the limiter if needed.</value>
+  </data>
   <data name="AdvancedPreview.Peak" xml:space="preserve">
     <value>Bell</value>
   </data>

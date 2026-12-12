@@ -5,6 +5,13 @@ using static WaveStudio.Tests.MicrophoneTestUiTests;
 
 namespace WaveStudio.Tests;
 
+// Na coleção serial "MainForm UI" (EFX-I15): os testes montam o painel do teste de microfone com o painel
+// avançado, que passou de ≈115 para ≈160 controles com a seção Ambiente (delay e reverb). No CI 48970333582
+// (Release, PR #136) as três linhas de ParametricResponseUiTests estouraram o prazo de 20 s do OnSta na fase
+// paralela, como no CI 48288093632 de 09/12 (que também pegou MicrophoneTestUiTests e EqualizerPreviewUiTests
+// no Pump de 8 s). Prazos, asserções e critérios não mudam; os prazos seguem valendo como guarda contra
+// travamento real da UI.
+[Collection("MainForm UI")]
 public sealed class EqualizerPreviewUiTests
 {
     [Fact]

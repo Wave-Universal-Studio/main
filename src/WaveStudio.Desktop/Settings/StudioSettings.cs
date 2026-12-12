@@ -87,9 +87,9 @@ internal static partial class SettingsJson
         if (number is not (1 or 2 or 3 or 4 or 5 or 6 or 7 or StudioSettings.CurrentVersion)) throw new NotSupportedException(StudioStrings.Get("StudioSettings.VersaoDeConfiguracaoIncompativelArquivo"));
         CheckDuplicateProperties(root);
         // Desde a v5 os efeitos avançados são gravados completos; a v5 continua validada antes de migrar.
-        // A imagem estéreo (F10-I8), a largura estéreo e os graves mono (F10-I10) são campos opcionais só da
-        // versão atual: as anteriores nunca os gravaram.
-        if (number >= 5) ValidateAdvancedEffectsShape(root, allowStereoFields: number == StudioSettings.CurrentVersion);
+        // A imagem estéreo (F10-I8), a largura estéreo e os graves mono (F10-I10), o delay e o reverb
+        // (EFX-I15) são campos opcionais só da versão atual: as anteriores nunca os gravaram.
+        if (number >= 5) ValidateAdvancedEffectsShape(root, allowOptionalFields: number == StudioSettings.CurrentVersion);
         if (number < StudioSettings.CurrentVersion)
         {
             if (number < 3 && root.TryGetProperty("language", out _))
@@ -209,7 +209,7 @@ internal static partial class SettingsJson
         settings.Window?.Validate();
     }
 
-    private static void ValidateAdvancedEffectsShape(JsonElement root, bool allowStereoFields)
+    private static void ValidateAdvancedEffectsShape(JsonElement root, bool allowOptionalFields)
     {
         // A v5 grava todos os campos. Campos omitidos não devem assumir os defaults dos construtores DSP.
         if (!root.TryGetProperty("advancedEffects", out var effects) || effects.ValueKind != JsonValueKind.Object ||
@@ -222,15 +222,23 @@ internal static partial class SettingsJson
             throw new InvalidDataException(StudioStrings.Get("StudioSettings.InvalidAdvancedEffects"));
         // A imagem estéreo pode faltar (equivale a tudo desligado), mas, quando presente, precisa ser um objeto
         // com todos os campos: um campo omitido não assume silenciosamente o padrão do construtor DSP.
-        if (effects.TryGetProperty("stereoImage", out var stereoImage) && (!allowStereoFields ||
+        if (effects.TryGetProperty("stereoImage", out var stereoImage) && (!allowOptionalFields ||
                 !HasFields(stereoImage, "swapChannels", "crossfeedLevel", "crossfeedCutoffHz", "mono", "crossfeedDelayMicroseconds")))
             throw new InvalidDataException(StudioStrings.Get("StudioSettings.InvalidAdvancedEffects"));
         // Mesma regra para a largura estéreo e os graves mono (F10-I10).
-        if (effects.TryGetProperty("stereoWidth", out var stereoWidth) && (!allowStereoFields ||
+        if (effects.TryGetProperty("stereoWidth", out var stereoWidth) && (!allowOptionalFields ||
                 !HasFields(stereoWidth, "width", "invertLeftPolarity", "invertRightPolarity", "normalize")))
             throw new InvalidDataException(StudioStrings.Get("StudioSettings.InvalidAdvancedEffects"));
-        if (effects.TryGetProperty("stereoBassMono", out var stereoBassMono) && (!allowStereoFields ||
+        if (effects.TryGetProperty("stereoBassMono", out var stereoBassMono) && (!allowOptionalFields ||
                 !HasFields(stereoBassMono, "enabled", "crossoverHz")))
+            throw new InvalidDataException(StudioStrings.Get("StudioSettings.InvalidAdvancedEffects"));
+        // E para o delay e o reverb (EFX-I15): o damping é gravado como liga/desliga mais o corte, sem nulo.
+        if (effects.TryGetProperty("delay", out var delay) && (!allowOptionalFields ||
+                !HasFields(delay, "enabled", "delayMs", "feedback", "mix", "dampingEnabled", "dampingHz", "pingPong")))
+            throw new InvalidDataException(StudioStrings.Get("StudioSettings.InvalidAdvancedEffects"));
+        if (effects.TryGetProperty("reverb", out var reverb) && (!allowOptionalFields ||
+                !HasFields(reverb, "enabled", "preDelayMs", "roomSize", "decaySeconds", "dampingEnabled", "dampingHz",
+                    "tailBalance", "mix")))
             throw new InvalidDataException(StudioStrings.Get("StudioSettings.InvalidAdvancedEffects"));
 
         static bool HasFields(JsonElement element, params string[] fields) =>
