@@ -45,10 +45,22 @@ public sealed class AdvancedPreviewCostMeasurementTests(ITestOutputHelper output
             var host = new Form { ClientSize = new Size(720, 560), ShowInTaskbar = false, Opacity = 0 };
             try
             {
+                // CI-T6: "exibir" continua sendo a soma de anexar + mostrar (comparável ao CI-T5) e passa a
+                // ser decomposto, com a contagem de eventos Layout e HandleCreated do formulário, do painel e
+                // de todos os descendentes em cada subfase. Os contadores só observam; não mudam o layout.
+                var counters = new PhaseCounters(host, panel);
                 probe = Probe.Start();
+                var subphase = Probe.Start();
                 host.Controls.Add(panel);
+                phases.Add(subphase.Stop("anexar"));
+                string attachCounts = counters.TakeAndReset("anexar");
+                subphase = Probe.Start();
                 host.Show();
+                phases.Add(subphase.Stop("mostrar"));
+                string showCounts = counters.TakeAndReset("mostrar");
                 phases.Add(probe.Stop("exibir"));
+                phases.Add(attachCounts);
+                phases.Add(showCounts);
 
                 // Refresh invalida o formulário com os filhos e pinta de forma síncrona (WM_PAINT).
                 probe = Probe.Start();
@@ -80,6 +92,32 @@ public sealed class AdvancedPreviewCostMeasurementTests(ITestOutputHelper output
         }
         return Task.CompletedTask;
     });
+
+    // Conta, sem interferir, os eventos Layout (passadas de layout iniciadas) e HandleCreated (janelas
+    // Win32 criadas) do formulário, do painel e de todos os descendentes existentes no momento da criação.
+    private sealed class PhaseCounters
+    {
+        private int layouts;
+        private int handles;
+
+        public PhaseCounters(Form host, Control panel)
+        {
+            foreach (var control in new Control[] { host, panel }.Concat(PreferencesUiTests.Descendants(panel)))
+            {
+                control.Layout += (_, _) => layouts++;
+                control.HandleCreated += (_, _) => handles++;
+            }
+        }
+
+        public string TakeAndReset(string phase)
+        {
+            string result = string.Create(CultureInfo.InvariantCulture,
+                $"layouts_{phase}={layouts}; handles_{phase}={handles}");
+            layouts = 0;
+            handles = 0;
+            return result;
+        }
+    }
 
     private readonly struct Probe
     {
