@@ -140,6 +140,19 @@ jobs:
           $porClasse | Format-Table -AutoSize | Out-String -Width 400 | Write-Output
           Write-Output '--- 30 casos mais lentos ---'
           $lentos | Format-Table -AutoSize | Out-String -Width 400 | Write-Output
+          # Linhas "[medicao]" que testes de medição escrevem na própria saída
+          # (elemento <output> do caso no XML v2), como o custo do AdvancedPreviewPanel.
+          $medicoes = foreach ($caso in $tests) {
+            $saida = $caso.SelectSingleNode('output')
+            if ($null -eq $saida) { continue }
+            foreach ($linha in ($saida.InnerText -split "`r?`n")) {
+              if ($linha -like '*`[medicao`]*') { $linha.Trim() }
+            }
+          }
+          $medicoes = @($medicoes)
+          Write-Output '--- Medições impressas pelos testes (marcador [medicao]) ---'
+          if ($medicoes.Count -eq 0) { Write-Output 'Nenhuma linha [medicao] no relatório.' }
+          else { $medicoes | Write-Output }
           if ($env:GITHUB_STEP_SUMMARY) {
             $md = @("### $cabecalho", '', '| Coleção | Casos | Soma (s) | Parede (s) |', '|---|---:|---:|---:|')
             $md += $porColecao | ForEach-Object { "| $($_.Colecao -replace '\|', '/') | $($_.Casos) | $($_.SomaS) | $($_.ParedeS) |" }
@@ -147,6 +160,9 @@ jobs:
             $md += $porClasse | ForEach-Object { "| $($_.Classe -replace '\|', '/') | $($_.Colecao -replace '\|', '/') | $($_.Casos) | $($_.SomaS) | $($_.MediaS) |" }
             $md += @('', '| Caso | Tempo (s) |', '|---|---:|')
             $md += $lentos | ForEach-Object { "| $($_.Caso -replace '\|', '/') | $($_.TempoS) |" }
+            $md += @('', 'Medições impressas pelos testes (marcador [medicao]):', '', '```')
+            if ($medicoes.Count -eq 0) { $md += 'Nenhuma linha [medicao] no relatório.' } else { $md += $medicoes }
+            $md += '```'
             $md -join "`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           }
       - name: Arquivar diagnósticos
