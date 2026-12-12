@@ -4,6 +4,7 @@
 
 ### Exceção do proprietário na falha de WaitForCut (CI-T10)
 
+- A PR #158 foi integrada em `6191808`; CI da main 49037514619 verde na tentativa 1 (Debug e Release 2.328/0, 0 avisos; Debug 4m51s, Release 4m13s).
 - [PR #158](https://github.com/Wave-Universal-Studio/main/pull/158): `WasapiCheckpointTests` passa a registrar tipo, mensagem, thread e pilha das exceções (fora cancelamento) lançadas no contexto do teste `FakeOwnersReportNativeFrames...` e a incluí-las na falha de `WaitForCut`; prazo e asserções iguais, produção inalterada. [CI 49035258672](https://github.com/Wave-Universal-Studio/main/actions/runs/49035258672): Debug e Release 2.328/0, 0 avisos.
 - Primeira pilha capturada ([CI 49035800460](https://github.com/Wave-Universal-Studio/main/actions/runs/49035800460), Debug): `UnexpectedDiscontinuity` no primeiro pacote da captura falsa, rejeitado porque o primeiro dreno ocorreu mais de 500 ms após o `Start` (atraso do runner; produção falhou fechada como previsto).
 
