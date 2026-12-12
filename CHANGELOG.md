@@ -4,6 +4,7 @@
 
 ### Soma de tempo por classe no CI (CI-T2)
 
+- A PR #142 foi integrada em `3c0b59d`; CI da main 48987283269 verde na tentativa 1 (Debug e Release 2.327/0, 0 avisos; Debug 3m27s, Release 2m09s).
 - [PR #142](https://github.com/Wave-Universal-Studio/main/pull/142): o passo **Resumir duração por coleção** do workflow **Testes Windows x64** passa a imprimir também as 30 classes com maior soma de tempo (coleção, casos, soma e média por caso), para separar as 16 classes da coleção serial `MainForm UI`. Só medição (`continue-on-error`); nenhum teste, asserção, prazo, semente ou filtro foi alterado.
 - Primeira medição (CI 48986283851, commit b34e8c9): as classes que montam o `AdvancedPreviewPanel` concentram o custo (em Release, `ParametricPresetImportUiTests` 34,0 s em 17 casos, `AdvancedPreviewUiTests` 3,97 s/caso; na `MainForm UI`, `StereoWidthBassMonoPreferencesTests` 13,0 s e `DelayReverbPreferencesTests` 10,6 s). O Release desse run teve uma falha intermitente nova, sem relação com o diff, em `WasapiSilentTests.ASecondDiscontinuityFailsEvenInsideStartupWindow(3, 3)`.
 
