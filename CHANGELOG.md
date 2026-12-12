@@ -2,6 +2,12 @@
 
 ## Em desenvolvimento
 
+### Virtual bass e normalização de loudness na cadeia de efeitos avançados (EFX-I16)
+
+- [PR #138](https://github.com/Wave-Universal-Studio/main/pull/138): `PreviewEffectsSettings` ganha os parâmetros opcionais `VirtualBass` (`VirtualBassSettings?`) e `Loudness` (`LoudnessNormalizerSettings?`), nulos por padrão (`HasVirtualBass`/`HasLoudness` só com a etapa ligada). `PreviewEffects` aplica o **virtual bass logo depois do equalizador** (antes do delay e do reverb, para que repetições e ambiente já levem os harmônicos) e a **normalização de loudness depois do compressor**, antes do nível e do limitador, em mono ou estéreo, quadro a quadro no buffer alocado no construtor. O teto próprio da normalização segura o pico do ganho que ela aplica; `LoudnessLimitedFrames` conta os quadros em que ele agiu. **Nenhum chamador liga as etapas ainda**: o comportamento do app não muda.
+- **Limitações:** sem UI, persistência nem perfil portátil; a cadeia é recriada a cada reprodução e a cada publicação ao vivo, então o integrado recomeça e o primeiro ajuste só vem depois de ≈3,3 s de sinal (um clipe curto de prévia pode terminar sem ajuste); o teto com lookahead (EFX-I12/I13) ainda não entra na cadeia porque atrasa a saída e precisa de compensação de latência.
+- Testes: 30 casos novos em `PreviewVirtualBassLoudnessTests` (etapas ausentes ou desligadas mantêm a cadeia desligada; cadeia só com o virtual bass igual ao `VirtualBass` sozinho, bit a bit, em 16 casos, e só com a normalização igual ao `LoudnessNormalizer` sozinho em 8 casos de 4,5 s com ajuste real para cima e para baixo, mono/estéreo × 44,1/48 kHz, com contagem de inválidas; etapas desligadas deixando a cadeia existente bit a bit igual; composição completa igual à montada à mão; teto da normalização segurando o pico sem o limitador final; cadeia ao vivo com o virtual bass desde o primeiro pacote).
+
 ### Controles e preferência do delay e do reverb (EFX-I15)
 
 - A PR #136 foi integrada em `785857a`; CI da main 48971365135 verde na tentativa 1 (Debug e Release 2.297/0, 0 avisos; Debug em 4m42s, acompanhar).
