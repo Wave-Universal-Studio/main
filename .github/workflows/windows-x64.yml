@@ -61,7 +61,65 @@ jobs:
         run: |
           $diagnostics = Join-Path $env:RUNNER_TEMP 'wavestudio-diagnostics'
           New-Item -ItemType Directory -Path $diagnostics -Force | Out-Null
-          dotnet test --solution WaveStudio.slnx -c ${{ matrix.configuration }} --no-build -- --culture pt-BR --explicit off --seed ${{ matrix.seed }} --timeout 330s --long-running 10 --diagnostic --diagnostic-output-directory "$diagnostics"
+          dotnet test --solution WaveStudio.slnx -c ${{ matrix.configuration }} --no-build -- --culture pt-BR --explicit off --seed ${{ matrix.seed }} --timeout 330s --long-running 10 --diagnostic --diagnostic-output-directory "$diagnostics" --results-directory "$diagnostics" --report-xunit-xml --report-xunit-xml-filename wavestudio-tempos.xml
+      - name: Resumir duração por coleção
+        # Só medição: lê o relatório XML v2 do xUnit e imprime no log e no
+        # resumo do job a duração por coleção e os casos mais lentos. Não
+        # altera testes, prazos nem o resultado do job (continue-on-error).
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $inv = [System.Globalization.CultureInfo]::InvariantCulture
+          $report = Join-Path (Join-Path $env:RUNNER_TEMP 'wavestudio-diagnostics') 'wavestudio-tempos.xml'
+          if (-not (Test-Path $report)) {
+            Write-Output "Relatório de tempos ausente ($report); a regressão pode ter sido interrompida antes do fim."
+            exit 0
+          }
+          [xml]$xml = Get-Content -LiteralPath $report -Raw
+          # GetAttribute evita o conflito do adaptador XML do PowerShell entre o
+          # atributo "name" e a propriedade .NET Name do elemento.
+          function Get-Segundos($no) {
+            $t = $no.GetAttribute('time')
+            if ([string]::IsNullOrWhiteSpace($t)) { return 0.0 }
+            return [double][decimal]::Parse($t, $inv)
+          }
+          $tests = @($xml.SelectNodes('//collection/test'))
+          $linhas = foreach ($c in $xml.SelectNodes('//collection')) {
+            $casos = @($c.SelectNodes('test'))
+            $inicios = @($casos | ForEach-Object { $_.GetAttribute('start-rtf') } | Where-Object { $_ } | ForEach-Object { [DateTimeOffset]::Parse($_, $inv).UtcTicks })
+            $fins = @($casos | ForEach-Object { $_.GetAttribute('finish-rtf') } | Where-Object { $_ } | ForEach-Object { [DateTimeOffset]::Parse($_, $inv).UtcTicks })
+            $parede = 0.0
+            if ($inicios.Count -gt 0 -and $fins.Count -gt 0) {
+              $parede = [TimeSpan]::FromTicks(($fins | Measure-Object -Maximum).Maximum - ($inicios | Measure-Object -Minimum).Minimum).TotalSeconds
+            }
+            $soma = 0.0
+            foreach ($caso in $casos) { $soma += Get-Segundos $caso }
+            [pscustomobject]@{
+              Colecao = $c.GetAttribute('name')
+              Casos = $casos.Count
+              SomaS = [math]::Round($soma, 1)
+              ParedeS = [math]::Round($parede, 1)
+            }
+          }
+          $porColecao = $linhas | Sort-Object ParedeS -Descending | Select-Object -First 30
+          $lentos = $tests | ForEach-Object {
+            [pscustomobject]@{ TempoS = [math]::Round((Get-Segundos $_), 2); Caso = $_.GetAttribute('name') }
+          } | Sort-Object TempoS -Descending | Select-Object -First 30
+          $assembly = $xml.SelectSingleNode('//assembly')
+          $cabecalho = "Duração por coleção (${{ matrix.configuration }}): $($tests.Count) casos no relatório; tempo do assembly $($assembly.GetAttribute('time')) s."
+          Write-Output $cabecalho
+          Write-Output '--- 30 coleções com maior duração de parede (início do 1º caso ao fim do último) ---'
+          $porColecao | Format-Table -AutoSize | Out-String -Width 400 | Write-Output
+          Write-Output '--- 30 casos mais lentos ---'
+          $lentos | Format-Table -AutoSize | Out-String -Width 400 | Write-Output
+          if ($env:GITHUB_STEP_SUMMARY) {
+            $md = @("### $cabecalho", '', '| Coleção | Casos | Soma (s) | Parede (s) |', '|---|---:|---:|---:|')
+            $md += $porColecao | ForEach-Object { "| $($_.Colecao -replace '\|', '/') | $($_.Casos) | $($_.SomaS) | $($_.ParedeS) |" }
+            $md += @('', '| Caso | Tempo (s) |', '|---|---:|')
+            $md += $lentos | ForEach-Object { "| $($_.Caso -replace '\|', '/') | $($_.TempoS) |" }
+            $md -join "`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          }
       - name: Arquivar diagnósticos
         if: always()
         uses: actions/upload-artifact@v7

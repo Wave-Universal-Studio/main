@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### Medição da duração por coleção no CI (CI-T1)
+
+- O workflow **Testes Windows x64** gera o relatório XML v2 do xUnit (`--report-xunit-xml`, `wavestudio-tempos.xml`, arquivado com os diagnósticos) e um passo novo, só de medição (`continue-on-error`), imprime no log e no resumo do job as 30 coleções com maior duração de parede e os 30 casos mais lentos. Nenhum teste, asserção, prazo, semente ou filtro foi alterado. Motivo: Debug da `main` entre 4m00s e 4m48s, perto do prazo global de 330 s.
+
 ### Virtual bass e normalização de loudness na cadeia de efeitos avançados (EFX-I16)
 
 - A PR #138 foi integrada em `7c9d5d0`; CI da main 48976336418 verde só na tentativa 3 (Debug e Release 2.327/0, 0 avisos; tentativas 1 e 2 do Debug com uma falha intermitente cada em testes de fakes WASAPI, uma delas nova; Debug entre 4m00s e 4m48s, perto do prazo de 330 s).
