@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Globalization;
 using WaveStudio.Audio.Engine;
 using Xunit;
 
@@ -277,7 +279,7 @@ public sealed class WasapiCheckpointTests
         var guard = new TransportActivityGuard();
         await using var session = new WasapiSilentSession(route, guard, calls.Open, observeCheckpoints: true);
         var run = session.RunAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
-        var full = await WaitForCut(session, generation, cut => cut.Capture.Counts.PacketsAccepted == 6);
+        var full = await WaitForCut(session, generation, cut => cut.Capture.Counts.PacketsAccepted == 6, run: run);
         Assert.Equal(7L * calls.Input.Capacity, full.Capture.Counts.FramesReleased);
         Assert.Equal(calls.Input.Capacity, full.Capture.Counts.StartupDiscardedFrames);
         Assert.Equal(calls.Output.Capacity, full.Render.Counts.PrimedFrames);
@@ -287,7 +289,7 @@ public sealed class WasapiCheckpointTests
         Assert.Equal(full.Capture.Counts.FifoFrames, full.QueuedFrames);
 
         Volatile.Write(ref drain, 1);
-        var empty = await WaitForCut(session, generation, cut => cut.Render.Counts.FifoMissingFrames > 0, full);
+        var empty = await WaitForCut(session, generation, cut => cut.Render.Counts.FifoMissingFrames > 0, full, run);
         Assert.Equal(0, empty.QueuedFrames);
         Assert.Equal(full.QueuedFrames, empty.Render.Counts.FifoFrames);
         Assert.Equal(empty.Render.Counts.FramesReleased,
@@ -390,22 +392,63 @@ public sealed class WasapiCheckpointTests
         Assert.NotNull(lease);
     }
 
+    // CI-T7 (só diagnóstico): o prazo de 3 s, as leituras e as asserções são os mesmos de antes. Ao estourar o
+    // prazo, a falha passa a informar a última Status, o último corte lido e, se a sessão já terminou, o resultado
+    // dela, para separar lentidão sob disputa de CPU de parada da sessão. O cancelamento do próprio teste segue igual.
     private static async Task<WasapiCheckpoint> WaitForCut(WasapiSilentSession session, long generation,
-        Func<WasapiCheckpoint, bool> ready, WasapiCheckpoint? baseline = null)
+        Func<WasapiCheckpoint, bool> ready, WasapiCheckpoint? baseline = null, Task<WasapiSilentSnapshot>? run = null)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(3));
+        var clock = Stopwatch.StartNew();
+        int reads = 0;
+        var lastStatus = WasapiCheckpointStatus.Disabled;
+        WasapiCheckpoint? lastCut = null;
         while (true)
         {
             var attempt = session.ReadCheckpoint(generation, baseline);
-            if (attempt.Checkpoint is { } cut && ready(cut)) return cut;
+            reads++;
+            lastStatus = attempt.Status;
+            if (attempt.Checkpoint is { } cut)
+            {
+                if (ready(cut)) return cut;
+                lastCut = cut;
+            }
             Assert.Contains(attempt.Status, new[]
             {
                 WasapiCheckpointStatus.Available, WasapiCheckpointStatus.Inactive,
                 WasapiCheckpointStatus.OwnerUnconfirmed, WasapiCheckpointStatus.OwnerBusy
             });
-            await Task.Delay(1, timeout.Token);
+            try
+            {
+                await Task.Delay(1, timeout.Token);
+            }
+            catch (OperationCanceledException) when (!TestContext.Current.CancellationToken.IsCancellationRequested)
+            {
+                Assert.Fail(await DescribeTimeout(clock.Elapsed, reads, lastStatus, lastCut, run));
+            }
         }
+    }
+
+    private static async Task<string> DescribeTimeout(TimeSpan elapsed, int reads, WasapiCheckpointStatus lastStatus,
+        WasapiCheckpoint? lastCut, Task<WasapiSilentSnapshot>? run)
+    {
+        string cut = lastCut is null
+            ? "nenhum corte lido"
+            : string.Create(CultureInfo.InvariantCulture,
+                $"último corte Cut100ns={lastCut.Cut100ns}, QueuedFrames={lastCut.QueuedFrames}, Captura #{lastCut.Capture.Sequence} {lastCut.Capture.Counts}, Render #{lastCut.Render.Sequence} {lastCut.Render.Counts}");
+        string session;
+        if (run is null) session = "sessão não informada";
+        else if (!run.IsCompleted) session = "sessão ainda em execução";
+        else if (run.IsCompletedSuccessfully)
+        {
+            var snapshot = await run;
+            session = string.Create(CultureInfo.InvariantCulture,
+                $"sessão terminada: Completed={snapshot.Completed}, DurationReached={snapshot.DurationReached}, Failure={snapshot.Failure ?? "null"}, HResult={snapshot.HResult?.ToString(CultureInfo.InvariantCulture) ?? "null"}, Captura.Error={snapshot.Capture.Error ?? "null"}, Render.Error={snapshot.Playback.Error ?? "null"}");
+        }
+        else session = "sessão terminada com " + (run.IsCanceled ? "cancelamento" : run.Exception?.GetBaseException().ToString() ?? "falha sem exceção");
+        return string.Create(CultureInfo.InvariantCulture,
+            $"WaitForCut estourou o prazo de 3 s após {elapsed.TotalMilliseconds:F0} ms e {reads} leituras; última Status={lastStatus}; {cut}; {session}.");
     }
 
     private sealed class Fixture
