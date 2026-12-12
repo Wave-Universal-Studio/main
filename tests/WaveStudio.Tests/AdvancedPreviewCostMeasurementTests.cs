@@ -1,0 +1,115 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using WaveStudio.Desktop;
+using Xunit;
+
+namespace WaveStudio.Tests;
+
+// CI-T5: só medição do custo de construir e exibir o AdvancedPreviewPanel. Em Release, as classes que
+// montam o painel somaram de 2 a 13 s por caso (CI 48987283269), sem que se soubesse se o custo é do
+// próprio painel ou da disputa de CPU no runner. Este teste roda na coleção serial "MainForm UI" (fora
+// da fase paralela) e imprime, por fase, o tempo de parede e o tempo de CPU da própria thread STA
+// (GetThreadTimes: usuário + núcleo; o trabalho feito por outros processos, como DWM, não entra).
+// Não há asserção de tempo nem prazo novo: as asserções só confirmam que o painel foi montado e que o
+// relógio de CPU da thread pôde ser lido. As linhas com o marcador [medicao] são extraídas do relatório
+// XML pelo passo "Resumir duração por coleção" do workflow.
+[Collection("MainForm UI")]
+public sealed class AdvancedPreviewCostMeasurementTests(ITestOutputHelper output)
+{
+    // Primeira rodada fria (JIT e criação de classes de janela) e duas quentes; poucas para não pesar
+    // na fase serial da regressão.
+    private const int Rounds = 3;
+
+    [Fact]
+    public Task ReportsBuildShowPaintAndDisposeCostPerPhase() => PreferencesUiTests.OnSta(() =>
+    {
+        string configuration = typeof(AdvancedPreviewCostMeasurementTests).Assembly
+            .GetCustomAttribute<AssemblyConfigurationAttribute>()!.Configuration;
+        output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"[medicao] AdvancedPreviewPanel configuracao={configuration}; nucleos={Environment.ProcessorCount}; rodadas={Rounds}; unidade=ms (parede/cpu da thread STA)"));
+        for (int round = 1; round <= Rounds; round++)
+        {
+            var phases = new List<string>();
+            var total = Probe.Start();
+
+            var probe = Probe.Start();
+            var panel = new AdvancedPreviewPanel();
+            phases.Add(probe.Stop("construir"));
+            int controls = PreferencesUiTests.Descendants(panel).Count();
+
+            var host = new Form { ClientSize = new Size(720, 560), ShowInTaskbar = false, Opacity = 0 };
+            try
+            {
+                probe = Probe.Start();
+                host.Controls.Add(panel);
+                host.Show();
+                phases.Add(probe.Stop("exibir"));
+
+                // Refresh invalida o formulário com os filhos e pinta de forma síncrona (WM_PAINT).
+                probe = Probe.Start();
+                host.Refresh();
+                phases.Add(probe.Stop("pintar"));
+
+                // A largura mínima do pré-visualizador, como em ControlsFitTheMinimumPreviewWidth.
+                probe = Probe.Start();
+                host.ClientSize = new Size(480, 620);
+                host.Refresh();
+                phases.Add(probe.Stop("redimensionar"));
+
+                probe = Probe.Start();
+                var snapshot = panel.Snapshot();
+                phases.Add(probe.Stop("snapshot"));
+                Assert.False(snapshot.Equalizer.Enabled);
+                Assert.True(controls > 0);
+            }
+            finally
+            {
+                var disposing = Probe.Start();
+                host.Dispose();
+                panel.Dispose();
+                phases.Add(disposing.Stop("descartar"));
+            }
+            phases.Add(total.Stop("total"));
+            output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"[medicao] AdvancedPreviewPanel rodada={round}; controles={controls}; {string.Join("; ", phases)}"));
+        }
+        return Task.CompletedTask;
+    });
+
+    private readonly struct Probe
+    {
+        private readonly long wallStart;
+        private readonly long cpuStart100ns;
+
+        private Probe(long wallStart, long cpuStart100ns)
+        {
+            this.wallStart = wallStart;
+            this.cpuStart100ns = cpuStart100ns;
+        }
+
+        public static Probe Start() => new(Stopwatch.GetTimestamp(), ThreadCpu100ns());
+
+        public string Stop(string phase)
+        {
+            double wall = Stopwatch.GetElapsedTime(wallStart).TotalMilliseconds;
+            double cpu = (ThreadCpu100ns() - cpuStart100ns) / 10_000.0;
+            return string.Create(CultureInfo.InvariantCulture, $"{phase}={wall:F1}/{cpu:F1}");
+        }
+
+        private static long ThreadCpu100ns()
+        {
+            Assert.True(GetThreadTimes(GetCurrentThread(), out _, out _, out long kernel, out long user),
+                "GetThreadTimes falhou ao ler o tempo de CPU da thread STA.");
+            return kernel + user;
+        }
+    }
+
+    [DllImport("kernel32.dll", ExactSpelling = true)]
+    private static extern nint GetCurrentThread();
+
+    [DllImport("kernel32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetThreadTimes(nint thread, out long creationTime, out long exitTime, out long kernelTime, out long userTime);
+}
