@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.ExceptionServices;
 using WaveStudio.Audio.Engine;
 using Xunit;
 
@@ -277,9 +278,10 @@ public sealed class WasapiCheckpointTests
         };
 
         var guard = new TransportActivityGuard();
+        using var exceptions = new OwnerExceptionLog();
         await using var session = new WasapiSilentSession(route, guard, calls.Open, observeCheckpoints: true);
         var run = session.RunAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
-        var full = await WaitForCut(session, generation, cut => cut.Capture.Counts.PacketsAccepted == 6, run: run);
+        var full = await WaitForCut(session, generation, cut => cut.Capture.Counts.PacketsAccepted == 6, run: run, exceptions: exceptions);
         Assert.Equal(7L * calls.Input.Capacity, full.Capture.Counts.FramesReleased);
         Assert.Equal(calls.Input.Capacity, full.Capture.Counts.StartupDiscardedFrames);
         Assert.Equal(calls.Output.Capacity, full.Render.Counts.PrimedFrames);
@@ -289,7 +291,7 @@ public sealed class WasapiCheckpointTests
         Assert.Equal(full.Capture.Counts.FifoFrames, full.QueuedFrames);
 
         Volatile.Write(ref drain, 1);
-        var empty = await WaitForCut(session, generation, cut => cut.Render.Counts.FifoMissingFrames > 0, full, run);
+        var empty = await WaitForCut(session, generation, cut => cut.Render.Counts.FifoMissingFrames > 0, full, run, exceptions);
         Assert.Equal(0, empty.QueuedFrames);
         Assert.Equal(full.QueuedFrames, empty.Render.Counts.FifoFrames);
         Assert.Equal(empty.Render.Counts.FramesReleased,
@@ -396,7 +398,8 @@ public sealed class WasapiCheckpointTests
     // prazo, a falha passa a informar a última Status, o último corte lido e, se a sessão já terminou, o resultado
     // dela, para separar lentidão sob disputa de CPU de parada da sessão. O cancelamento do próprio teste segue igual.
     private static async Task<WasapiCheckpoint> WaitForCut(WasapiSilentSession session, long generation,
-        Func<WasapiCheckpoint, bool> ready, WasapiCheckpoint? baseline = null, Task<WasapiSilentSnapshot>? run = null)
+        Func<WasapiCheckpoint, bool> ready, WasapiCheckpoint? baseline = null, Task<WasapiSilentSnapshot>? run = null,
+        OwnerExceptionLog? exceptions = null)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(3));
@@ -425,13 +428,13 @@ public sealed class WasapiCheckpointTests
             }
             catch (OperationCanceledException) when (!TestContext.Current.CancellationToken.IsCancellationRequested)
             {
-                Assert.Fail(await DescribeTimeout(clock.Elapsed, reads, lastStatus, lastCut, run));
+                Assert.Fail(await DescribeTimeout(clock.Elapsed, reads, lastStatus, lastCut, run, exceptions));
             }
         }
     }
 
     private static async Task<string> DescribeTimeout(TimeSpan elapsed, int reads, WasapiCheckpointStatus lastStatus,
-        WasapiCheckpoint? lastCut, Task<WasapiSilentSnapshot>? run)
+        WasapiCheckpoint? lastCut, Task<WasapiSilentSnapshot>? run, OwnerExceptionLog? exceptions)
     {
         string cut = lastCut is null
             ? "nenhum corte lido"
@@ -444,11 +447,73 @@ public sealed class WasapiCheckpointTests
         {
             var snapshot = await run;
             session = string.Create(CultureInfo.InvariantCulture,
-                $"sessão terminada: Completed={snapshot.Completed}, DurationReached={snapshot.DurationReached}, Failure={snapshot.Failure ?? "null"}, HResult={snapshot.HResult?.ToString(CultureInfo.InvariantCulture) ?? "null"}, Captura.Error={snapshot.Capture.Error ?? "null"}, Render.Error={snapshot.Playback.Error ?? "null"}");
+                $"sessão terminada: Completed={snapshot.Completed}, DurationReached={snapshot.DurationReached}, Failure={snapshot.Failure ?? "null"}, HResult={snapshot.HResult?.ToString(CultureInfo.InvariantCulture) ?? "null"}, Captura.Error={snapshot.Capture.Error ?? "null"}, Render.Error={snapshot.Playback.Error ?? "null"}, Captura: StartAttempted={snapshot.Capture.StartAttempted}, Started={snapshot.Capture.Started}, PacketsAcquired={snapshot.Capture.PacketsAcquired}, Padding={snapshot.Capture.Padding}, CapacityFrames={snapshot.Capture.CapacityFrames}, CaptureTiming={snapshot.Capture.CaptureTiming?.ToString() ?? "null"}, PacketRejection={snapshot.Capture.PacketRejection?.ToString() ?? "null"}; Render: StartAttempted={snapshot.Playback.StartAttempted}, Started={snapshot.Playback.Started}, PacketsAcquired={snapshot.Playback.PacketsAcquired}");
         }
         else session = "sessão terminada com " + (run.IsCanceled ? "cancelamento" : run.Exception?.GetBaseException().ToString() ?? "falha sem exceção");
         return string.Create(CultureInfo.InvariantCulture,
-            $"WaitForCut estourou o prazo de 3 s após {elapsed.TotalMilliseconds:F0} ms e {reads} leituras; última Status={lastStatus}; {cut}; {session}.");
+            $"WaitForCut estourou o prazo de 3 s após {elapsed.TotalMilliseconds:F0} ms e {reads} leituras; última Status={lastStatus}; {cut}; {session}; {exceptions?.Describe() ?? "exceções não observadas"}.");
+    }
+
+    // CI-T10 (só diagnóstico): o CI 49031099934 mostrou a sessão terminada com Captura.Error=InvalidOperationException,
+    // mas a produção guarda só o nome do tipo. Este registro, ativo apenas neste teste, observa as exceções de primeira
+    // chance lançadas no contexto de execução do teste, que flui para as threads proprietárias criadas por RunAsync, e
+    // guarda tipo, mensagem, thread e pilha completa no ponto do lançamento. Não captura, não trata e não altera nenhuma
+    // exceção; prazo, predicados e asserções seguem iguais. OperationCanceledException fica de fora por ser a parada normal.
+    private sealed class OwnerExceptionLog : IDisposable
+    {
+        private const int Limit = 4;
+        private static readonly AsyncLocal<OwnerExceptionLog?> Current = new();
+        [ThreadStatic] private static bool inHandler;
+        private readonly object gate = new();
+        private readonly List<string> entries = [];
+        private int total;
+
+        public OwnerExceptionLog()
+        {
+            Current.Value = this;
+            AppDomain.CurrentDomain.FirstChanceException += Observe;
+        }
+
+        private void Observe(object? sender, FirstChanceExceptionEventArgs args)
+        {
+            if (inHandler || !ReferenceEquals(Current.Value, this) || args.Exception is OperationCanceledException) return;
+            inHandler = true;
+            try
+            {
+                string entry = string.Create(CultureInfo.InvariantCulture,
+                    $"{args.Exception.GetType().FullName}: {args.Exception.Message} [thread {Environment.CurrentManagedThreadId} '{Thread.CurrentThread.Name ?? "sem nome"}'] pilha: {new StackTrace(1, true)}");
+                lock (gate)
+                {
+                    total++;
+                    if (entries.Count < Limit) entries.Add(entry);
+                }
+            }
+            catch
+            {
+                // O diagnóstico nunca pode interferir na exceção observada nem no teste.
+            }
+            finally
+            {
+                inHandler = false;
+            }
+        }
+
+        public string Describe()
+        {
+            lock (gate)
+            {
+                return total == 0
+                    ? "nenhuma exceção (fora cancelamento) observada no contexto do teste"
+                    : string.Create(CultureInfo.InvariantCulture,
+                        $"{total} exceção(ões) observada(s) no contexto do teste (até {Limit} listadas): {string.Join(" || ", entries)}");
+            }
+        }
+
+        public void Dispose()
+        {
+            AppDomain.CurrentDomain.FirstChanceException -= Observe;
+            Current.Value = null;
+        }
     }
 
     private sealed class Fixture
