@@ -7,11 +7,13 @@ using Xunit;
 
 namespace WaveStudio.Tests;
 
-// CI-T5: só medição do custo de construir e exibir o AdvancedPreviewPanel. Em Release, as classes que
-// montam o painel somaram de 2 a 13 s por caso (CI 48987283269), sem que se soubesse se o custo é do
-// próprio painel ou da disputa de CPU no runner. Este teste roda na coleção serial "MainForm UI" (fora
-// da fase paralela) e imprime, por fase, o tempo de parede e o tempo de CPU da própria thread STA
-// (GetThreadTimes: usuário + núcleo; o trabalho feito por outros processos, como DWM, não entra).
+// CI-T5: só medição do custo de construir e exibir o AdvancedPreviewPanel. No Release do CI 48987283269
+// as classes que montam o painel estavam entre as mais caras (AdvancedPreviewUiTests ≈4 s por caso na
+// fase paralela; StereoWidthBassMonoPreferencesTests e DelayReverbPreferencesTests 13,0 s e 10,6 s
+// somados na "MainForm UI"), sem que se soubesse se o custo é do próprio painel ou da disputa de CPU no
+// runner. Este teste roda na coleção serial "MainForm UI" (fora da fase paralela) e imprime, por fase,
+// o tempo de parede e o tempo de CPU da própria thread STA (GetThreadTimes: usuário + núcleo, com
+// granularidade do tique do agendador, ≈15,6 ms; o trabalho de outros processos, como DWM, não entra).
 // Não há asserção de tempo nem prazo novo: as asserções só confirmam que o painel foi montado e que o
 // relógio de CPU da thread pôde ser lido. As linhas com o marcador [medicao] são extraídas do relatório
 // XML pelo passo "Resumir duração por coleção" do workflow.
