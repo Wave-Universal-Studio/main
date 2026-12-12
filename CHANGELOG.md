@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### Passadas PreferredSize da raiz por controle afetado (CI-T9)
+
+- [PR #156](https://github.com/Wave-Universal-Studio/main/pull/156): `AdvancedPreviewCostMeasurementTests` passa a agrupar as passadas `PreferredSize` do `Form` e do `AdvancedPreviewPanel` pelo tipo de `AffectedControl`; sem asserção de tempo. [CI 49029108873](https://github.com/Wave-Universal-Studio/main/actions/runs/49029108873): Debug e Release 2.328/0, 0 avisos. Em `mostrar`: `Form>AdvancedPreviewPanel:47`, `AdvancedPreviewPanel>TableLayoutPanel:46`.
+
 ### Passadas de Layout por tipo e motivo no AdvancedPreviewPanel (CI-T8)
 
 - A PR #154 foi integrada em `0ca6a64`; CI da main 49024893439 verde na tentativa 1 (Debug e Release 2.328/0, 0 avisos; Debug 3m29s, Release 2m00s).
