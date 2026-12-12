@@ -1,5 +1,18 @@
 # Wave Studio — revisão técnica
 
+## 12/12/2026, 12h40 UTC — virtual bass e normalização de loudness na cadeia de efeitos avançados (EFX-I16), [PR #138](https://github.com/Wave-Universal-Studio/main/pull/138) (Claude, nuvem)
+
+Revisão adversarial do próprio diff (mesmo agente que implementou; sem revisor independente nesta sessão). Escopo: parâmetros opcionais `VirtualBass` e `Loudness` no fim de `PreviewEffectsSettings`, etapas novas em `PreviewEffects` e `PreviewVirtualBassLoudnessTests`. `VirtualBass` e `LoudnessNormalizer` não mudaram.
+
+- **Sem mudança de comportamento no app:** nenhum chamador de produção passa `VirtualBass` ou `Loudness`; preferências, perfis, backup e perfil portátil não mudaram. Com as etapas nulas ou desligadas (mesmo com ajustes fora do padrão), a cadeia é a mesma (testado bit a bit com EQ, compressor, limitador, imagem e delay ligados, em mono e estéreo).
+- **Ativação:** `HasVirtualBass`/`HasLoudness` usam só `Enabled`, porque o virtual bass ligado sempre soma harmônicos (−24 dB ainda é ganho diferente de zero) e a normalização ligada sempre mede e mantém o teto.
+- **Quadro a quadro igual ao bloco:** o `VirtualBass` só guarda estados de biquads; o `LoudnessNormalizer` já processa o medidor, o contador de sub-blocos, o ganho e o `PeakLimiter` quadro a quadro dentro do `Process`. Os testes comparam bit a bit com os processadores sozinhos em bloco (24 combinações) e com a composição completa montada à mão (4,5 s estéreo, com a normalização de fato ajustando o ganho).
+- **Ordem e pico:** o virtual bass soma os mesmos harmônicos nos dois canais a partir do central, então os graves mono (que só filtram o lateral) não os mudam; ele pode subir o pico e fica antes da dinâmica. A normalização fica depois do compressor e antes do nível; o teto próprio dela segura o pico do ganho aplicado mesmo sem o limitador final (testado: seno levado a +11 dB com teto de −6 dBFS, nenhuma amostra acima do teto). Sem limitador, continuam as proteções de cada caminho (corte em ±1 na prévia, normalização do pico do quadro ao vivo).
+- **Tempo real:** os processadores (inclusive o histograma do medidor de loudness) são criados com a cadeia, na thread de controle (`Publish`); o processamento não aloca. Cada publicação ao vivo recria a normalização e zera o integrado (limitação registrada no código e no CHANGELOG; a UI futura deve pesar isso).
+- **Testes:** as asserções por amostra só montam a mensagem na falha, para não pesar na duração da suíte com trechos longos (até 432.000 amostras).
+
+Resultado: sem problemas abertos no diff. [CI 48975092478](https://github.com/Wave-Universal-Studio/main/actions/runs/48975092478) do commit de código 89d2631 verde na tentativa 1: Debug 2.327/0 (4m42s886), Release 2.327/0 (2m00s494), 10 Explicit excluídos, restore `--locked-mode` auditado, 0 avisos. O Debug repetiu os 4m42s da `main` `785857a` (ainda abaixo do prazo global de 330 s e sem teste acima de 10 s no aviso `--long-running`); acompanhar. Este ambiente não tem .NET; nada foi compilado ou testado localmente.
+
 ## 12/12/2026, 11h30 UTC — controles e preferência do delay e do reverb (EFX-I15), [PR #136](https://github.com/Wave-Universal-Studio/main/pull/136) (Claude, nuvem)
 
 Revisão adversarial do próprio diff (mesmo agente que implementou; sem revisor independente nesta sessão). Escopo: `PlaybackDelayPreferences`/`PlaybackReverbPreferences` e os campos novos de `AdvancedEffectsPreferences`, `ValidateAdvancedEffectsShape`, seção Ambiente do `AdvancedPreviewPanel`, textos e `DelayReverbPreferencesTests`. A DSP não mudou.
