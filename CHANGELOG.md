@@ -4,6 +4,7 @@
 
 ### Diagnóstico do prazo de WaitForCut (CI-T7)
 
+- A PR #152 foi integrada em `d5c9c28`; CI da main 49018239962 verde na tentativa 1 (Debug e Release 2.328/0, 0 avisos; Debug 3m58s, Release 4m10s).
 - [PR #152](https://github.com/Wave-Universal-Studio/main/pull/152): `WasapiCheckpointTests.WaitForCut` mantém o prazo de 3 s e as asserções e, ao estourá-lo, falha informando a última `Status`, o último corte lido e o estado da sessão. [CI 49017007539](https://github.com/Wave-Universal-Studio/main/actions/runs/49017007539): Debug e Release 2.328/0, 0 avisos.
 
 ### Decomposição da fase exibir do AdvancedPreviewPanel (CI-T6)
