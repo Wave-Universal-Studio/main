@@ -313,27 +313,43 @@ public sealed class WasapiSilentTests
     [InlineData(3u, true)]
     public async Task DiscardsOnlyFirstMarkedPacketAndObservesSubsequentTransport(uint flags, bool afterEmpty)
     {
-        var route = WasapiContractTests.Route();
-        var calls = new Calls(route);
-        calls.Input.StartupFlags = flags;
-        calls.Input.NullData = flags == 3;
-        calls.Input.EmptyBeforeFirst = afterEmpty;
-        calls.Input.PacketFrames = 480;
-        await using var session = new WasapiSilentSession(route, new(), calls.Open);
+        // Pré-condição de tempo real: o pacote de descontinuidade de inicialização precisa ser drenado dentro da janela
+        // real de produção (500 ms). Só a assinatura comprovada por StartupPacketRejectedAfterRealWindow torna a
+        // tentativa inconclusiva e permite repetir com objetos novos; a última tentativa e qualquer outro resultado
+        // seguem as asserções completas. A falha intermitente do CI 48987826429 (TransportObserved falso, sem mais
+        // dados) ainda não tem causa comprovada: a mensagem de evidência abaixo serve para identificá-la se voltar.
+        // Janela, prazos, critérios e produção não mudam.
+        for (int attempt = 1; ; attempt++)
+        {
+            var route = WasapiContractTests.Route();
+            var calls = new Calls(route);
+            calls.Input.StartupFlags = flags;
+            calls.Input.NullData = flags == 3;
+            calls.Input.EmptyBeforeFirst = afterEmpty;
+            calls.Input.PacketFrames = 480;
+            await using var session = new WasapiSilentSession(route, new(), calls.Open);
 
-        var result = await session.RunAsync(TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken);
+            var result = await session.RunAsync(TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken);
 
-        Assert.True(result.TransportObserved);
-        Assert.Equal(1, result.Capture.StartupDiscardedPackets);
-        Assert.Equal(480, result.Capture.StartupDiscardedFrames);
-        Assert.Equal(flags, result.Capture.StartupDiscardFlags);
-        Assert.Equal(flags | 2, result.Capture.PacketFlags);
-        Assert.True(result.Capture.StartupDiscardQpc100ns > 0);
-        Assert.Equal(result.Capture.PacketsAccepted + 1, result.Capture.PacketsReleased);
-        Assert.Equal(result.Capture.FramesAccepted + 480, result.Capture.FramesReleased);
-        Assert.Equal(result.Capture.PacketsReleased, calls.Input.CaptureReleases.Count);
-        Assert.All(calls.Input.CaptureReleases, frames => Assert.Equal(480u, frames));
-        Assert.InRange(result.ProducedFrames + result.DroppedFrames, 1, result.Capture.FramesAccepted);
+            string evidence = StartupEvidence(attempt, result, calls);
+            if (attempt < StartupDiscardAttempts && StartupPacketRejectedAfterRealWindow(result, calls.Input))
+            {
+                TestContext.Current.TestOutputHelper?.WriteLine("Tentativa inconclusiva (pacote de inicialização drenado fora da janela real): " + evidence);
+                continue;
+            }
+            Assert.True(result.TransportObserved, evidence);
+            Assert.Equal(1, result.Capture.StartupDiscardedPackets);
+            Assert.Equal(480, result.Capture.StartupDiscardedFrames);
+            Assert.Equal(flags, result.Capture.StartupDiscardFlags);
+            Assert.Equal(flags | 2, result.Capture.PacketFlags);
+            Assert.True(result.Capture.StartupDiscardQpc100ns > 0);
+            Assert.Equal(result.Capture.PacketsAccepted + 1, result.Capture.PacketsReleased);
+            Assert.Equal(result.Capture.FramesAccepted + 480, result.Capture.FramesReleased);
+            Assert.Equal(result.Capture.PacketsReleased, calls.Input.CaptureReleases.Count);
+            Assert.All(calls.Input.CaptureReleases, frames => Assert.Equal(480u, frames));
+            Assert.InRange(result.ProducedFrames + result.DroppedFrames, 1, result.Capture.FramesAccepted);
+            return;
+        }
     }
 
     [Theory]
@@ -343,37 +359,53 @@ public sealed class WasapiSilentTests
     [InlineData(2u, 3u)]
     public async Task ASecondDiscontinuityFailsEvenInsideStartupWindow(uint first, uint second)
     {
-        var route = WasapiContractTests.Route();
-        var calls = new Calls(route);
-        calls.Input.StartupFlags = first;
-        calls.Input.CaptureFlags = second;
-        calls.Input.PacketFrames = 480;
-        await using var session = new WasapiSilentSession(route, new(), calls.Open);
-
-        var result = await session.RunAsync(Duration, TestContext.Current.CancellationToken);
-
-        Assert.Equal("Capture", result.Failure);
-        Assert.True(result.Completed);
-        Assert.False(result.TransportObserved);
-        Assert.Equal(first | second, result.Capture.PacketFlags);
-        var rejection = Assert.IsType<WasapiCapturePacketRejection>(result.Capture.PacketRejection);
-        Assert.Equal(WasapiCapturePacketRejectionReason.UnexpectedDiscontinuity, rejection.Reason);
-        Assert.Equal(second, rejection.Flags);
-        if ((first & 1) != 0)
-            Assert.Null(rejection.PreviousAccepted);
-        else
+        // Pré-condição de tempo real quando o primeiro pacote tem descontinuidade: ele precisa ser drenado dentro da
+        // janela real de produção (500 ms) para ser descartado com ReleaseBuffer(480). No CI 48986283851 (Release, caso
+        // 3/3, 564 ms) o resultado foi CaptureReleases [0]: o próprio pacote de inicialização foi rejeitado, o que só
+        // ocorre fora da janela, e a sessão falhou fechada como a produção deve. Só essa assinatura, comprovada por
+        // StartupPacketRejectedAfterRealWindow, torna a tentativa inconclusiva; a última tentativa e qualquer outro
+        // resultado seguem as asserções completas. Janela, prazos, critérios e produção não mudam.
+        for (int attempt = 1; ; attempt++)
         {
-            var preceding = Assert.IsType<WasapiCapturePacketBoundary>(rejection.PreviousAccepted);
-            Assert.Equal(0u, preceding.Position);
-            Assert.Equal(480u, preceding.Frames);
-            Assert.Equal(480u, rejection.Position);
-            Assert.True(preceding.Qpc100ns < rejection.Qpc100ns);
-            Assert.InRange(preceding.CheckedAt100ns, (long)preceding.Qpc100ns, rejection.CheckedAt100ns);
+            var route = WasapiContractTests.Route();
+            var calls = new Calls(route);
+            calls.Input.StartupFlags = first;
+            calls.Input.CaptureFlags = second;
+            calls.Input.PacketFrames = 480;
+            await using var session = new WasapiSilentSession(route, new(), calls.Open);
+
+            var result = await session.RunAsync(Duration, TestContext.Current.CancellationToken);
+
+            if (attempt < StartupDiscardAttempts && StartupPacketRejectedAfterRealWindow(result, calls.Input))
+            {
+                TestContext.Current.TestOutputHelper?.WriteLine("Tentativa inconclusiva (pacote de inicialização drenado fora da janela real): " +
+                    StartupEvidence(attempt, result, calls));
+                continue;
+            }
+            Assert.Equal("Capture", result.Failure);
+            Assert.True(result.Completed);
+            Assert.False(result.TransportObserved);
+            Assert.Equal(first | second, result.Capture.PacketFlags);
+            var rejection = Assert.IsType<WasapiCapturePacketRejection>(result.Capture.PacketRejection);
+            Assert.Equal(WasapiCapturePacketRejectionReason.UnexpectedDiscontinuity, rejection.Reason);
+            Assert.Equal(second, rejection.Flags);
+            if ((first & 1) != 0)
+                Assert.Null(rejection.PreviousAccepted);
+            else
+            {
+                var preceding = Assert.IsType<WasapiCapturePacketBoundary>(rejection.PreviousAccepted);
+                Assert.Equal(0u, preceding.Position);
+                Assert.Equal(480u, preceding.Frames);
+                Assert.Equal(480u, rejection.Position);
+                Assert.True(preceding.Qpc100ns < rejection.Qpc100ns);
+                Assert.InRange(preceding.CheckedAt100ns, (long)preceding.Qpc100ns, rejection.CheckedAt100ns);
+            }
+            Assert.Equal(new uint[] { 480, 0 }, calls.Input.CaptureReleases.ToArray());
+            Assert.Equal((first & 1) != 0 ? 1 : 0, result.Capture.StartupDiscardedPackets);
+            Assert.Equal((first & 1) != 0 ? 0 : 1, result.Capture.PacketsAccepted);
+            Assert.Equal((first & 1) != 0, result.ProducedFrames == 0);
+            return;
         }
-        Assert.Equal(new uint[] { 480, 0 }, calls.Input.CaptureReleases.ToArray());
-        Assert.Equal((first & 1) != 0 ? 1 : 0, result.Capture.StartupDiscardedPackets);
-        Assert.Equal((first & 1) != 0 ? 0 : 1, result.Capture.PacketsAccepted);
-        Assert.Equal((first & 1) != 0, result.ProducedFrames == 0);
     }
 
     [Theory]
@@ -927,6 +959,40 @@ public sealed class WasapiSilentTests
         (rejection.Flags & (uint)TransportPacketFlags.Discontinuity) != 0 && rejection.Position == 0 &&
         rejection.Qpc100ns == (ulong)input.StartTime + 100000 &&
         rejection.CheckedAt100ns - input.StartTime > StartupDiscardWindow100ns;
+
+    // Verdadeiro somente quando a sessão falhou fechada no próprio pacote de inicialização (o primeiro e único adquirido,
+    // posição 0, com descontinuidade), rejeitado por UnexpectedDiscontinuity com ReleaseBuffer(0), e a produção o checou
+    // mais de 500 ms depois do Start do fake. Como é o primeiro pacote adquirido, a única razão possível para essa
+    // rejeição é a janela real; o Start do fake ocorre depois de startRequested100ns na mesma thread, então medir a
+    // partir dele nunca superestima o atraso visto pela produção. Fake sem cadência nominal: ele carimba o pacote com o
+    // relógio real em GetBuffer, logo o carimbo não pode ser anterior ao Start. Uma regressão sistemática que rejeite o
+    // pacote de inicialização dentro da janela não casa (atraso ≤ 500 ms); uma que atrase o dreno casa em todas as
+    // tentativas e falha na última.
+    private static bool StartupPacketRejectedAfterRealWindow(WasapiSilentSnapshot result, Role input) =>
+        input.Started &&
+        result.Completed && !result.ResourcesRetained &&
+        result.Failure == "Capture" && !result.TransportObserved &&
+        result.Capture.Error == nameof(InvalidOperationException) &&
+        result.Capture.PacketsAcquired == 1 && result.Capture.PacketsReleased == 1 &&
+        result.Capture.PacketsAccepted == 0 && result.Capture.StartupDiscardedPackets == 0 &&
+        result.Capture.PacketRejection is { Reason: WasapiCapturePacketRejectionReason.UnexpectedDiscontinuity, PreviousAccepted: null } rejection &&
+        (rejection.Flags & (uint)TransportPacketFlags.Discontinuity) != 0 && rejection.Position == 0 &&
+        rejection.Qpc100ns >= (ulong)input.StartTime &&
+        rejection.CheckedAt100ns - input.StartTime > StartupDiscardWindow100ns &&
+        input.CaptureReleases.Count == 1 && input.CaptureReleases.TryPeek(out uint released) && released == 0;
+
+    // Evidência de tempo real só para mensagens (instantes relativos ao Start do fake); não altera nenhum critério.
+    private static string StartupEvidence(int attempt, WasapiSilentSnapshot result, Calls calls) =>
+        $"tentativa={attempt}/{StartupDiscardAttempts}; Failure={result.Failure}; HResult={result.HResult}; " +
+        $"Completed={result.Completed}; DurationReached={result.DurationReached}; observação={result.Observation100ns / 10_000} ms; " +
+        $"Capture.Error={result.Capture.Error}; Playback.Error={result.Playback.Error}; PacketRejection={result.Capture.PacketRejection}; " +
+        $"adquiridos={result.Capture.PacketsAcquired}; aceitos={result.Capture.PacketsAccepted}; liberados={result.Capture.PacketsReleased}; " +
+        $"descartados={result.Capture.StartupDiscardedPackets}; movimento captura/reprodução={result.Capture.MovementSamples}/{result.Playback.MovementSamples}; " +
+        $"produzidos={result.ProducedFrames}; lidos={result.ReadFrames}; " +
+        $"releases={string.Join(",", calls.Input.CaptureReleases)}; leituras do relógio={calls.Input.ClockReads}; " +
+        $"primeira aquisição={SinceStart(calls.Input, calls.Input.FirstCaptureAcquiredAt)}; " +
+        $"maior intervalo entre iterações={calls.Input.MaxIterationGap / 10_000} ms, terminado em " +
+        $"{SinceStart(calls.Input, calls.Input.MaxIterationGapEndedAt)}";
 
     [Fact]
     public async Task WindowedSessionRejectsGapWithZeroReleaseAndKeepsTheGuardUntilCleanup()
