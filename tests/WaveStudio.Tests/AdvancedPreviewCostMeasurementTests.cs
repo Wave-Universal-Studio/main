@@ -48,19 +48,28 @@ public sealed class AdvancedPreviewCostMeasurementTests(ITestOutputHelper output
                 // CI-T6: "exibir" continua sendo a soma de anexar + mostrar (comparável ao CI-T5) e passa a
                 // ser decomposto, com a contagem de eventos Layout e HandleCreated do formulário, do painel e
                 // de todos os descendentes em cada subfase. Os contadores só observam; não mudam o layout.
+                // CI-T8: além dos totais (inalterados), cada subfase guarda a contagem de Layout por tipo do
+                // controle que fez a passada e por AffectedProperty (motivo informado pelo WinForms), impressa
+                // em linhas [medicao] próprias depois da linha da rodada.
                 var counters = new PhaseCounters(host, panel);
+                var breakdowns = new List<string>();
                 probe = Probe.Start();
                 var subphase = Probe.Start();
                 host.Controls.Add(panel);
                 phases.Add(subphase.Stop("anexar"));
-                string attachCounts = counters.TakeAndReset("anexar");
+                string attachCounts = counters.TakeAndReset("anexar", breakdowns);
                 subphase = Probe.Start();
                 host.Show();
                 phases.Add(subphase.Stop("mostrar"));
-                string showCounts = counters.TakeAndReset("mostrar");
+                string showCounts = counters.TakeAndReset("mostrar", breakdowns);
                 phases.Add(probe.Stop("exibir"));
                 phases.Add(attachCounts);
                 phases.Add(showCounts);
+                foreach (string breakdown in breakdowns)
+                {
+                    output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                        $"[medicao] AdvancedPreviewPanel rodada={round}; {breakdown}"));
+                }
 
                 // Refresh invalida o formulário com os filhos e pinta de forma síncrona (WM_PAINT).
                 probe = Probe.Start();
@@ -95,8 +104,13 @@ public sealed class AdvancedPreviewCostMeasurementTests(ITestOutputHelper output
 
     // Conta, sem interferir, os eventos Layout (passadas de layout iniciadas) e HandleCreated (janelas
     // Win32 criadas) do formulário, do painel e de todos os descendentes existentes no momento da criação.
+    // CI-T8: os eventos Layout também são agrupados pelo tipo do controle que executou a passada (o
+    // contêiner cujo OnLayout rodou) e por LayoutEventArgs.AffectedProperty ("(nenhum)" quando nulo ou
+    // vazio). Só nomes de tipo e de propriedade do WinForms são impressos; nenhum texto da interface.
     private sealed class PhaseCounters
     {
+        private readonly Dictionary<string, int> layoutsByType = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> layoutsByReason = new(StringComparer.Ordinal);
         private int layouts;
         private int handles;
 
@@ -104,19 +118,43 @@ public sealed class AdvancedPreviewCostMeasurementTests(ITestOutputHelper output
         {
             foreach (var control in new Control[] { host, panel }.Concat(PreferencesUiTests.Descendants(panel)))
             {
-                control.Layout += (_, _) => layouts++;
+                string typeName = control.GetType().Name;
+                control.Layout += (_, e) =>
+                {
+                    layouts++;
+                    Increment(layoutsByType, typeName);
+                    Increment(layoutsByReason, string.IsNullOrEmpty(e.AffectedProperty) ? "(nenhum)" : e.AffectedProperty);
+                };
                 control.HandleCreated += (_, _) => handles++;
             }
         }
 
-        public string TakeAndReset(string phase)
+        public string TakeAndReset(string phase, List<string> breakdowns)
         {
             string result = string.Create(CultureInfo.InvariantCulture,
                 $"layouts_{phase}={layouts}; handles_{phase}={handles}");
+            breakdowns.Add(string.Create(CultureInfo.InvariantCulture,
+                $"layouts_por_tipo_{phase}={Format(layoutsByType)}; layouts_por_motivo_{phase}={Format(layoutsByReason)}"));
             layouts = 0;
             handles = 0;
+            layoutsByType.Clear();
+            layoutsByReason.Clear();
             return result;
         }
+
+        private static void Increment(Dictionary<string, int> counts, string key)
+        {
+            counts.TryGetValue(key, out int current);
+            counts[key] = current + 1;
+        }
+
+        // Ordem decrescente de contagem e, no empate, ordinal pelo nome, para linhas comparáveis entre CIs.
+        private static string Format(Dictionary<string, int> counts) => counts.Count == 0
+            ? "(nenhum)"
+            : string.Join(",", counts
+                .OrderByDescending(pair => pair.Value)
+                .ThenBy(pair => pair.Key, StringComparer.Ordinal)
+                .Select(pair => string.Create(CultureInfo.InvariantCulture, $"{pair.Key}:{pair.Value}")));
     }
 
     private readonly struct Probe
