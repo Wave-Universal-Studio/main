@@ -1,5 +1,17 @@
 # Wave Studio — revisão técnica
 
+## 12/12/2026, 10h30 UTC — delay e reverb na cadeia de efeitos avançados (EFX-I14), [PR #134](https://github.com/Wave-Universal-Studio/main/pull/134) (Claude, nuvem)
+
+Revisão adversarial do próprio diff (mesmo agente que implementou; sem revisor independente nesta sessão). Escopo: parâmetros opcionais `Delay` e `Reverb` no fim de `PreviewEffectsSettings`, etapas novas em `PreviewEffects` e `PreviewDelayReverbTests`. `PlaybackDelay` e `PlaybackReverb` não mudaram.
+
+- **Sem mudança de comportamento no app:** nenhum chamador de produção passa `Delay` ou `Reverb`; `AdvancedEffectsPreferences`, perfis, backup e perfil portátil não mudaram. Com as etapas nulas, desligadas ou com mix 0, nem o buffer do quadro é usado e a cadeia é a mesma (testado bit a bit com EQ, compressor, limitador e imagem ligados, em mono e estéreo).
+- **Quadro a quadro igual ao bloco:** `PlaybackDelay`, `PlaybackEarlyReflections` e `PlaybackReverbTail` são causais, guardam linhas e posições entre chamadas e não dependem do tamanho do bloco (o reverb divide em blocos internos de 256 só por buffer); a cadeia chama o `Process` com um quadro, e os testes comparam bit a bit com o processador sozinho em bloco em 34 combinações e com os dois em série.
+- **Ordem e pico:** delay e reverb depois do EQ e antes das etapas estéreo e da dinâmica; o pico pode crescer até 1/(1 − realimentação) vezes (delay) e abaixo de 5,76 vezes (cauda), então o limitador, quando ligado, vê essa soma (testado com realimentação 0,9: o teto se mantém), e sem limitador continuam as proteções de cada caminho (corte em ±1 na prévia, normalização do pico do quadro ao vivo).
+- **Mono:** o `PlaybackDelay` lança `NotSupportedException` com ping-pong e um canal; a cadeia troca pelo delay comum com os mesmos ajustes em vez de falhar no `Publish` (testado).
+- **Tempo real:** os processadores e o buffer de um quadro são criados com a cadeia, na thread de controle (`Publish`); a linha do delay pode chegar a 96.000 quadros × 2 canais em double (≈1,5 MB) e é alocada só ali. O processamento não aloca. O custo por quadro do reverb inclui a validação de entrada repetida nos processadores internos, aceitável para dois canais.
+
+Resultado: sem problemas abertos no diff. [CI 48964240716](https://github.com/Wave-Universal-Studio/main/actions/runs/48964240716) do commit de código 484d7f4 verde na tentativa 1: Debug 2.240/0 (4m04s513), Release 2.240/0 (1m41s846), 10 Explicit excluídos, restore `--locked-mode` auditado, 0 avisos; falta o CI no SHA final (este ambiente não tem .NET; nada foi compilado ou testado localmente).
+
 ## 09/12/2026, 12h30 UTC — montagem do painel avançado com o layout suspenso, [PR #131](https://github.com/Wave-Universal-Studio/main/pull/131) (Claude, nuvem)
 
 Revisão adversarial do próprio diff (mesmo agente que implementou; sem revisor independente nesta sessão). Escopo: `Field`, `Flow` e `Stack` em `AdvancedPreviewPanel`.
