@@ -86,9 +86,9 @@ internal static partial class SettingsJson
             throw new InvalidDataException(StudioStrings.Get("PortableProfile.InvalidFormat"));
         if (number != PortableProfile.CurrentFormatVersion)
             throw new NotSupportedException(StudioStrings.Get("PortableProfile.UnsupportedVersion"));
-        // A imagem estéreo (F10-I8), a largura estéreo e os graves mono (F10-I10) são opcionais no formato 1:
-        // perfis exportados antes deles continuam válidos.
-        ValidateAdvancedEffectsShape(root, allowStereoFields: true);
+        // A imagem estéreo (F10-I8), a largura estéreo e os graves mono (F10-I10), o delay e o reverb (EFX-I15)
+        // são opcionais no formato 1: perfis exportados antes deles continuam válidos.
+        ValidateAdvancedEffectsShape(root, allowOptionalFields: true);
         var profile = JsonSerializer.Deserialize<PortableProfile>(payload.Span, Options)
             ?? throw new InvalidDataException(StudioStrings.Get("StudioSettings.ConfiguracaoVazia"));
         ValidatePortable(profile);

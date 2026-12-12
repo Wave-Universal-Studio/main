@@ -62,6 +62,40 @@ internal sealed class AdvancedPreviewPanel : UserControl
         (decimal)StereoBassMonoSettings.MinimumCrossoverHz, (decimal)StereoBassMonoSettings.MaximumCrossoverHz,
         (decimal)StereoBassMonoSettings.DefaultCrossoverHz, decimalPlaces: 0, increment: 10);
     private readonly Label stereoWidthNote = new() { AutoSize = true, Dock = DockStyle.Top, Text = TextFor("StereoWidthNote") };
+    // Delay e reverb (EFX-I15): desligados por padrão, com os padrões e limites de PlaybackDelaySettings e
+    // PlaybackReverbSettings; o damping de cada um é um liga/desliga mais o corte (ver as preferências).
+    private readonly CheckBox delay = Toggle("EnableDelay");
+    private readonly NumericUpDown delayTime = Number("DelayTime",
+        (decimal)PlaybackDelaySettings.MinimumDelayMs, (decimal)PlaybackDelaySettings.MaximumDelayMs,
+        (decimal)PlaybackDelaySettings.Off.DelayMs, decimalPlaces: 0, increment: 10);
+    private readonly NumericUpDown delayFeedback = Number("DelayFeedback", 0, (decimal)PlaybackDelaySettings.MaximumFeedback,
+        (decimal)PlaybackDelaySettings.Off.Feedback, decimalPlaces: 2, increment: .05m);
+    private readonly NumericUpDown delayMix = Number("DelayMix", 0, 1, (decimal)PlaybackDelaySettings.Off.Mix,
+        decimalPlaces: 2, increment: .05m);
+    private readonly CheckBox delayDamping = Toggle("DelayDamping");
+    private readonly NumericUpDown delayDampingFrequency = Number("DelayDampingFrequency",
+        (decimal)PlaybackDelaySettings.MinimumDampingHz, (decimal)PlaybackDelaySettings.MaximumDampingHz,
+        (decimal)PlaybackDelayPreferences.DefaultDampingHz, decimalPlaces: 0, increment: 100);
+    private readonly CheckBox delayPingPong = Toggle("DelayPingPong");
+    private readonly CheckBox reverb = Toggle("EnableReverb");
+    private readonly NumericUpDown reverbPreDelay = Number("ReverbPreDelay",
+        (decimal)PlaybackReverbSettings.MinimumPreDelayMs, (decimal)PlaybackReverbSettings.MaximumPreDelayMs,
+        (decimal)PlaybackReverbSettings.Off.PreDelayMs, decimalPlaces: 0, increment: 1);
+    private readonly NumericUpDown reverbRoomSize = Number("ReverbRoomSize",
+        (decimal)PlaybackEarlyReflectionsSettings.MinimumRoomSize, (decimal)PlaybackEarlyReflectionsSettings.MaximumRoomSize,
+        (decimal)PlaybackReverbSettings.Off.RoomSize, decimalPlaces: 2, increment: .05m);
+    private readonly NumericUpDown reverbDecay = Number("ReverbDecay",
+        (decimal)PlaybackReverbTailSettings.MinimumDecaySeconds, (decimal)PlaybackReverbTailSettings.MaximumDecaySeconds,
+        (decimal)PlaybackReverbSettings.Off.DecaySeconds, decimalPlaces: 1, increment: .1m);
+    private readonly CheckBox reverbDamping = Toggle("ReverbDamping");
+    private readonly NumericUpDown reverbDampingFrequency = Number("ReverbDampingFrequency",
+        (decimal)PlaybackReverbTailSettings.MinimumDampingHz, (decimal)PlaybackReverbTailSettings.MaximumDampingHz,
+        (decimal)PlaybackReverbPreferences.DefaultDampingHz, decimalPlaces: 0, increment: 100);
+    private readonly NumericUpDown reverbTailBalance = Number("ReverbTailBalance", 0, 1,
+        (decimal)PlaybackReverbSettings.Off.TailBalance, decimalPlaces: 2, increment: .05m);
+    private readonly NumericUpDown reverbMix = Number("ReverbMix", 0, 1, (decimal)PlaybackReverbSettings.Off.Mix,
+        decimalPlaces: 2, increment: .05m);
+    private readonly Label ambienceNote = new() { AutoSize = true, Dock = DockStyle.Top, Text = TextFor("AmbienceNote") };
     private readonly ParametricResponsePlot response = new();
     private readonly Label responseText = new() { AutoSize = true, Dock = DockStyle.Top };
     private readonly Label saveStatus = new() { AutoSize = true, Dock = DockStyle.Top };
@@ -97,6 +131,7 @@ internal sealed class AdvancedPreviewPanel : UserControl
             if (importStatus.MaximumSize != maximum) importStatus.MaximumSize = maximum;
             if (stereoImageNote.MaximumSize != maximum) stereoImageNote.MaximumSize = maximum;
             if (stereoWidthNote.MaximumSize != maximum) stereoWidthNote.MaximumSize = maximum;
+            if (ambienceNote.MaximumSize != maximum) ambienceNote.MaximumSize = maximum;
         };
         var eq = Section("Equalizer", Flow(equalizer, Field(preamp)), filters, Flow(add, remove, importPreset),
             importStatus, filterEditor, response, responseText);
@@ -109,7 +144,14 @@ internal sealed class AdvancedPreviewPanel : UserControl
             Flow(Field(crossfeedLevel), Field(crossfeedCutoff), Field(crossfeedDelay)), stereoImageNote,
             Flow(Field(stereoWidth), normalizeWidth), Flow(invertLeft, invertRight),
             Flow(bassMono, Field(bassMonoCrossover)), stereoWidthNote);
-        Controls.Add(Stack(eq, stereo, dynamics, saveStatus));
+        // Delay e reverb entram na cadeia logo depois do equalizador, antes das etapas estéreo (EFX-I14); a
+        // seção fica entre o equalizador e a imagem estéreo, na mesma ordem visual.
+        var ambience = Section("Ambience",
+            Flow(delay, Field(delayTime), Field(delayFeedback), Field(delayMix)),
+            Flow(delayDamping, Field(delayDampingFrequency), delayPingPong),
+            Flow(reverb, Field(reverbPreDelay), Field(reverbRoomSize), Field(reverbDecay)),
+            Flow(reverbDamping, Field(reverbDampingFrequency), Field(reverbTailBalance), Field(reverbMix)), ambienceNote);
+        Controls.Add(Stack(eq, ambience, stereo, dynamics, saveStatus));
 
         add.Click += (_, _) => AddFilter();
         remove.Click += (_, _) => RemoveFilter();
@@ -124,10 +166,13 @@ internal sealed class AdvancedPreviewPanel : UserControl
             number.ValueChanged += (_, _) => EditSelectedFilter();
         equalizer.CheckedChanged += (_, _) => NotifyEqualizerChanged();
         preamp.ValueChanged += (_, _) => NotifyEqualizerChanged();
-        foreach (var toggle in new[] { compressor, limiter, swapChannels, mono, normalizeWidth, invertLeft, invertRight, bassMono })
+        foreach (var toggle in new[] { compressor, limiter, swapChannels, mono, normalizeWidth, invertLeft, invertRight, bassMono,
+                     delay, delayDamping, delayPingPong, reverb, reverbDamping })
             toggle.CheckedChanged += (_, _) => NotifySettingsChanged();
         foreach (var number in new[] { threshold, ratio, attack, compressorRelease, ceiling, limiterRelease,
-                     crossfeedLevel, crossfeedCutoff, crossfeedDelay, stereoWidth, bassMonoCrossover })
+                     crossfeedLevel, crossfeedCutoff, crossfeedDelay, stereoWidth, bassMonoCrossover,
+                     delayTime, delayFeedback, delayMix, delayDampingFrequency,
+                     reverbPreDelay, reverbRoomSize, reverbDecay, reverbDampingFrequency, reverbTailBalance, reverbMix })
             number.ValueChanged += (_, _) => NotifySettingsChanged();
 
         LoadSelectedFilter();
@@ -149,7 +194,8 @@ internal sealed class AdvancedPreviewPanel : UserControl
     internal AdvancedEffectsPreferences CapturePreferences()
     {
         var (equalizer, compressor, limiter) = Snapshot();
-        return new(equalizer, compressor, limiter, SnapshotStereoImage(), SnapshotStereoWidth(), SnapshotStereoBassMono());
+        return new(equalizer, compressor, limiter, SnapshotStereoImage(), SnapshotStereoWidth(), SnapshotStereoBassMono(),
+            SnapshotDelay(), SnapshotReverb());
     }
 
     internal void LoadPreferences(AdvancedEffectsPreferences preferences)
@@ -185,6 +231,23 @@ internal sealed class AdvancedPreviewPanel : UserControl
             invertRight.Checked = width.InvertRightPolarity;
             bassMono.Checked = preferences.BassMono.Enabled;
             bassMonoCrossover.Value = (decimal)preferences.BassMono.CrossoverHz;
+            var delaySettings = preferences.DelayEffect;
+            delay.Checked = delaySettings.Enabled;
+            delayTime.Value = (decimal)delaySettings.DelayMs;
+            delayFeedback.Value = (decimal)delaySettings.Feedback;
+            delayMix.Value = (decimal)delaySettings.Mix;
+            delayDamping.Checked = delaySettings.DampingEnabled;
+            delayDampingFrequency.Value = (decimal)delaySettings.DampingHz;
+            delayPingPong.Checked = delaySettings.PingPong;
+            var reverbSettings = preferences.ReverbEffect;
+            reverb.Checked = reverbSettings.Enabled;
+            reverbPreDelay.Value = (decimal)reverbSettings.PreDelayMs;
+            reverbRoomSize.Value = (decimal)reverbSettings.RoomSize;
+            reverbDecay.Value = (decimal)reverbSettings.DecaySeconds;
+            reverbDamping.Checked = reverbSettings.DampingEnabled;
+            reverbDampingFrequency.Value = (decimal)reverbSettings.DampingHz;
+            reverbTailBalance.Value = (decimal)reverbSettings.TailBalance;
+            reverbMix.Value = (decimal)reverbSettings.Mix;
             LoadSelectedFilter();
         }
         finally
@@ -211,6 +274,15 @@ internal sealed class AdvancedPreviewPanel : UserControl
         new((double)stereoWidth.Value, invertLeft.Checked, invertRight.Checked, normalizeWidth.Checked);
 
     internal StereoBassMonoPreferences SnapshotStereoBassMono() => new(bassMono.Checked, (double)bassMonoCrossover.Value);
+
+    internal PlaybackDelayPreferences SnapshotDelay() =>
+        new(delay.Checked, (double)delayTime.Value, (double)delayFeedback.Value, (double)delayMix.Value,
+            delayDamping.Checked, (double)delayDampingFrequency.Value, delayPingPong.Checked);
+
+    internal PlaybackReverbPreferences SnapshotReverb() =>
+        new(reverb.Checked, (double)reverbPreDelay.Value, (double)reverbRoomSize.Value, (double)reverbDecay.Value,
+            reverbDamping.Checked, (double)reverbDampingFrequency.Value, (double)reverbTailBalance.Value,
+            (double)reverbMix.Value);
 
     private ParametricEqualizerSettings SnapshotEqualizer()
     {
@@ -249,8 +321,8 @@ internal sealed class AdvancedPreviewPanel : UserControl
 
     // Importa um preset do Equalizer APO/Peace ou do AutoEQ. Arquivo ilegível ou recusado e cancelamento não
     // mudam nada; ao confirmar, só os filtros e a pré-amplificação são substituídos. O liga/desliga do
-    // equalizador, o compressor, o limitador, a imagem estéreo, a largura e os graves mono continuam como
-    // estavam: importar não liga efeito algum.
+    // equalizador, o compressor, o limitador, a imagem estéreo, a largura, os graves mono, o delay e o
+    // reverb continuam como estavam: importar não liga efeito algum.
     private void ImportPreset()
     {
         if (choosePresetFile() is not { } path) return;
@@ -284,7 +356,8 @@ internal sealed class AdvancedPreviewPanel : UserControl
 
         var (current, compressorSettings, limiterSettings) = Snapshot();
         LoadPreferences(new AdvancedEffectsPreferences(result.CreateSettings(current.Enabled), compressorSettings,
-            limiterSettings, SnapshotStereoImage(), SnapshotStereoWidth(), SnapshotStereoBassMono()));
+            limiterSettings, SnapshotStereoImage(), SnapshotStereoWidth(), SnapshotStereoBassMono(), SnapshotDelay(),
+            SnapshotReverb()));
         importStatus.Text = StudioStrings.Format("AdvancedPreview.ImportDone", result.Filters.Count);
         NotifySettingsChanged();
     }

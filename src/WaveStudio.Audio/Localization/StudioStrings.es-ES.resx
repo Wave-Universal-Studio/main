@@ -1589,6 +1589,57 @@ Salida: {2}{3}</value>
   <data name="AdvancedPreview.StereoWidthNote" xml:space="preserve">
     <value>Anchura 0 deja mono, 1 mantiene la imagen y 2 duplica el lateral. Sin normalización, la anchura por encima de 1 puede subir el pico; los graves mono también, incluso con ella. Activa el limitador si hace falta.</value>
   </data>
+  <data name="AdvancedPreview.Ambience" xml:space="preserve">
+    <value>Ambiente (delay y reverb)</value>
+  </data>
+  <data name="AdvancedPreview.EnableDelay" xml:space="preserve">
+    <value>Activar delay</value>
+  </data>
+  <data name="AdvancedPreview.DelayTime" xml:space="preserve">
+    <value>Tiempo del delay (ms)</value>
+  </data>
+  <data name="AdvancedPreview.DelayFeedback" xml:space="preserve">
+    <value>Realimentación (0 a 0,9)</value>
+  </data>
+  <data name="AdvancedPreview.DelayMix" xml:space="preserve">
+    <value>Mezcla del delay (0 a 1)</value>
+  </data>
+  <data name="AdvancedPreview.DelayDamping" xml:space="preserve">
+    <value>Amortiguar repeticiones</value>
+  </data>
+  <data name="AdvancedPreview.DelayDampingFrequency" xml:space="preserve">
+    <value>Corte de amortiguación del delay (Hz)</value>
+  </data>
+  <data name="AdvancedPreview.DelayPingPong" xml:space="preserve">
+    <value>Ping-pong (alternar izquierda y derecha)</value>
+  </data>
+  <data name="AdvancedPreview.EnableReverb" xml:space="preserve">
+    <value>Activar reverb</value>
+  </data>
+  <data name="AdvancedPreview.ReverbPreDelay" xml:space="preserve">
+    <value>Predelay (ms)</value>
+  </data>
+  <data name="AdvancedPreview.ReverbRoomSize" xml:space="preserve">
+    <value>Tamaño de la sala (0,5 a 2)</value>
+  </data>
+  <data name="AdvancedPreview.ReverbDecay" xml:space="preserve">
+    <value>Decaimiento (s)</value>
+  </data>
+  <data name="AdvancedPreview.ReverbDamping" xml:space="preserve">
+    <value>Amortiguar la cola</value>
+  </data>
+  <data name="AdvancedPreview.ReverbDampingFrequency" xml:space="preserve">
+    <value>Corte de amortiguación de la reverb (Hz)</value>
+  </data>
+  <data name="AdvancedPreview.ReverbTailBalance" xml:space="preserve">
+    <value>Reflexiones/cola (0 a 1)</value>
+  </data>
+  <data name="AdvancedPreview.ReverbMix" xml:space="preserve">
+    <value>Mezcla de la reverb (0 a 1)</value>
+  </data>
+  <data name="AdvancedPreview.AmbienceNote" xml:space="preserve">
+    <value>El delay y la reverb actúan en audio mono o estéreo; con un canal, el ping-pong pasa a ser un delay normal. Una realimentación, mezcla o decaimiento altos pueden subir mucho el pico. Activa el limitador si hace falta.</value>
+  </data>
   <data name="AdvancedPreview.Peak" xml:space="preserve">
     <value>Campana</value>
   </data>
