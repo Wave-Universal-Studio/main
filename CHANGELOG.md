@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### Nova tentativa só para o primeiro dreno fora da janela real (CI-T11)
+
+- [PR #160](https://github.com/Wave-Universal-Studio/main/pull/160): `FakeOwnersReportNativeFrames...` repete o cenário (até 3 execuções) somente quando a evidência comprova a rejeição `UnexpectedDiscontinuity` do pacote de inicialização drenado mais de 500 ms após o `Start` (produção falhando fechada como previsto); qualquer outro resultado e a última tentativa falham como antes. Produção, prazo de 3 s, janela de 500 ms e asserções inalterados. [CI 49041077239](https://github.com/Wave-Universal-Studio/main/actions/runs/49041077239): Debug e Release 2.328/0, 0 avisos.
+
 ### Exceção do proprietário na falha de WaitForCut (CI-T10)
 
 - A PR #158 foi integrada em `6191808`; CI da main 49037514619 verde na tentativa 1 (Debug e Release 2.328/0, 0 avisos; Debug 4m51s, Release 4m13s).
