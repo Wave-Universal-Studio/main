@@ -419,45 +419,65 @@ public sealed class WasapiSilentTests
     [InlineData("future-time")]
     public async Task InvalidInitialDiscontinuityReleasesZeroAndStops(string fault)
     {
-        var route = WasapiContractTests.Route();
-        var calls = new Calls(route);
-        calls.Input.StartupFlags = 1;
-        if (fault == "late") calls.Input.OnStep = step => { if (step == "GetCapture") Thread.Sleep(550); };
-        if (fault == "mismatched-size") calls.Input.AdvertisedFrames = 49;
-        if (fault == "oversized") calls.Input.PacketFrames = 2000;
-        if (fault == "zero-size") { calls.Input.AdvertisedFrames = 48; calls.Input.PacketFrames = 0; }
-        if (fault == "bad-pointer") calls.Input.NullData = true;
-        if (fault == "missing-time") calls.Input.PacketQpc = 0;
-        if (fault == "stale-time") calls.Input.PacketQpc = 1;
-        if (fault == "future-time") calls.Input.PacketQpc = ulong.MaxValue;
-        await using var session = new WasapiSilentSession(route, new(), calls.Open);
-
-        var result = await session.RunAsync(TimeSpan.FromMilliseconds(900), TestContext.Current.CancellationToken);
-
-        Assert.Equal("Capture", result.Failure);
-        Assert.True(result.Completed);
-        Assert.Equal(1u, result.Capture.PacketFlags);
-        Assert.Equal(0u, Assert.Single(calls.Input.CaptureReleases));
-        Assert.Equal(0, result.Capture.StartupDiscardedPackets);
-        Assert.Equal(0, result.Capture.PacketsAccepted);
-        Assert.Equal(0, result.ProducedFrames);
-        var rejection = Assert.IsType<WasapiCapturePacketRejection>(result.Capture.PacketRejection);
-        var expected = fault switch
+        // Pré-condição de tempo real para as falhas checadas depois da janela do descarte de inicialização em
+        // WasapiSilentSession.DrainCapture (ponteiro nulo e carimbos ausente, antigo ou futuro): o pacote precisa ser
+        // drenado dentro da janela real de produção (500 ms); fora dela a sessão rejeita antes, por
+        // UnexpectedDiscontinuity, e falha fechada como a produção deve. Foi o que ocorreu com "missing-time" na main
+        // 7c9d5d0. Só essa assinatura, comprovada por StartupPacketRejectedAfterRealWindow (com o carimbo injetado pelo
+        // caso), torna a tentativa inconclusiva e permite repetir com objetos novos; a última tentativa e qualquer outro
+        // resultado seguem as asserções completas. "late" exige justamente a rejeição tardia e nunca repete; tamanho e
+        // capacidade são checados antes da janela. Janela, prazos, critérios e produção não mudam.
+        bool checkedAfterStartupWindow = fault is "bad-pointer" or "missing-time" or "stale-time" or "future-time";
+        for (int attempt = 1; ; attempt++)
         {
-            "late" => WasapiCapturePacketRejectionReason.UnexpectedDiscontinuity,
-            "mismatched-size" or "zero-size" => WasapiCapturePacketRejectionReason.SizeMismatch,
-            "oversized" => WasapiCapturePacketRejectionReason.CapacityExceeded,
-            "bad-pointer" => WasapiCapturePacketRejectionReason.MissingData,
-            "missing-time" => WasapiCapturePacketRejectionReason.MissingTimestamp,
-            "stale-time" => WasapiCapturePacketRejectionReason.StaleTimestamp,
-            _ => WasapiCapturePacketRejectionReason.FutureTimestamp
-        };
-        Assert.Equal(expected, rejection.Reason);
-        Assert.Equal(calls.Input.AdvertisedFrames ?? calls.Input.PacketFrames ?? 48u, rejection.AnnouncedFrames);
-        Assert.Equal(calls.Input.PacketFrames ?? 48u, rejection.AcquiredFrames);
-        Assert.Equal(1u, rejection.Flags);
-        Assert.Equal(calls.Input.PacketQpc ?? result.Capture.PacketQpc100ns, rejection.Qpc100ns);
-        Assert.True(rejection.CheckedAt100ns > 0);
+            var route = WasapiContractTests.Route();
+            var calls = new Calls(route);
+            calls.Input.StartupFlags = 1;
+            if (fault == "late") calls.Input.OnStep = step => { if (step == "GetCapture") Thread.Sleep(550); };
+            if (fault == "mismatched-size") calls.Input.AdvertisedFrames = 49;
+            if (fault == "oversized") calls.Input.PacketFrames = 2000;
+            if (fault == "zero-size") { calls.Input.AdvertisedFrames = 48; calls.Input.PacketFrames = 0; }
+            if (fault == "bad-pointer") calls.Input.NullData = true;
+            if (fault == "missing-time") calls.Input.PacketQpc = 0;
+            if (fault == "stale-time") calls.Input.PacketQpc = 1;
+            if (fault == "future-time") calls.Input.PacketQpc = ulong.MaxValue;
+            await using var session = new WasapiSilentSession(route, new(), calls.Open);
+
+            var result = await session.RunAsync(TimeSpan.FromMilliseconds(900), TestContext.Current.CancellationToken);
+
+            if (checkedAfterStartupWindow && attempt < StartupDiscardAttempts &&
+                StartupPacketRejectedAfterRealWindow(result, calls.Input, calls.Input.PacketQpc))
+            {
+                TestContext.Current.TestOutputHelper?.WriteLine("Tentativa inconclusiva (pacote de inicialização drenado fora da janela real): " +
+                    StartupEvidence(attempt, result, calls));
+                continue;
+            }
+            Assert.Equal("Capture", result.Failure);
+            Assert.True(result.Completed);
+            Assert.Equal(1u, result.Capture.PacketFlags);
+            Assert.Equal(0u, Assert.Single(calls.Input.CaptureReleases));
+            Assert.Equal(0, result.Capture.StartupDiscardedPackets);
+            Assert.Equal(0, result.Capture.PacketsAccepted);
+            Assert.Equal(0, result.ProducedFrames);
+            var rejection = Assert.IsType<WasapiCapturePacketRejection>(result.Capture.PacketRejection);
+            var expected = fault switch
+            {
+                "late" => WasapiCapturePacketRejectionReason.UnexpectedDiscontinuity,
+                "mismatched-size" or "zero-size" => WasapiCapturePacketRejectionReason.SizeMismatch,
+                "oversized" => WasapiCapturePacketRejectionReason.CapacityExceeded,
+                "bad-pointer" => WasapiCapturePacketRejectionReason.MissingData,
+                "missing-time" => WasapiCapturePacketRejectionReason.MissingTimestamp,
+                "stale-time" => WasapiCapturePacketRejectionReason.StaleTimestamp,
+                _ => WasapiCapturePacketRejectionReason.FutureTimestamp
+            };
+            Assert.Equal(expected, rejection.Reason);
+            Assert.Equal(calls.Input.AdvertisedFrames ?? calls.Input.PacketFrames ?? 48u, rejection.AnnouncedFrames);
+            Assert.Equal(calls.Input.PacketFrames ?? 48u, rejection.AcquiredFrames);
+            Assert.Equal(1u, rejection.Flags);
+            Assert.Equal(calls.Input.PacketQpc ?? result.Capture.PacketQpc100ns, rejection.Qpc100ns);
+            Assert.True(rejection.CheckedAt100ns > 0);
+            return;
+        }
     }
 
     [Theory]
@@ -967,8 +987,9 @@ public sealed class WasapiSilentTests
     // partir dele nunca superestima o atraso visto pela produção. Fake sem cadência nominal: ele carimba o pacote com o
     // relógio real em GetBuffer, logo o carimbo não pode ser anterior ao Start. Uma regressão sistemática que rejeite o
     // pacote de inicialização dentro da janela não casa (atraso ≤ 500 ms); uma que atrase o dreno casa em todas as
-    // tentativas e falha na última.
-    private static bool StartupPacketRejectedAfterRealWindow(WasapiSilentSnapshot result, Role input) =>
+    // tentativas e falha na última. Quando o caso injeta o carimbo (injectedQpc), exige-se exatamente esse carimbo em
+    // vez de um carimbo posterior ao Start; o atraso continua medido por CheckedAt100ns, nunca pelo carimbo.
+    private static bool StartupPacketRejectedAfterRealWindow(WasapiSilentSnapshot result, Role input, ulong? injectedQpc = null) =>
         input.Started &&
         result.Completed && !result.ResourcesRetained &&
         result.Failure == "Capture" && !result.TransportObserved &&
@@ -977,7 +998,7 @@ public sealed class WasapiSilentTests
         result.Capture.PacketsAccepted == 0 && result.Capture.StartupDiscardedPackets == 0 &&
         result.Capture.PacketRejection is { Reason: WasapiCapturePacketRejectionReason.UnexpectedDiscontinuity, PreviousAccepted: null } rejection &&
         (rejection.Flags & (uint)TransportPacketFlags.Discontinuity) != 0 && rejection.Position == 0 &&
-        rejection.Qpc100ns >= (ulong)input.StartTime &&
+        (injectedQpc is { } qpc ? rejection.Qpc100ns == qpc : rejection.Qpc100ns >= (ulong)input.StartTime) &&
         rejection.CheckedAt100ns - input.StartTime > StartupDiscardWindow100ns &&
         input.CaptureReleases.Count == 1 && input.CaptureReleases.TryPeek(out uint released) && released == 0;
 

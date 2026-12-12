@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### Instabilidade de fakes WASAPI: falhas iniciais checadas após a janela (CI-T4)
+
+- [PR #146](https://github.com/Wave-Universal-Studio/main/pull/146): `WasapiSilentTests.InvalidInitialDiscontinuityReleasesZeroAndStops` passa a repetir com objetos novos (até 3 tentativas) somente nos casos checados depois da janela real de 500 ms do descarte de inicialização em `DrainCapture` (`bad-pointer`, `missing-time`, `stale-time`, `future-time`) e somente na assinatura exata `StartupPacketRejectedAfterRealWindow` (agora com o carimbo injetado pelo caso), causa comprovada da falha de `missing-time` na `main` `7c9d5d0` (`UnexpectedDiscontinuity` em vez de `MissingTimestamp`); `late`, `mismatched-size`, `zero-size` e `oversized` não repetem. Asserções, janela, prazos e produção inalterados; nada executado localmente (Linux sem .NET).
+
 ### Instabilidade de fakes WASAPI: dreno tardio do pacote de inicialização (CI-T3)
 
 - A PR #144 foi integrada em `79bf75d`; CI da main 48993161619 verde na tentativa 1 (Debug e Release 2.327/0, 0 avisos; Debug 3m28s, Release 2m39s).
