@@ -2,6 +2,11 @@
 
 ## Em desenvolvimento
 
+### Soma de tempo por classe no CI (CI-T2)
+
+- [PR #142](https://github.com/Wave-Universal-Studio/main/pull/142): o passo **Resumir duração por coleção** do workflow **Testes Windows x64** passa a imprimir também as 30 classes com maior soma de tempo (coleção, casos, soma e média por caso), para separar as 16 classes da coleção serial `MainForm UI`. Só medição (`continue-on-error`); nenhum teste, asserção, prazo, semente ou filtro foi alterado.
+- Primeira medição (CI 48986283851, commit b34e8c9): as classes que montam o `AdvancedPreviewPanel` concentram o custo (em Release, `ParametricPresetImportUiTests` 34,0 s em 17 casos, `AdvancedPreviewUiTests` 3,97 s/caso; na `MainForm UI`, `StereoWidthBassMonoPreferencesTests` 13,0 s e `DelayReverbPreferencesTests` 10,6 s). O Release desse run teve uma falha intermitente nova, sem relação com o diff, em `WasapiSilentTests.ASecondDiscontinuityFailsEvenInsideStartupWindow(3, 3)`.
+
 ### Medição da duração por coleção no CI (CI-T1)
 
 - A PR #140 foi integrada em `7d1f328`; CI da main 48981670583 verde na tentativa 1 (Debug e Release 2.327/0, 0 avisos; Debug 3m00s, Release 4m05s). Em três rodadas, `MainForm UI` levou 60–114 s e as coleções de UI paralelas dobraram ou triplicaram nos runners lentos, enquanto as de fakes WASAPI ficaram estáveis.
