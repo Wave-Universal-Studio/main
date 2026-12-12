@@ -2,6 +2,13 @@
 
 ## Em desenvolvimento
 
+### Controles e preferência do delay e do reverb (EFX-I15)
+
+- [PR #136](https://github.com/Wave-Universal-Studio/main/pull/136): seção **Ambiente (delay e reverb)** no painel avançado, entre o equalizador e a imagem estéreo (mesma ordem da cadeia): **Ativar delay**, tempo (1–2000 ms), realimentação (0–0,9), mix, **Abafar repetições** com corte (500–10000 Hz) e **Ping-pong**; **Ativar reverb**, pré-atraso (0–100 ms), tamanho do ambiente (0,5–2), decaimento (0,2–10 s), **Abafar a cauda** com corte, reflexões/cauda e mix; aviso de pico e do ping-pong em mono, nos três idiomas (17 chaves `AdvancedPreview.*`). Tudo desligado por padrão, com os padrões e limites das classes DSP.
+- `AdvancedEffectsPreferences` ganha `PlaybackDelayPreferences` (JSON `advancedEffects.delay`) e `PlaybackReverbPreferences` (`advancedEffects.reverb`), campos opcionais do esquema 8 e do perfil portátil 1 gravados só fora do padrão e completos quando presentes (esquemas 5–7 recusam), sem esquema novo. O damping opcional da DSP vira `dampingEnabled` + `dampingHz` (sem nulo no arquivo; o corte é lembrado e validado mesmo desligado). Cada etapa só entra na cadeia quando ativa; `HasEffects` e `SameAs` passam a considerá-las; importar preset as mantém.
+- **Limitações:** uma versão anterior do app recusa como inválido (sem perder) um arquivo com delay ou reverb fora do padrão; a prévia do teste de microfone com clipe curto corta a cauda no fim do clipe; o painel avançado ganhou ≈45 controles (acompanhar os prazos de UI, ver #131).
+- Testes: 57 casos novos em `DelayReverbPreferencesTests` (coleção serial `MainForm UI`); nenhum teste existente alterado; [CI 48969856791](https://github.com/Wave-Universal-Studio/main/actions/runs/48969856791) do commit de código 66fc374 verde na tentativa 1: Debug 2.297/0 (2m31s032), Release 2.297/0 (3m01s369), 10 Explicit excluídos, restore `--locked-mode` auditado, 0 avisos.
+
 ### Delay e reverb na cadeia de efeitos avançados (EFX-I14)
 
 - A PR #134 foi integrada em `0e3997c`; CI da main 48965179696 verde na tentativa 1 (Debug e Release 2.240/0, 0 avisos).

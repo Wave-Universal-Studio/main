@@ -1,5 +1,16 @@
 # Wave Studio — revisão técnica
 
+## 12/12/2026, 11h30 UTC — controles e preferência do delay e do reverb (EFX-I15), [PR #136](https://github.com/Wave-Universal-Studio/main/pull/136) (Claude, nuvem)
+
+Revisão adversarial do próprio diff (mesmo agente que implementou; sem revisor independente nesta sessão). Escopo: `PlaybackDelayPreferences`/`PlaybackReverbPreferences` e os campos novos de `AdvancedEffectsPreferences`, `ValidateAdvancedEffectsShape`, seção Ambiente do `AdvancedPreviewPanel`, textos e `DelayReverbPreferencesTests`. A DSP não mudou.
+
+- **Arquivos no padrão não mudam:** `Delay`/`Reverb` são nulos (omitidos) quando iguais ao padrão em todos os campos; os objetos explícitos iguais ao padrão são aceitos e voltam a ser omitidos (testado byte a byte). Esquemas 5–7 com os campos novos são recusados, sem eles migram com delay e reverb no padrão.
+- **Sem nulo no arquivo:** o damping opcional da DSP vira `dampingEnabled` + `dampingHz`; um `dampingHz` nulo, ausente ou fora de 500–10000 Hz é recusado mesmo com o damping desligado (o construtor da preferência valida o corte, que a DSP só validaria quando ligado).
+- **Cadeia:** cada etapa só chega a `PreviewEffectsSettings` quando ativa (`Enabled && Mix > 0`); delay ligado com mix 0 ou reverb desligado ficam lembrados e fora da cadeia (testado). Ping-pong em mono continua tratado pela cadeia (EFX-I14).
+- **UI:** os controles disparam `SettingsChanged` só fora de `LoadPreferences`; importar preset preserva delay e reverb; os limites dos campos vêm das constantes DSP e o padrão de `PlaybackDelaySettings.Off`/`PlaybackReverbSettings.Off`. O painel passa de ≈115 para ≈160 controles; a classe nova fica na coleção serial `MainForm UI`, e as classes que já montam o painel em paralelo não mudaram — se os estouros de prazo voltarem, movê-las para a coleção serial (NEXT_TASK).
+
+Resultado: sem problemas abertos no diff. [CI 48969856791](https://github.com/Wave-Universal-Studio/main/actions/runs/48969856791) do commit de código 66fc374 verde na tentativa 1: Debug 2.297/0 (2m31s032), Release 2.297/0 (3m01s369), 10 Explicit excluídos, restore `--locked-mode` auditado, 0 avisos; falta o CI no SHA final (este ambiente não tem .NET; nada foi compilado ou testado localmente).
+
 ## 12/12/2026, 10h30 UTC — delay e reverb na cadeia de efeitos avançados (EFX-I14), [PR #134](https://github.com/Wave-Universal-Studio/main/pull/134) (Claude, nuvem)
 
 Revisão adversarial do próprio diff (mesmo agente que implementou; sem revisor independente nesta sessão). Escopo: parâmetros opcionais `Delay` e `Reverb` no fim de `PreviewEffectsSettings`, etapas novas em `PreviewEffects` e `PreviewDelayReverbTests`. `PlaybackDelay` e `PlaybackReverb` não mudaram.
