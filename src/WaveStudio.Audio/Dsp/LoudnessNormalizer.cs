@@ -7,6 +7,18 @@ namespace WaveStudio.Audio.Dsp;
 // padrão 80) e fica sempre ligado com a normalização ligada, porque o ganho pode subir o pico.
 public sealed class LoudnessNormalizerSettings
 {
+    // Faixas aceitas, expostas para os controles e a preferência (EFX-I17); os valores são os mesmos
+    // validados desde a EFX-I8.
+    public const double MinimumTargetLufs = -30;
+    public const double MaximumTargetLufs = -6;
+    public const double MaximumGainChangeDb = 24;
+    public const double MinimumAdjustDbPerSecond = .5;
+    public const double MaximumAdjustDbPerSecond = 20;
+    public const double MinimumCeilingDb = -24;
+    public const double MaximumCeilingDb = 0;
+    public const double MinimumReleaseMs = 1;
+    public const double MaximumReleaseMs = 500;
+
     public static LoudnessNormalizerSettings Off { get; } = new(false);
 
     public bool Enabled { get; }
@@ -20,13 +32,13 @@ public sealed class LoudnessNormalizerSettings
     public LoudnessNormalizerSettings(bool enabled, double targetLufs = -16, double maxBoostDb = 12,
         double maxCutDb = 12, double adjustDbPerSecond = 3, double ceilingDb = -1, double releaseMs = 80)
     {
-        PreviewDsp.ValidateRange(targetLufs, -30, -6);
-        PreviewDsp.ValidateRange(maxBoostDb, 0, 24);
-        PreviewDsp.ValidateRange(maxCutDb, 0, 24);
-        PreviewDsp.ValidateRange(adjustDbPerSecond, .5, 20);
+        PreviewDsp.ValidateRange(targetLufs, MinimumTargetLufs, MaximumTargetLufs);
+        PreviewDsp.ValidateRange(maxBoostDb, 0, MaximumGainChangeDb);
+        PreviewDsp.ValidateRange(maxCutDb, 0, MaximumGainChangeDb);
+        PreviewDsp.ValidateRange(adjustDbPerSecond, MinimumAdjustDbPerSecond, MaximumAdjustDbPerSecond);
         // As faixas do teto e do release são as mesmas de `LimiterSettings`.
-        PreviewDsp.ValidateRange(ceilingDb, -24, 0);
-        PreviewDsp.ValidateRange(releaseMs, 1, 500);
+        PreviewDsp.ValidateRange(ceilingDb, MinimumCeilingDb, MaximumCeilingDb);
+        PreviewDsp.ValidateRange(releaseMs, MinimumReleaseMs, MaximumReleaseMs);
         Enabled = enabled;
         TargetLufs = targetLufs;
         MaxBoostDb = maxBoostDb;

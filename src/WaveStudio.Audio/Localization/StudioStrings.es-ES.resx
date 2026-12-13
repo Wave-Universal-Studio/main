@@ -1640,6 +1640,48 @@ Salida: {2}{3}</value>
   <data name="AdvancedPreview.AmbienceNote" xml:space="preserve">
     <value>El delay y la reverb actúan en audio mono o estéreo; con un canal, el ping-pong pasa a ser un delay normal. Una realimentación, mezcla o decaimiento altos pueden subir mucho el pico. Activa el limitador si hace falta.</value>
   </data>
+  <data name="AdvancedPreview.VirtualBass" xml:space="preserve">
+    <value>Grave virtual</value>
+  </data>
+  <data name="AdvancedPreview.EnableVirtualBass" xml:space="preserve">
+    <value>Activar grave virtual</value>
+  </data>
+  <data name="AdvancedPreview.VirtualBassCutoff" xml:space="preserve">
+    <value>Corte del grave virtual (Hz)</value>
+  </data>
+  <data name="AdvancedPreview.VirtualBassHarmonics" xml:space="preserve">
+    <value>Intensidad de los armónicos (dB)</value>
+  </data>
+  <data name="AdvancedPreview.VirtualBassRemoveLows" xml:space="preserve">
+    <value>Quitar los graves originales por debajo del corte</value>
+  </data>
+  <data name="AdvancedPreview.VirtualBassNote" xml:space="preserve">
+    <value>El grave virtual suma armónicos de los graves para que auriculares y altavoces pequeños dejen percibir notas que no pueden reproducir. Los armónicos pueden subir el pico. Activa el limitador si hace falta.</value>
+  </data>
+  <data name="AdvancedPreview.EnableLoudness" xml:space="preserve">
+    <value>Normalizar loudness</value>
+  </data>
+  <data name="AdvancedPreview.LoudnessTarget" xml:space="preserve">
+    <value>Objetivo (LUFS)</value>
+  </data>
+  <data name="AdvancedPreview.LoudnessMaxBoost" xml:space="preserve">
+    <value>Ganancia máxima (dB)</value>
+  </data>
+  <data name="AdvancedPreview.LoudnessMaxCut" xml:space="preserve">
+    <value>Corte máximo (dB)</value>
+  </data>
+  <data name="AdvancedPreview.LoudnessSpeed" xml:space="preserve">
+    <value>Velocidad de ajuste (dB/s)</value>
+  </data>
+  <data name="AdvancedPreview.LoudnessCeiling" xml:space="preserve">
+    <value>Techo de la normalización (dB)</value>
+  </data>
+  <data name="AdvancedPreview.LoudnessRelease" xml:space="preserve">
+    <value>Relajación (ms) de la normalización</value>
+  </data>
+  <data name="AdvancedPreview.LoudnessNote" xml:space="preserve">
+    <value>La normalización mide la loudness integrada (BS.1770) y solo empieza a ajustar tras unos 3 s de sonido; cada reproducción reinicia la medida, así que un clip corto puede terminar sin ajuste. Su propio techo queda siempre activo.</value>
+  </data>
   <data name="AdvancedPreview.Peak" xml:space="preserve">
     <value>Campana</value>
   </data>

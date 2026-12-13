@@ -1640,6 +1640,48 @@ Output: {2}{3}</value>
   <data name="AdvancedPreview.AmbienceNote" xml:space="preserve">
     <value>Delay and reverb work on mono or stereo audio; with one channel, ping-pong becomes a plain delay. High feedback, mix or decay can raise the peak a lot. Turn on the limiter if needed.</value>
   </data>
+  <data name="AdvancedPreview.VirtualBass" xml:space="preserve">
+    <value>Virtual bass</value>
+  </data>
+  <data name="AdvancedPreview.EnableVirtualBass" xml:space="preserve">
+    <value>Enable virtual bass</value>
+  </data>
+  <data name="AdvancedPreview.VirtualBassCutoff" xml:space="preserve">
+    <value>Virtual bass cutoff (Hz)</value>
+  </data>
+  <data name="AdvancedPreview.VirtualBassHarmonics" xml:space="preserve">
+    <value>Harmonics level (dB)</value>
+  </data>
+  <data name="AdvancedPreview.VirtualBassRemoveLows" xml:space="preserve">
+    <value>Remove the original lows below the cutoff</value>
+  </data>
+  <data name="AdvancedPreview.VirtualBassNote" xml:space="preserve">
+    <value>Virtual bass adds harmonics of the low end so headphones and small speakers let you perceive notes they cannot reproduce. The harmonics can raise the peak. Turn on the limiter if needed.</value>
+  </data>
+  <data name="AdvancedPreview.EnableLoudness" xml:space="preserve">
+    <value>Normalize loudness</value>
+  </data>
+  <data name="AdvancedPreview.LoudnessTarget" xml:space="preserve">
+    <value>Target (LUFS)</value>
+  </data>
+  <data name="AdvancedPreview.LoudnessMaxBoost" xml:space="preserve">
+    <value>Maximum boost (dB)</value>
+  </data>
+  <data name="AdvancedPreview.LoudnessMaxCut" xml:space="preserve">
+    <value>Maximum cut (dB)</value>
+  </data>
+  <data name="AdvancedPreview.LoudnessSpeed" xml:space="preserve">
+    <value>Adjustment speed (dB/s)</value>
+  </data>
+  <data name="AdvancedPreview.LoudnessCeiling" xml:space="preserve">
+    <value>Normalization ceiling (dB)</value>
+  </data>
+  <data name="AdvancedPreview.LoudnessRelease" xml:space="preserve">
+    <value>Normalization release (ms)</value>
+  </data>
+  <data name="AdvancedPreview.LoudnessNote" xml:space="preserve">
+    <value>Normalization measures integrated loudness (BS.1770) and only starts adjusting after about 3 s of sound; each playback restarts the measurement, so a short clip may end without any adjustment. Its own ceiling is always on.</value>
+  </data>
   <data name="AdvancedPreview.Peak" xml:space="preserve">
     <value>Bell</value>
   </data>
