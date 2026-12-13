@@ -25,6 +25,18 @@ public sealed class AdvancedPreviewCostMeasurementTests(ITestOutputHelper output
     // cuja regressão Debug chegou a 4m52s nesse CI, com prazo global de 330 s.
     private const int Rounds = 1;
 
+    // CI-T13: cada rodada mede duas variantes, na mesma thread STA e na mesma ordem. "base" é o fluxo
+    // anterior, sem mudança. "suspender_layout" só difere em "mostrar": antes de Show() suspende o layout
+    // do formulário, do painel e de todos os descendentes que têm filhos (de fora para dentro) e, depois
+    // de Show(), retoma com ResumeLayout(true) de dentro para fora, de modo que cada contêiner faz sua
+    // passada enquanto os ancestrais ainda estão suspensos. É só medição para testar a hipótese do CI-T12
+    // (a cadeia PreferredSize que sobe dos FlowLayoutPanel aninhados até o Form); a produção não muda.
+    // Depois de "mostrar", a variante compara os Bounds de todos os descendentes com os da base (mesma
+    // ordem de Descendants) e imprime quantos diferem, sem asserção: um layout final diferente invalida a
+    // variante como proposta de UI. A variante roda depois da base, já com o JIT aquecido, então o tempo
+    // dela pode sair um pouco favorecido; as contagens de Layout não dependem disso.
+    private static readonly string[] Variants = ["base", "suspender_layout"];
+
     [Fact]
     public Task ReportsBuildShowPaintAndDisposeCostPerPhase() => PreferencesUiTests.OnSta(() =>
     {
@@ -34,73 +46,120 @@ public sealed class AdvancedPreviewCostMeasurementTests(ITestOutputHelper output
             $"[medicao] AdvancedPreviewPanel configuracao={configuration}; nucleos={Environment.ProcessorCount}; rodadas={Rounds}; unidade=ms (parede/cpu da thread STA)"));
         for (int round = 1; round <= Rounds; round++)
         {
-            var phases = new List<string>();
-            var total = Probe.Start();
-
-            var probe = Probe.Start();
-            var panel = new AdvancedPreviewPanel();
-            phases.Add(probe.Stop("construir"));
-            int controls = PreferencesUiTests.Descendants(panel).Count();
-
-            var host = new Form { ClientSize = new Size(720, 560), ShowInTaskbar = false, Opacity = 0 };
-            try
+            Rectangle[]? baseBounds = null;
+            foreach (string variant in Variants)
             {
-                // CI-T6: "exibir" continua sendo a soma de anexar + mostrar (comparável ao CI-T5) e passa a
-                // ser decomposto, com a contagem de eventos Layout e HandleCreated do formulário, do painel e
-                // de todos os descendentes em cada subfase. Os contadores só observam; não mudam o layout.
-                // CI-T8: além dos totais (inalterados), cada subfase guarda a contagem de Layout por tipo do
-                // controle que fez a passada e por AffectedProperty (motivo informado pelo WinForms), impressa
-                // em linhas [medicao] próprias depois da linha da rodada.
-                var counters = new PhaseCounters(host, panel);
-                var breakdowns = new List<string>();
-                probe = Probe.Start();
-                var subphase = Probe.Start();
-                host.Controls.Add(panel);
-                phases.Add(subphase.Stop("anexar"));
-                string attachCounts = counters.TakeAndReset("anexar", breakdowns);
-                subphase = Probe.Start();
-                host.Show();
-                phases.Add(subphase.Stop("mostrar"));
-                string showCounts = counters.TakeAndReset("mostrar", breakdowns);
-                phases.Add(probe.Stop("exibir"));
-                phases.Add(attachCounts);
-                phases.Add(showCounts);
-                foreach (string breakdown in breakdowns)
-                {
-                    output.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                        $"[medicao] AdvancedPreviewPanel rodada={round}; {breakdown}"));
-                }
-
-                // Refresh invalida o formulário com os filhos e pinta de forma síncrona (WM_PAINT).
-                probe = Probe.Start();
-                host.Refresh();
-                phases.Add(probe.Stop("pintar"));
-
-                // A largura mínima do pré-visualizador, como em ControlsFitTheMinimumPreviewWidth.
-                probe = Probe.Start();
-                host.ClientSize = new Size(480, 620);
-                host.Refresh();
-                phases.Add(probe.Stop("redimensionar"));
-
-                probe = Probe.Start();
-                var snapshot = panel.Snapshot();
-                phases.Add(probe.Stop("snapshot"));
-                Assert.False(snapshot.Equalizer.Enabled);
-                Assert.True(controls > 0);
+                baseBounds = MeasureVariant(round, variant, baseBounds) ?? baseBounds;
             }
-            finally
-            {
-                var disposing = Probe.Start();
-                host.Dispose();
-                panel.Dispose();
-                phases.Add(disposing.Stop("descartar"));
-            }
-            phases.Add(total.Stop("total"));
-            output.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                $"[medicao] AdvancedPreviewPanel rodada={round}; controles={controls}; {string.Join("; ", phases)}"));
         }
         return Task.CompletedTask;
     });
+
+    // Mede uma variante de uma rodada; devolve os Bounds dos descendentes logo depois de "mostrar" quando
+    // a variante é a base (para comparação), ou null nas demais.
+    private Rectangle[]? MeasureVariant(int round, string variant, Rectangle[]? baseBounds)
+    {
+        bool isBase = string.Equals(variant, "base", StringComparison.Ordinal);
+        Rectangle[]? shownBounds = null;
+        string boundsComparison = "bounds_diferentes_da_base=(base)";
+        var phases = new List<string>();
+        var total = Probe.Start();
+
+        var probe = Probe.Start();
+        var panel = new AdvancedPreviewPanel();
+        phases.Add(probe.Stop("construir"));
+        int controls = PreferencesUiTests.Descendants(panel).Count();
+
+        var host = new Form { ClientSize = new Size(720, 560), ShowInTaskbar = false, Opacity = 0 };
+        try
+        {
+            // CI-T6: "exibir" continua sendo a soma de anexar + mostrar (comparável ao CI-T5) e passa a
+            // ser decomposto, com a contagem de eventos Layout e HandleCreated do formulário, do painel e
+            // de todos os descendentes em cada subfase. Os contadores só observam; não mudam o layout.
+            // CI-T8: além dos totais (inalterados), cada subfase guarda a contagem de Layout por tipo do
+            // controle que fez a passada e por AffectedProperty (motivo informado pelo WinForms), impressa
+            // em linhas [medicao] próprias depois da linha da rodada.
+            var counters = new PhaseCounters(host, panel);
+            var breakdowns = new List<string>();
+            probe = Probe.Start();
+            var subphase = Probe.Start();
+            host.Controls.Add(panel);
+            phases.Add(subphase.Stop("anexar"));
+            string attachCounts = counters.TakeAndReset("anexar", breakdowns);
+            subphase = Probe.Start();
+            if (isBase)
+            {
+                host.Show();
+            }
+            else
+            {
+                // De fora para dentro na suspensão; Descendants é pré-ordem, então a lista invertida
+                // retoma cada contêiner antes de qualquer ancestral.
+                var suspended = new Control[] { host, panel }
+                    .Concat(PreferencesUiTests.Descendants(panel).Where(control => control.Controls.Count > 0))
+                    .ToList();
+                foreach (var container in suspended)
+                {
+                    container.SuspendLayout();
+                }
+                host.Show();
+                for (int index = suspended.Count - 1; index >= 0; index--)
+                {
+                    suspended[index].ResumeLayout(true);
+                }
+            }
+            phases.Add(subphase.Stop("mostrar"));
+            string showCounts = counters.TakeAndReset("mostrar", breakdowns);
+            phases.Add(probe.Stop("exibir"));
+            phases.Add(attachCounts);
+            phases.Add(showCounts);
+            var bounds = PreferencesUiTests.Descendants(panel).Select(control => control.Bounds).ToArray();
+            if (isBase)
+            {
+                shownBounds = bounds;
+            }
+            else
+            {
+                boundsComparison = baseBounds is { } reference && reference.Length == bounds.Length
+                    ? string.Create(CultureInfo.InvariantCulture,
+                        $"bounds_diferentes_da_base={bounds.Where((rectangle, index) => rectangle != reference[index]).Count()}")
+                    : "bounds_diferentes_da_base=(sem base comparável)";
+            }
+            foreach (string breakdown in breakdowns)
+            {
+                output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                    $"[medicao] AdvancedPreviewPanel rodada={round}; variante={variant}; {breakdown}"));
+            }
+
+            // Refresh invalida o formulário com os filhos e pinta de forma síncrona (WM_PAINT).
+            probe = Probe.Start();
+            host.Refresh();
+            phases.Add(probe.Stop("pintar"));
+
+            // A largura mínima do pré-visualizador, como em ControlsFitTheMinimumPreviewWidth.
+            probe = Probe.Start();
+            host.ClientSize = new Size(480, 620);
+            host.Refresh();
+            phases.Add(probe.Stop("redimensionar"));
+
+            probe = Probe.Start();
+            var snapshot = panel.Snapshot();
+            phases.Add(probe.Stop("snapshot"));
+            Assert.False(snapshot.Equalizer.Enabled);
+            Assert.True(controls > 0);
+        }
+        finally
+        {
+            var disposing = Probe.Start();
+            host.Dispose();
+            panel.Dispose();
+            phases.Add(disposing.Stop("descartar"));
+        }
+        phases.Add(total.Stop("total"));
+        output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"[medicao] AdvancedPreviewPanel rodada={round}; variante={variant}; controles={controls}; {boundsComparison}; {string.Join("; ", phases)}"));
+        return shownBounds;
+    }
 
     // Conta, sem interferir, os eventos Layout (passadas de layout iniciadas) e HandleCreated (janelas
     // Win32 criadas) do formulário, do painel e de todos os descendentes existentes no momento da criação.
