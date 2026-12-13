@@ -13,10 +13,11 @@ namespace WaveStudio.Tests;
 // `advancedEffects` no esquema atual e no perfil portátil 1, gravados só quando diferem do padrão, e a seção
 // Ambiente do painel avançado. Arquivos sintéticos em pasta temporária exclusiva; nenhum dispositivo, rota
 // ou áudio é usado.
-// Na coleção serial "MainForm UI", como as classes da imagem estéreo (F10-I8/F10-I10): os testes de STA
-// montam o painel avançado inteiro, três vezes no teste de idiomas, e rodar em paralelo disputaria a CPU com
-// as demais classes de UI. Prazos, asserções e critérios seguem os mesmos das outras classes.
-[Collection("MainForm UI")]
+// Esta classe só lê e grava preferências (sem formulário nem STA) e roda em paralelo; os testes do painel
+// ficam em DelayReverbPanelUiTests, na coleção serial "MainForm UI" (CI-T15, mesma separação da EFX-I17).
+// No Debug lento do CI 49065192354 (prazo global de 330 s estourado, 0 falhas) a coleção serial somou
+// 142 s e esta classe inteira somou 23,1 s (57 casos) nela. Nenhum caso, asserção ou prazo muda: só sai do
+// caminho crítico serial o que não monta UI.
 public sealed class DelayReverbPreferencesTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -27,11 +28,11 @@ public sealed class DelayReverbPreferencesTests
     private static readonly string[] ReverbFields =
         ["enabled", "preDelayMs", "roomSize", "decaySeconds", "dampingEnabled", "dampingHz", "tailBalance", "mix"];
 
-    private static PlaybackDelayPreferences CustomDelay() => new(true, 420, .5, .4, true, 3000, true);
+    internal static PlaybackDelayPreferences CustomDelay() => new(true, 420, .5, .4, true, 3000, true);
 
-    private static PlaybackReverbPreferences CustomReverb() => new(true, 20, 1.5, 3, true, 6000, .7, .35);
+    internal static PlaybackReverbPreferences CustomReverb() => new(true, 20, 1.5, 3, true, 6000, .7, .35);
 
-    private static AdvancedEffectsPreferences With(PlaybackDelayPreferences? delay, PlaybackReverbPreferences? reverb) =>
+    internal static AdvancedEffectsPreferences With(PlaybackDelayPreferences? delay, PlaybackReverbPreferences? reverb) =>
         new(new(true, [new(ParametricFilterType.Peak, 1000, 3)], -2), new(true, -24, 4, 15, 180), new(true, -2, 90),
             null, null, null, delay, reverb);
 
@@ -374,6 +375,59 @@ public sealed class DelayReverbPreferencesTests
         Assert.Equal(original, File.ReadAllBytes(path));
     }
 
+    private static void Change(JsonObject effects, string change)
+    {
+        var delay = effects["delay"]!.AsObject();
+        var reverb = effects["reverb"]!.AsObject();
+        switch (change)
+        {
+            case "delayNull": effects["delay"] = null; break;
+            case "reverbNull": effects["reverb"] = null; break;
+            case "delayArray": effects["delay"] = new JsonArray(); break;
+            case "reverbArray": effects["reverb"] = new JsonArray(); break;
+            case "delayTooLong": delay["delayMs"] = 2001; break;
+            case "delayTooShort": delay["delayMs"] = .5; break;
+            case "feedbackTooHigh": delay["feedback"] = .95; break;
+            case "delayMixTooHigh": delay["mix"] = 1.1; break;
+            case "disabledDelayDampingTooLow":
+                delay["dampingEnabled"] = false;
+                delay["dampingHz"] = 400;
+                break;
+            case "preDelayTooLong": reverb["preDelayMs"] = 101; break;
+            case "roomSizeTooSmall": reverb["roomSize"] = .4; break;
+            case "decayTooLong": reverb["decaySeconds"] = 11; break;
+            case "disabledReverbDampingTooHigh":
+                reverb["dampingEnabled"] = false;
+                reverb["dampingHz"] = 12000;
+                break;
+            case "tailBalanceTooHigh": reverb["tailBalance"] = 1.1; break;
+            case "negativeReverbMix": reverb["mix"] = -.1; break;
+            case "delayUnknownField": delay["sync"] = true; break;
+            case "reverbUnknownField": reverb["hrtf"] = true; break;
+            case "pingPongAsText": delay["pingPong"] = "true"; break;
+            case "dampingHzNull": reverb["dampingHz"] = null; break;
+            default:
+                string[] parts = change.Split('.');
+                Assert.Equal(2, parts.Length);
+                Assert.True((parts[0] == "delay" ? delay : reverb).Remove(parts[1]), change);
+                break;
+        }
+    }
+}
+
+// Painel avançado com a seção Ambiente (EFX-I15). Na coleção serial "MainForm UI": os testes de STA montam o
+// painel avançado inteiro, três vezes no teste de idiomas, e rodar em paralelo disputaria a CPU com as demais
+// classes de UI. Prazos, asserções e critérios seguem os mesmos das outras classes.
+[Collection("MainForm UI")]
+public sealed class DelayReverbPanelUiTests
+{
+    private static PlaybackDelayPreferences CustomDelay() => DelayReverbPreferencesTests.CustomDelay();
+
+    private static PlaybackReverbPreferences CustomReverb() => DelayReverbPreferencesTests.CustomReverb();
+
+    private static AdvancedEffectsPreferences With(PlaybackDelayPreferences? delay, PlaybackReverbPreferences? reverb) =>
+        DelayReverbPreferencesTests.With(delay, reverb);
+
     [Fact]
     public Task PanelStartsOffLoadsAndCapturesTheSettings() => PreferencesUiTests.OnSta(() =>
     {
@@ -567,45 +621,6 @@ public sealed class DelayReverbPreferencesTests
             Assert.True(area.Contains(bounds), language + " " + key);
         }
         Assert.NotEmpty(StudioStrings.Get("AdvancedPreview.AmbienceNote"));
-    }
-
-    private static void Change(JsonObject effects, string change)
-    {
-        var delay = effects["delay"]!.AsObject();
-        var reverb = effects["reverb"]!.AsObject();
-        switch (change)
-        {
-            case "delayNull": effects["delay"] = null; break;
-            case "reverbNull": effects["reverb"] = null; break;
-            case "delayArray": effects["delay"] = new JsonArray(); break;
-            case "reverbArray": effects["reverb"] = new JsonArray(); break;
-            case "delayTooLong": delay["delayMs"] = 2001; break;
-            case "delayTooShort": delay["delayMs"] = .5; break;
-            case "feedbackTooHigh": delay["feedback"] = .95; break;
-            case "delayMixTooHigh": delay["mix"] = 1.1; break;
-            case "disabledDelayDampingTooLow":
-                delay["dampingEnabled"] = false;
-                delay["dampingHz"] = 400;
-                break;
-            case "preDelayTooLong": reverb["preDelayMs"] = 101; break;
-            case "roomSizeTooSmall": reverb["roomSize"] = .4; break;
-            case "decayTooLong": reverb["decaySeconds"] = 11; break;
-            case "disabledReverbDampingTooHigh":
-                reverb["dampingEnabled"] = false;
-                reverb["dampingHz"] = 12000;
-                break;
-            case "tailBalanceTooHigh": reverb["tailBalance"] = 1.1; break;
-            case "negativeReverbMix": reverb["mix"] = -.1; break;
-            case "delayUnknownField": delay["sync"] = true; break;
-            case "reverbUnknownField": reverb["hrtf"] = true; break;
-            case "pingPongAsText": delay["pingPong"] = "true"; break;
-            case "dampingHzNull": reverb["dampingHz"] = null; break;
-            default:
-                string[] parts = change.Split('.');
-                Assert.Equal(2, parts.Length);
-                Assert.True((parts[0] == "delay" ? delay : reverb).Remove(parts[1]), change);
-                break;
-        }
     }
 
     private static T Control<T>(Control root, string key) where T : Control =>

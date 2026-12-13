@@ -13,13 +13,11 @@ namespace WaveStudio.Tests;
 // `stereoBassMono` dentro de `advancedEffects` no esquema atual e no perfil portátil 1, gravados só quando
 // diferem do padrão, e controles na seção Imagem estéreo do painel avançado. Arquivos sintéticos em pasta
 // temporária exclusiva; nenhum dispositivo, rota ou áudio é usado.
-// Na coleção serial "MainForm UI" (F10-I10): os testes de STA montam o painel avançado inteiro, três vezes
-// no teste de idiomas, e, na fase paralela em runners de 2 núcleos, disputam a CPU com as demais classes.
-// O Release do CI 48284048163 estourou o prazo de 20 s do OnSta duas vezes seguidas em
-// ImageControlsFitTheMinimumPreviewWidthInEveryLanguage depois que o painel ganhou os controles da largura e
-// dos graves mono e a classe StereoWidthBassMonoPreferencesTests passou a rodar em paralelo. Prazos, asserções e critérios não
-// mudam; o prazo de 20 s segue valendo como guarda contra travamento real da UI.
-[Collection("MainForm UI")]
+// Esta classe só lê e grava preferências (sem formulário nem STA) e roda em paralelo; os testes do painel
+// ficam em StereoWidthBassMonoPanelUiTests, na coleção serial "MainForm UI" (CI-T15, mesma separação da EFX-I17).
+// No Debug lento do CI 49065192354 (prazo global de 330 s estourado, 0 falhas) a coleção serial somou
+// 142 s e esta classe inteira somou 27,8 s (45 casos) nela. Nenhum caso, asserção ou prazo muda: só sai do
+// caminho crítico serial o que não monta UI.
 public sealed class StereoWidthBassMonoPreferencesTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -28,11 +26,11 @@ public sealed class StereoWidthBassMonoPreferencesTests
 
     private static readonly string[] BassMonoFields = ["enabled", "crossoverHz"];
 
-    private static StereoWidthPreferences CustomWidth() => new(1.5, true, false, false);
+    internal static StereoWidthPreferences CustomWidth() => new(1.5, true, false, false);
 
-    private static StereoBassMonoPreferences CustomBassMono() => new(true, 80);
+    internal static StereoBassMonoPreferences CustomBassMono() => new(true, 80);
 
-    private static AdvancedEffectsPreferences With(StereoWidthPreferences? width, StereoBassMonoPreferences? bassMono) =>
+    internal static AdvancedEffectsPreferences With(StereoWidthPreferences? width, StereoBassMonoPreferences? bassMono) =>
         new(new(true, [new(ParametricFilterType.Peak, 1000, 3)], -2), new(true, -24, 4, 15, 180), new(true, -2, 90),
             null, width, bassMono);
 
@@ -287,6 +285,47 @@ public sealed class StereoWidthBassMonoPreferencesTests
         Assert.Equal(original, File.ReadAllBytes(path));
     }
 
+    private static void Change(JsonObject effects, string change)
+    {
+        var width = effects["stereoWidth"]!.AsObject();
+        var bassMono = effects["stereoBassMono"]!.AsObject();
+        switch (change)
+        {
+            case "widthNull": effects["stereoWidth"] = null; break;
+            case "bassMonoNull": effects["stereoBassMono"] = null; break;
+            case "widthArray": effects["stereoWidth"] = new JsonArray(); break;
+            case "bassMonoArray": effects["stereoBassMono"] = new JsonArray(); break;
+            case "widthTooLarge": width["width"] = 2.5; break;
+            case "negativeWidth": width["width"] = -.1; break;
+            case "crossoverTooLow": bassMono["crossoverHz"] = 30; break;
+            case "crossoverTooHigh": bassMono["crossoverHz"] = 400; break;
+            case "widthUnknownField": width["hrtf"] = true; break;
+            case "bassMonoUnknownField": bassMono["slope"] = 24; break;
+            case "widthAsText": width["width"] = "1.5"; break;
+            case "enabledAsText": bassMono["enabled"] = "true"; break;
+            default:
+                Assert.True(width.Remove(change) || bassMono.Remove(change), change);
+                break;
+        }
+    }
+}
+
+// Controles da largura estéreo e dos graves mono no painel avançado (F10-I10). Na coleção serial "MainForm UI":
+// os testes de STA montam o painel avançado inteiro, três vezes no teste de idiomas, e, na fase paralela em
+// runners de 2 núcleos, disputam a CPU com as demais classes. O Release do CI 48284048163 estourou o prazo de
+// 20 s do OnSta duas vezes seguidas em ImageControlsFitTheMinimumPreviewWidthInEveryLanguage quando os testes
+// de painel desta frente rodavam em paralelo. Prazos, asserções e critérios não mudam; o prazo de 20 s segue
+// valendo como guarda contra travamento real da UI.
+[Collection("MainForm UI")]
+public sealed class StereoWidthBassMonoPanelUiTests
+{
+    private static StereoWidthPreferences CustomWidth() => StereoWidthBassMonoPreferencesTests.CustomWidth();
+
+    private static StereoBassMonoPreferences CustomBassMono() => StereoWidthBassMonoPreferencesTests.CustomBassMono();
+
+    private static AdvancedEffectsPreferences With(StereoWidthPreferences? width, StereoBassMonoPreferences? bassMono) =>
+        StereoWidthBassMonoPreferencesTests.With(width, bassMono);
+
     [Fact]
     public Task PanelStartsNeutralLoadsAndCapturesTheSettings() => PreferencesUiTests.OnSta(() =>
     {
@@ -440,30 +479,6 @@ public sealed class StereoWidthBassMonoPreferencesTests
             Assert.True(area.Contains(bounds), language + " " + key);
         }
         Assert.NotEmpty(StudioStrings.Get("AdvancedPreview.StereoWidthNote"));
-    }
-
-    private static void Change(JsonObject effects, string change)
-    {
-        var width = effects["stereoWidth"]!.AsObject();
-        var bassMono = effects["stereoBassMono"]!.AsObject();
-        switch (change)
-        {
-            case "widthNull": effects["stereoWidth"] = null; break;
-            case "bassMonoNull": effects["stereoBassMono"] = null; break;
-            case "widthArray": effects["stereoWidth"] = new JsonArray(); break;
-            case "bassMonoArray": effects["stereoBassMono"] = new JsonArray(); break;
-            case "widthTooLarge": width["width"] = 2.5; break;
-            case "negativeWidth": width["width"] = -.1; break;
-            case "crossoverTooLow": bassMono["crossoverHz"] = 30; break;
-            case "crossoverTooHigh": bassMono["crossoverHz"] = 400; break;
-            case "widthUnknownField": width["hrtf"] = true; break;
-            case "bassMonoUnknownField": bassMono["slope"] = 24; break;
-            case "widthAsText": width["width"] = "1.5"; break;
-            case "enabledAsText": bassMono["enabled"] = "true"; break;
-            default:
-                Assert.True(width.Remove(change) || bassMono.Remove(change), change);
-                break;
-        }
     }
 
     private static T Control<T>(Control root, string key) where T : Control =>

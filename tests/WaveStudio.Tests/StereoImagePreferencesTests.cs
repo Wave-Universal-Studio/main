@@ -12,13 +12,11 @@ namespace WaveStudio.Tests;
 // Controles e persistência da imagem estéreo (F10-I8): campo opcional `stereoImage` dentro de `advancedEffects`
 // no esquema atual e no perfil portátil 1, gravado só quando difere do padrão, e seção no painel avançado.
 // Arquivos sintéticos em pasta temporária exclusiva; nenhum dispositivo, rota ou áudio é usado.
-// Na coleção serial "MainForm UI" (F10-I10): os testes de STA montam o painel avançado inteiro, três vezes
-// no teste de idiomas, e, na fase paralela em runners de 2 núcleos, disputam a CPU com as demais classes.
-// O Release do CI 48284048163 estourou o prazo de 20 s do OnSta duas vezes seguidas em
-// ImageControlsFitTheMinimumPreviewWidthInEveryLanguage depois que o painel ganhou os controles da largura e
-// dos graves mono e a classe StereoWidthBassMonoPreferencesTests passou a rodar em paralelo. Prazos, asserções e critérios não
-// mudam; o prazo de 20 s segue valendo como guarda contra travamento real da UI.
-[Collection("MainForm UI")]
+// Esta classe só lê e grava preferências (sem formulário nem STA) e roda em paralelo; os testes do painel
+// ficam em StereoImagePanelUiTests, na coleção serial "MainForm UI" (CI-T15, mesma separação da EFX-I17).
+// No Debug lento do CI 49065192354 (prazo global de 330 s estourado, 0 falhas) a coleção serial somou
+// 142 s e esta classe inteira somou 17,0 s (31 casos) nela. Nenhum caso, asserção ou prazo muda: só sai do
+// caminho crítico serial o que não monta UI.
 public sealed class StereoImagePreferencesTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -26,9 +24,9 @@ public sealed class StereoImagePreferencesTests
     private static readonly string[] StereoFields =
         ["swapChannels", "crossfeedLevel", "crossfeedCutoffHz", "mono", "crossfeedDelayMicroseconds"];
 
-    private static StereoImagePreferences Custom() => new(true, .35, 900, false, 300);
+    internal static StereoImagePreferences Custom() => new(true, .35, 900, false, 300);
 
-    private static AdvancedEffectsPreferences WithImage(StereoImagePreferences image) =>
+    internal static AdvancedEffectsPreferences WithImage(StereoImagePreferences image) =>
         new(new(true, [new(ParametricFilterType.Peak, 1000, 3)], -2), new(true, -24, 4, 15, 180), new(true, -2, 90), image);
 
     [Fact]
@@ -214,6 +212,38 @@ public sealed class StereoImagePreferencesTests
         Assert.Equal(original, File.ReadAllBytes(path));
     }
 
+    private static void Change(JsonObject effects, string change)
+    {
+        var image = effects["stereoImage"]!.AsObject();
+        switch (change)
+        {
+            case "null": effects["stereoImage"] = null; break;
+            case "array": effects["stereoImage"] = new JsonArray(); break;
+            case "levelAboveOne": image["crossfeedLevel"] = 1.5; break;
+            case "negativeLevel": image["crossfeedLevel"] = -.1; break;
+            case "cutoffTooLow": image["crossfeedCutoffHz"] = 200; break;
+            case "cutoffTooHigh": image["crossfeedCutoffHz"] = 2500; break;
+            case "delayTooLong": image["crossfeedDelayMicroseconds"] = 800; break;
+            case "unknownField": image["hrtf"] = true; break;
+            case "levelAsText": image["crossfeedLevel"] = ".5"; break;
+            default: Assert.True(image.Remove(change)); break;
+        }
+    }
+}
+
+// Seção Imagem estéreo do painel avançado (F10-I8). Na coleção serial "MainForm UI" (F10-I10): os testes de STA
+// montam o painel avançado inteiro, três vezes no teste de idiomas, e, na fase paralela em runners de 2 núcleos,
+// disputam a CPU com as demais classes (Release do CI 48284048163: prazo de 20 s do OnSta estourado duas vezes
+// em ImageControlsFitTheMinimumPreviewWidthInEveryLanguage). Prazos, asserções e critérios não mudam; o prazo
+// de 20 s segue valendo como guarda contra travamento real da UI.
+[Collection("MainForm UI")]
+public sealed class StereoImagePanelUiTests
+{
+    private static StereoImagePreferences Custom() => StereoImagePreferencesTests.Custom();
+
+    private static AdvancedEffectsPreferences WithImage(StereoImagePreferences image) =>
+        StereoImagePreferencesTests.WithImage(image);
+
     [Fact]
     public Task PanelStartsOffLoadsAndCapturesTheImage() => PreferencesUiTests.OnSta(() =>
     {
@@ -332,24 +362,6 @@ public sealed class StereoImagePreferencesTests
             Assert.True(area.Contains(bounds), language + " " + key);
         }
         Assert.NotEmpty(StudioStrings.Get("AdvancedPreview.StereoImageNote"));
-    }
-
-    private static void Change(JsonObject effects, string change)
-    {
-        var image = effects["stereoImage"]!.AsObject();
-        switch (change)
-        {
-            case "null": effects["stereoImage"] = null; break;
-            case "array": effects["stereoImage"] = new JsonArray(); break;
-            case "levelAboveOne": image["crossfeedLevel"] = 1.5; break;
-            case "negativeLevel": image["crossfeedLevel"] = -.1; break;
-            case "cutoffTooLow": image["crossfeedCutoffHz"] = 200; break;
-            case "cutoffTooHigh": image["crossfeedCutoffHz"] = 2500; break;
-            case "delayTooLong": image["crossfeedDelayMicroseconds"] = 800; break;
-            case "unknownField": image["hrtf"] = true; break;
-            case "levelAsText": image["crossfeedLevel"] = ".5"; break;
-            default: Assert.True(image.Remove(change)); break;
-        }
     }
 
     private static T Control<T>(Control root, string key) where T : Control =>
