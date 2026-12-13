@@ -4,6 +4,7 @@
 
 ### Teto com lookahead na cadeia de efeitos avançados (EFX-I18)
 
+- A PR #172 foi integrada em `d4eda81`; CI da main 49083999885 verde na tentativa 1 (Debug e Release 2.402/0, 0 avisos; Debug 3m10s, Release 2m20s).
 - [PR #172](https://github.com/Wave-Universal-Studio/main/pull/172): `PreviewEffectsSettings.LookaheadCeiling` (`LookaheadCeilingSettings`: teto, release, lookahead 0,5–20 ms e pico real opcional) liga o `PlaybackLookaheadLimiter` como última etapa da cadeia, depois do nível e do limitador; `PreviewEffects.LatencyFrames` expõe o atraso. 17 casos novos em `PreviewLookaheadCeilingTests` (PCM sintético).
 - Limitações: a latência ainda não é compensada; por isso a prévia e a reprodução ao vivo recusam a etapa ligada e nenhuma tela a liga (sem mudança de comportamento no app); nada compilado localmente.
 
