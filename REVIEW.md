@@ -1,5 +1,18 @@
 # Wave Studio — revisão técnica
 
+## 13/12/2026, 04h20 UTC — controles e preferência do virtual bass e da normalização de loudness (EFX-I17), [PR #168](https://github.com/Wave-Universal-Studio/main/pull/168) (Claude, nuvem)
+
+Revisão adversarial do próprio diff (mesmo agente que implementou; sem revisor independente nesta sessão). Escopo: `VirtualBassPreferences`/`LoudnessPreferences` e os campos novos de `AdvancedEffectsPreferences`, `ValidateAdvancedEffectsShape`, seção Grave virtual e linhas da normalização no `AdvancedPreviewPanel`, textos nos três idiomas, constantes de `LoudnessNormalizerSettings` e os testes novos. O processamento DSP não mudou.
+
+- **Arquivos no padrão não mudam:** `VirtualBass`/`Loudness` são nulos (omitidos) quando iguais ao padrão em todos os campos; objetos explícitos iguais ao padrão são aceitos e voltam a ser omitidos (testado byte a byte). Esquemas 5–7 com os campos novos são recusados; sem eles migram com as duas etapas no padrão.
+- **Validação:** os construtores DSP validam todas as faixas mesmo com a etapa desligada; campo ausente, nulo, de tipo errado, desconhecido ou fora da faixa é recusado (33 casos), também no perfil portátil sem alterar o arquivo.
+- **Cadeia:** cada etapa só chega a `PreviewEffectsSettings` quando ligada (`Enabled`, como em `HasVirtualBass`/`HasLoudness` da EFX-I16); desligadas, os ajustes ficam lembrados e fora da cadeia. Ao ligar, a etapa passa a valer na prévia e na reprodução ao vivo pelo caminho já existente (`ToDsp`).
+- **Constantes:** `LoudnessNormalizerSettings` só troca literais por constantes com os mesmos valores; o nome do parâmetro na exceção continua vindo de `CallerArgumentExpression`.
+- **UI:** limites e padrões dos campos vêm das constantes e de `Off` da DSP; rótulos únicos por idioma (conferido por script nos três catálogos); importar preset preserva as duas etapas. A primeira versão tinha linhas de quatro itens que quebravam em es-ES na largura mínima e deixavam a última linha fora do painel (pego pelo teste novo); as linhas agora têm no máximo três itens curtos.
+- **Duração:** os 50 casos sem UI rodam em paralelo; só os 6 do painel entram na coleção serial `MainForm UI`. Mesmo assim, a coleção serial chegou a 167 s num Release lento (5m23s, perto do prazo de 330 s) — risco registrado em NEXT_TASK.
+
+Resultado: sem problemas abertos no diff. [CI 49064447132](https://github.com/Wave-Universal-Studio/main/actions/runs/49064447132) do commit 8c19a7c verde na tentativa 1: Debug 2.385/0 (3m33s156), Release 2.385/0 (5m23s359), 10 Explicit excluídos, restore `--locked-mode` auditado, 0 avisos; falta o CI no SHA final (este ambiente não tem .NET; nada foi compilado ou testado localmente).
+
 ## 12/12/2026, 12h40 UTC — virtual bass e normalização de loudness na cadeia de efeitos avançados (EFX-I16), [PR #138](https://github.com/Wave-Universal-Studio/main/pull/138) (Claude, nuvem)
 
 Revisão adversarial do próprio diff (mesmo agente que implementou; sem revisor independente nesta sessão). Escopo: parâmetros opcionais `VirtualBass` e `Loudness` no fim de `PreviewEffectsSettings`, etapas novas em `PreviewEffects` e `PreviewVirtualBassLoudnessTests`. `VirtualBass` e `LoudnessNormalizer` não mudaram.

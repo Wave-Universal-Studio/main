@@ -2,6 +2,11 @@
 
 ## Em desenvolvimento
 
+### Controles e preferência do virtual bass e da normalização de loudness (EFX-I17)
+
+- [PR #168](https://github.com/Wave-Universal-Studio/main/pull/168): seção **Grave virtual** (liga/desliga, remover os graves originais, corte e harmônicos) entre o equalizador e o ambiente, e linhas da **normalização de loudness** (alvo, velocidade, ganho e corte máximos, teto e recuperação próprios) na seção Dinâmica, entre o compressor e o limitador, em pt-BR, en-US e es-ES. Campos opcionais `advancedEffects.virtualBass` e `advancedEffects.loudness` no esquema 8 e no perfil portátil 1, gravados só fora do padrão e, quando presentes, com todos os campos; esquemas 5–7 continuam recusando-os. Constantes de faixa em `LoudnessNormalizerSettings` (mesmos valores). 56 casos novos (`VirtualBassLoudnessPreferencesTests`, paralela, e `VirtualBassLoudnessPanelUiTests`, coleção serial `MainForm UI`). [CI 49064447132](https://github.com/Wave-Universal-Studio/main/actions/runs/49064447132): Debug e Release 2.385/0, 0 avisos.
+- Limitações: a normalização recomeça a medida a cada reprodução/publicação ao vivo (clipe curto pode terminar sem ajuste, como avisa a nota); teto com lookahead ainda fora da cadeia; escuta no PC pendente.
+
 ### Painel avançado exibido com o layout suspenso (CI-T14)
 
 - [PR #166](https://github.com/Wave-Universal-Studio/main/pull/166): `LayoutBatch.ShowWithSuspendedLayout` suspende o layout da árvore, exibe e retoma de dentro para fora; `MicrophoneTestPanel` usa-o ao expandir o pré-visualizador avançado. Teste comum `LayoutBatchUiTests`: Bounds e tamanho do host iguais, passadas de `Layout` 400→150. [CI 49057189128](https://github.com/Wave-Universal-Studio/main/actions/runs/49057189128): Debug e Release 2.329/0, 0 avisos (Debug na tentativa 2, falha intermitente sem relação em `WasapiNominalMonitorTests`).
