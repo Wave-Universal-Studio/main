@@ -2,6 +2,11 @@
 
 ## Em desenvolvimento
 
+### Teto com lookahead na cadeia de efeitos avançados (EFX-I18)
+
+- [PR #172](https://github.com/Wave-Universal-Studio/main/pull/172): `PreviewEffectsSettings.LookaheadCeiling` (`LookaheadCeilingSettings`: teto, release, lookahead 0,5–20 ms e pico real opcional) liga o `PlaybackLookaheadLimiter` como última etapa da cadeia, depois do nível e do limitador; `PreviewEffects.LatencyFrames` expõe o atraso. 17 casos novos em `PreviewLookaheadCeilingTests` (PCM sintético).
+- Limitações: a latência ainda não é compensada; por isso a prévia e a reprodução ao vivo recusam a etapa ligada e nenhuma tela a liga (sem mudança de comportamento no app); nada compilado localmente.
+
 ### Diagnóstico da falha intermitente de largura mínima (CI-T17)
 
 - [PR #170](https://github.com/Wave-Universal-Studio/main/pull/170): as asserções "o controle cabe na área do painel" dos cinco testes de largura mínima do painel avançado passam a explicar a falha (cultura, área, retângulo do controle e `Bounds`/cliente/`Dock`/`Visible` de cada ancestral, com as alturas das linhas de cada `TableLayoutPanel`) pelo auxiliar de teste `LayoutOverflowDiagnostics`. Mesma condição, casos, prazos e `LayoutBatch`; só a mensagem de falha muda. [CI 49077599327](https://github.com/Wave-Universal-Studio/main/actions/runs/49077599327) no commit 0443376 verde: Debug e Release 2.385/0 (2m29s e 2m26s), 0 avisos. Motivo: a falha intermitente do [CI 49073779411](https://github.com/Wave-Universal-Studio/main/actions/runs/49073779411) (quatro controles da seção Imagem estéreo fora da área, Release da main `74e37fc`) trazia só o nome do controle.

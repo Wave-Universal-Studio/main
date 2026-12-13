@@ -1,5 +1,17 @@
 # Wave Studio — revisão técnica
 
+## 13/12/2026, 07h50 UTC — teto com lookahead na cadeia de efeitos avançados (EFX-I18), [PR #172](https://github.com/Wave-Universal-Studio/main/pull/172) (Claude, nuvem)
+
+Revisão adversarial do próprio diff (mesmo agente que implementou; sem revisor independente nesta sessão). Escopo: `LookaheadCeilingSettings`, o parâmetro `LookaheadCeiling` de `PreviewEffectsSettings`, a etapa nova de `PreviewEffects`, as recusas em `BoundedTestAudio.ClipProvider` e `LivePlaybackEffects.Publish` e `PreviewLookaheadCeilingTests`. O `PlaybackLookaheadLimiter` não muda (só o comentário).
+
+- **Sem mudança de comportamento:** o parâmetro é opcional e nulo por padrão; desligado (ou `Off`) a etapa fica de fora, `LatencyFrames` é 0 e a cadeia é bit a bit a mesma (testado com EQ, delay, compressor, limitador e nível 0,7). Nenhuma preferência, perfil ou tela cria o ajuste.
+- **Posição:** última etapa, depois do nível e do limitador, para que o teto valha sobre o que sai; comparada bit a bit com a composição montada à mão (EQ, compressor, nível, limitador, teto com pico real), com o limitador final e o teto agindo.
+- **Equivalência:** o teto processa um quadro por vez no buffer `frame` já existente (sem alocação no Process); o limitador é quadro a quadro com estado, então o resultado é igual ao do processador sozinho em bloco (8 casos: 44,1/48 kHz, mono/estéreo, com e sem pico real), com os mesmos `LatencyFrames` e `LimitedFrames`, saída dentro de ±teto e amostras inválidas contadas pela cadeia como antes.
+- **Latência fail-closed:** a prévia e a reprodução ao vivo recusam o teto ligado com `ArgumentException`; ao vivo a recusa vem antes de `Interlocked.Exchange`, então a publicação pendente não muda (testado: o primeiro pacote sai só com a cadeia anterior). Em bypass os efeitos avançados não são montados e a recusa não se aplica, como a regra dos dois equalizadores. Sem a recusa, o fade somaria cadeias com atrasos diferentes e o fim do clipe da prévia não seria ouvido.
+- **Validação:** `LookaheadCeilingSettings` reaproveita `LimiterSettings` (mesmas faixas e exceções) e valida o lookahead com as constantes do limitador, mesmo desligado.
+
+Resultado: sem problemas abertos no diff. CI no SHA final e contagens na descrição da PR. Nada compilado nem executado localmente (Linux sem .NET).
+
 ## 13/12/2026, 05h45 UTC — montagem do painel avançado com o layout suspenso nos testes (CI-T16), [PR #168](https://github.com/Wave-Universal-Studio/main/pull/168) (Claude, nuvem)
 
 Revisão adversarial do próprio diff (mesmo agente que implementou; sem revisor independente nesta sessão). Escopo: os seis auxiliares `Show(panel)` de `AdvancedPreviewUiTests`, `ParametricPresetImportUiTests`, `DelayReverbPreferencesTests`, `StereoImagePreferencesTests`, `StereoWidthBassMonoPreferencesTests` e `VirtualBassLoudnessPreferencesTests`. Nenhum código de produção muda.
