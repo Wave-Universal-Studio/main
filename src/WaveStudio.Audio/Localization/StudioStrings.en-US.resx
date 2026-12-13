@@ -1650,13 +1650,13 @@ Output: {2}{3}</value>
     <value>Virtual bass cutoff (Hz)</value>
   </data>
   <data name="AdvancedPreview.VirtualBassHarmonics" xml:space="preserve">
-    <value>Harmonics level (dB)</value>
+    <value>Harmonics (dB)</value>
   </data>
   <data name="AdvancedPreview.VirtualBassRemoveLows" xml:space="preserve">
-    <value>Remove the original lows below the cutoff</value>
+    <value>Remove the original lows</value>
   </data>
   <data name="AdvancedPreview.VirtualBassNote" xml:space="preserve">
-    <value>Virtual bass adds harmonics of the low end so headphones and small speakers let you perceive notes they cannot reproduce. The harmonics can raise the peak. Turn on the limiter if needed.</value>
+    <value>Virtual bass adds harmonics of the low end so headphones and small speakers let you perceive notes they cannot reproduce; removing the original lows takes out what lies below the cutoff. The harmonics can raise the peak. Turn on the limiter if needed.</value>
   </data>
   <data name="AdvancedPreview.EnableLoudness" xml:space="preserve">
     <value>Normalize loudness</value>
@@ -1677,7 +1677,7 @@ Output: {2}{3}</value>
     <value>Normalization ceiling (dB)</value>
   </data>
   <data name="AdvancedPreview.LoudnessRelease" xml:space="preserve">
-    <value>Normalization release (ms)</value>
+    <value>Ceiling release (ms)</value>
   </data>
   <data name="AdvancedPreview.LoudnessNote" xml:space="preserve">
     <value>Normalization measures integrated loudness (BS.1770) and only starts adjusting after about 3 s of sound; each playback restarts the measurement, so a short clip may end without any adjustment. Its own ceiling is always on.</value>

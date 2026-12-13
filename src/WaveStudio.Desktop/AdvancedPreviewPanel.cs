@@ -170,11 +170,14 @@ internal sealed class AdvancedPreviewPanel : UserControl
         var eq = Section("Equalizer", Flow(equalizer, Field(preamp)), filters, Flow(add, remove, importPreset),
             importStatus, filterEditor, response, responseText);
         // A normalização de loudness entra na cadeia depois do compressor e antes do nível e do limitador
-        // (EFX-I16); na seção, as linhas dela ficam entre as do compressor e a do limitador.
+        // (EFX-I16); na seção, as linhas dela ficam entre as do compressor e a do limitador. Linhas curtas,
+        // que não quebram na largura mínima (480) em nenhum idioma: no CI 49062814626 a versão com quatro
+        // campos por linha quebrou em es-ES e a última linha passou da altura calculada do painel.
         var dynamics = Section("Dynamics",
             Flow(compressor, Field(threshold), Field(ratio), Field(attack), Field(compressorRelease)),
-            Flow(loudness, Field(loudnessTarget), Field(loudnessMaxBoost), Field(loudnessMaxCut)),
-            Flow(Field(loudnessSpeed), Field(loudnessCeiling), Field(loudnessRelease)),
+            Flow(loudness, Field(loudnessTarget), Field(loudnessSpeed)),
+            Flow(Field(loudnessMaxBoost), Field(loudnessMaxCut)),
+            Flow(Field(loudnessCeiling), Field(loudnessRelease)),
             Flow(limiter, Field(ceiling), Field(limiterRelease)), loudnessNote);
         // A imagem estéreo, a largura e os graves mono entram na cadeia depois do equalizador e antes da
         // dinâmica, nessa ordem (F10-I7/F10-I9); a seção segue a mesma ordem visual.
@@ -190,9 +193,9 @@ internal sealed class AdvancedPreviewPanel : UserControl
             Flow(reverb, Field(reverbPreDelay), Field(reverbRoomSize), Field(reverbDecay)),
             Flow(reverbDamping, Field(reverbDampingFrequency), Field(reverbTailBalance), Field(reverbMix)), ambienceNote);
         // O virtual bass entra na cadeia logo depois do equalizador, antes do delay e do reverb (EFX-I16); a
-        // seção fica entre o equalizador e o ambiente, na mesma ordem visual.
-        var bass = Section("VirtualBass",
-            Flow(virtualBass, Field(virtualBassCutoff), Field(virtualBassHarmonics), virtualBassRemoveLows), virtualBassNote);
+        // seção fica entre o equalizador e o ambiente, na mesma ordem visual, também em linhas curtas.
+        var bass = Section("VirtualBass", Flow(virtualBass, virtualBassRemoveLows),
+            Flow(Field(virtualBassCutoff), Field(virtualBassHarmonics)), virtualBassNote);
         Controls.Add(Stack(eq, bass, ambience, stereo, dynamics, saveStatus));
 
         add.Click += (_, _) => AddFilter();
