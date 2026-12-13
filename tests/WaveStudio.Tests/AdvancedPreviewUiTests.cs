@@ -128,7 +128,8 @@ public sealed class AdvancedPreviewUiTests
             Assert.True(field.Visible);
             var bounds = field.RectangleToScreen(field.ClientRectangle);
             Assert.True(bounds.Width > 0 && bounds.Height > 0);
-            Assert.True(area.Contains(bounds), field.AccessibleName);
+            Assert.True(area.Contains(bounds),
+                LayoutOverflowDiagnostics.Message(field.AccessibleName, field, area, bounds));
         });
         return Task.CompletedTask;
     });

@@ -2,6 +2,11 @@
 
 ## Em desenvolvimento
 
+### Diagnóstico da falha intermitente de largura mínima (CI-T17)
+
+- [PR #170](https://github.com/Wave-Universal-Studio/main/pull/170): as asserções "o controle cabe na área do painel" dos cinco testes de largura mínima do painel avançado passam a explicar a falha (cultura, área, retângulo do controle e `Bounds`/cliente/`Dock`/`Visible` de cada ancestral, com as alturas das linhas de cada `TableLayoutPanel`) pelo auxiliar de teste `LayoutOverflowDiagnostics`. Mesma condição, casos, prazos e `LayoutBatch`; só a mensagem de falha muda. Motivo: a falha intermitente do [CI 49073779411](https://github.com/Wave-Universal-Studio/main/actions/runs/49073779411) (quatro controles da seção Imagem estéreo fora da área, Release da main `74e37fc`) trazia só o nome do controle.
+- Limitações: não corrige nem comprova a causa; nada compilado localmente.
+
 ### Controles e preferência do virtual bass e da normalização de loudness (EFX-I17)
 
 - [PR #168](https://github.com/Wave-Universal-Studio/main/pull/168): seção **Grave virtual** (liga/desliga, remover os graves originais, corte e harmônicos) entre o equalizador e o ambiente, e linhas da **normalização de loudness** (alvo, velocidade, ganho e corte máximos, teto e recuperação próprios) na seção Dinâmica, entre o compressor e o limitador, em pt-BR, en-US e es-ES. Campos opcionais `advancedEffects.virtualBass` e `advancedEffects.loudness` no esquema 8 e no perfil portátil 1, gravados só fora do padrão e, quando presentes, com todos os campos; esquemas 5–7 continuam recusando-os. Constantes de faixa em `LoudnessNormalizerSettings` (mesmos valores). 56 casos novos (`VirtualBassLoudnessPreferencesTests`, paralela, e `VirtualBassLoudnessPanelUiTests`, coleção serial `MainForm UI`). [CI 49064447132](https://github.com/Wave-Universal-Studio/main/actions/runs/49064447132): Debug e Release 2.385/0, 0 avisos.
