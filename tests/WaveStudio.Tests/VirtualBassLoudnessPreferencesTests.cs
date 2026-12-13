@@ -13,10 +13,10 @@ namespace WaveStudio.Tests;
 // `virtualBass` e `loudness` dentro de `advancedEffects` no esquema atual e no perfil portátil 1, gravados só
 // quando diferem do padrão, a seção Grave virtual e as linhas da normalização na seção Dinâmica do painel
 // avançado. Arquivos sintéticos em pasta temporária exclusiva; nenhum dispositivo, rota ou áudio é usado.
-// Na coleção serial "MainForm UI", como DelayReverbPreferencesTests (EFX-I15): os testes de STA montam o
-// painel avançado inteiro, três vezes no teste de idiomas, e rodar em paralelo disputaria a CPU com as demais
-// classes de UI. Prazos, asserções e critérios seguem os mesmos das outras classes.
-[Collection("MainForm UI")]
+// Esta classe só lê e grava preferências (sem formulário nem STA) e roda em paralelo; os testes do painel
+// ficam em VirtualBassLoudnessPanelUiTests, na coleção serial "MainForm UI". A separação mantém fora do
+// caminho crítico serial os casos que não montam UI (no CI 49063676888 o Debug estourou o prazo global de
+// 330 s num runner lento; o Release levou 3m38s e a classe inteira somou 16,5 s na coleção serial).
 public sealed class VirtualBassLoudnessPreferencesTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -26,11 +26,11 @@ public sealed class VirtualBassLoudnessPreferencesTests
     private static readonly string[] LoudnessFields =
         ["enabled", "targetLufs", "maxBoostDb", "maxCutDb", "adjustDbPerSecond", "ceilingDb", "releaseMs"];
 
-    private static VirtualBassPreferences CustomBass() => new(true, 80, 6, true);
+    internal static VirtualBassPreferences CustomBass() => new(true, 80, 6, true);
 
-    private static LoudnessPreferences CustomLoudness() => new(true, -14, 9, 6, 2, -2, 120);
+    internal static LoudnessPreferences CustomLoudness() => new(true, -14, 9, 6, 2, -2, 120);
 
-    private static AdvancedEffectsPreferences With(VirtualBassPreferences? virtualBass, LoudnessPreferences? loudness) =>
+    internal static AdvancedEffectsPreferences With(VirtualBassPreferences? virtualBass, LoudnessPreferences? loudness) =>
         new(new(true, [new(ParametricFilterType.Peak, 1000, 3)], -2), new(true, -24, 4, 15, 180), new(true, -2, 90),
             null, null, null, null, null, virtualBass, loudness);
 
@@ -360,6 +360,63 @@ public sealed class VirtualBassLoudnessPreferencesTests
         Assert.Equal(original, File.ReadAllBytes(path));
     }
 
+    private static void Change(JsonObject effects, string change)
+    {
+        var bass = effects["virtualBass"]!.AsObject();
+        var loudness = effects["loudness"]!.AsObject();
+        switch (change)
+        {
+            case "virtualBassNull": effects["virtualBass"] = null; break;
+            case "loudnessNull": effects["loudness"] = null; break;
+            case "virtualBassArray": effects["virtualBass"] = new JsonArray(); break;
+            case "loudnessArray": effects["loudness"] = new JsonArray(); break;
+            case "cutoffTooLow": bass["cutoffHz"] = 39; break;
+            case "cutoffTooHigh": bass["cutoffHz"] = 201; break;
+            case "harmonicsTooLow": bass["harmonicsDb"] = -24.5; break;
+            case "harmonicsTooHigh": bass["harmonicsDb"] = 12.5; break;
+            case "disabledBassCutoffTooHigh":
+                bass["enabled"] = false;
+                bass["cutoffHz"] = 250;
+                break;
+            case "targetTooLow": loudness["targetLufs"] = -31; break;
+            case "targetTooHigh": loudness["targetLufs"] = -5; break;
+            case "boostTooHigh": loudness["maxBoostDb"] = 25; break;
+            case "negativeCut": loudness["maxCutDb"] = -1; break;
+            case "speedTooLow": loudness["adjustDbPerSecond"] = .4; break;
+            case "speedTooHigh": loudness["adjustDbPerSecond"] = 21; break;
+            case "ceilingAboveZero": loudness["ceilingDb"] = .5; break;
+            case "releaseTooLong": loudness["releaseMs"] = 501; break;
+            case "disabledLoudnessTargetTooLow":
+                loudness["enabled"] = false;
+                loudness["targetLufs"] = -40;
+                break;
+            case "virtualBassUnknownField": bass["hrtf"] = true; break;
+            case "loudnessUnknownField": loudness["truePeak"] = true; break;
+            case "removeLowsAsText": bass["removeOriginalLows"] = "true"; break;
+            case "targetNull": loudness["targetLufs"] = null; break;
+            default:
+                string[] parts = change.Split('.');
+                Assert.Equal(2, parts.Length);
+                Assert.True((parts[0] == "virtualBass" ? bass : loudness).Remove(parts[1]), change);
+                break;
+        }
+    }
+}
+
+// Painel avançado com a seção Grave virtual e as linhas da normalização na seção Dinâmica (EFX-I17). Na
+// coleção serial "MainForm UI", como DelayReverbPreferencesTests (EFX-I15): os testes de STA montam o painel
+// avançado inteiro, três vezes no teste de idiomas, e rodar em paralelo disputaria a CPU com as demais
+// classes de UI. Prazos, asserções e critérios seguem os mesmos das outras classes.
+[Collection("MainForm UI")]
+public sealed class VirtualBassLoudnessPanelUiTests
+{
+    private static VirtualBassPreferences CustomBass() => VirtualBassLoudnessPreferencesTests.CustomBass();
+
+    private static LoudnessPreferences CustomLoudness() => VirtualBassLoudnessPreferencesTests.CustomLoudness();
+
+    private static AdvancedEffectsPreferences With(VirtualBassPreferences? virtualBass, LoudnessPreferences? loudness) =>
+        VirtualBassLoudnessPreferencesTests.With(virtualBass, loudness);
+
     [Fact]
     public Task PanelStartsOffLoadsAndCapturesTheSettings() => PreferencesUiTests.OnSta(() =>
     {
@@ -549,48 +606,6 @@ public sealed class VirtualBassLoudnessPreferencesTests
         }
         Assert.NotEmpty(StudioStrings.Get("AdvancedPreview.VirtualBassNote"));
         Assert.NotEmpty(StudioStrings.Get("AdvancedPreview.LoudnessNote"));
-    }
-
-    private static void Change(JsonObject effects, string change)
-    {
-        var bass = effects["virtualBass"]!.AsObject();
-        var loudness = effects["loudness"]!.AsObject();
-        switch (change)
-        {
-            case "virtualBassNull": effects["virtualBass"] = null; break;
-            case "loudnessNull": effects["loudness"] = null; break;
-            case "virtualBassArray": effects["virtualBass"] = new JsonArray(); break;
-            case "loudnessArray": effects["loudness"] = new JsonArray(); break;
-            case "cutoffTooLow": bass["cutoffHz"] = 39; break;
-            case "cutoffTooHigh": bass["cutoffHz"] = 201; break;
-            case "harmonicsTooLow": bass["harmonicsDb"] = -24.5; break;
-            case "harmonicsTooHigh": bass["harmonicsDb"] = 12.5; break;
-            case "disabledBassCutoffTooHigh":
-                bass["enabled"] = false;
-                bass["cutoffHz"] = 250;
-                break;
-            case "targetTooLow": loudness["targetLufs"] = -31; break;
-            case "targetTooHigh": loudness["targetLufs"] = -5; break;
-            case "boostTooHigh": loudness["maxBoostDb"] = 25; break;
-            case "negativeCut": loudness["maxCutDb"] = -1; break;
-            case "speedTooLow": loudness["adjustDbPerSecond"] = .4; break;
-            case "speedTooHigh": loudness["adjustDbPerSecond"] = 21; break;
-            case "ceilingAboveZero": loudness["ceilingDb"] = .5; break;
-            case "releaseTooLong": loudness["releaseMs"] = 501; break;
-            case "disabledLoudnessTargetTooLow":
-                loudness["enabled"] = false;
-                loudness["targetLufs"] = -40;
-                break;
-            case "virtualBassUnknownField": bass["hrtf"] = true; break;
-            case "loudnessUnknownField": loudness["truePeak"] = true; break;
-            case "removeLowsAsText": bass["removeOriginalLows"] = "true"; break;
-            case "targetNull": loudness["targetLufs"] = null; break;
-            default:
-                string[] parts = change.Split('.');
-                Assert.Equal(2, parts.Length);
-                Assert.True((parts[0] == "virtualBass" ? bass : loudness).Remove(parts[1]), change);
-                break;
-        }
     }
 
     private static T Control<T>(Control root, string key) where T : Control =>
