@@ -1,5 +1,15 @@
 # Wave Studio — revisão técnica
 
+## 13/12/2026, 05h45 UTC — montagem do painel avançado com o layout suspenso nos testes (CI-T16), [PR #168](https://github.com/Wave-Universal-Studio/main/pull/168) (Claude, nuvem)
+
+Revisão adversarial do próprio diff (mesmo agente que implementou; sem revisor independente nesta sessão). Escopo: os seis auxiliares `Show(panel)` de `AdvancedPreviewUiTests`, `ParametricPresetImportUiTests`, `DelayReverbPreferencesTests`, `StereoImagePreferencesTests`, `StereoWidthBassMonoPreferencesTests` e `VirtualBassLoudnessPreferencesTests`. Nenhum código de produção muda.
+
+- **Só a forma de exibir:** `host.Show()` vira `LayoutBatch.ShowWithSuspendedLayout(host, () => host.Show())`; formulário, tamanho, opacidade, painel, casos, asserções, prazos (`OnSta` 20 s, global 330 s) e coleções ficam iguais. Nenhum desses testes observa eventos `Layout` nem estado intermediário da exibição.
+- **Equivalência:** a mesma suspensão (raiz, painel e descendentes com filhos; retomada de dentro para fora com `ResumeLayout(true)`) já é medida em `AdvancedPreviewCostMeasurementTests` com `bounds_diferentes_da_base=0` e em `LayoutBatchUiTests` com Bounds e tamanho do host iguais; o `MicrophoneTestPanel` exibe o painel assim em produção desde a CI-T14, então os testes ficam mais próximos do caminho real. Os testes de largura mínima redimensionam o host para 480×620 depois da exibição, com o layout já retomado.
+- **Comparação preservada:** o teste de medição e `LayoutBatchUiTests` continuam exibindo a variante sem suspensão como base.
+
+Resultado: sem problemas abertos no diff. [CI 49072426139](https://github.com/Wave-Universal-Studio/main/actions/runs/49072426139) do commit d361e61 verde na tentativa 1: Debug 2.385/0 (2m37s640), Release 2.385/0 (3m11s125), 10 Explicit excluídos, restore `--locked-mode` auditado, 0 avisos; assembly 156 s/190 s contra 292 s/323 s no [CI 49068901801](https://github.com/Wave-Universal-Studio/main/actions/runs/49068901801). Nada compilado nem executado localmente (Linux sem .NET).
+
 ## 13/12/2026, 04h20 UTC — controles e preferência do virtual bass e da normalização de loudness (EFX-I17), [PR #168](https://github.com/Wave-Universal-Studio/main/pull/168) (Claude, nuvem)
 
 Revisão adversarial do próprio diff (mesmo agente que implementou; sem revisor independente nesta sessão). Escopo: `VirtualBassPreferences`/`LoudnessPreferences` e os campos novos de `AdvancedEffectsPreferences`, `ValidateAdvancedEffectsShape`, seção Grave virtual e linhas da normalização no `AdvancedPreviewPanel`, textos nos três idiomas, constantes de `LoudnessNormalizerSettings` e os testes novos. O processamento DSP não mudou.
