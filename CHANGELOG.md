@@ -4,6 +4,7 @@
 
 ### PreferredSize por contêiner e controle afetado (CI-T12)
 
+- A PR #162 foi integrada em `6b8a8bd`; CI da main 49047890642 verde na tentativa 1 (Debug e Release 2.328/0, 0 avisos; Debug 2m41s, Release 2m58s).
 - [PR #162](https://github.com/Wave-Universal-Studio/main/pull/162): `AdvancedPreviewCostMeasurementTests` agrupa todas as passadas `Layout` com motivo `PreferredSize` por `contêiner>tipo de AffectedControl`; só medição, produção e asserções inalteradas. Em `mostrar`, a cadeia começa nos `FlowLayoutPanel` aninhados (`FlowLayoutPanel>FlowLayoutPanel:27`, `TableLayoutPanel>FlowLayoutPanel:41`) e sobe até o `Form` (47). [CI 49046482989](https://github.com/Wave-Universal-Studio/main/actions/runs/49046482989): Debug e Release 2.328/0, 0 avisos.
 
 ### Nova tentativa só para o primeiro dreno fora da janela real (CI-T11)
