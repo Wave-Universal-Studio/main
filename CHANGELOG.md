@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### Painel avançado exibido com o layout suspenso (CI-T14)
+
+- [PR #166](https://github.com/Wave-Universal-Studio/main/pull/166): `LayoutBatch.ShowWithSuspendedLayout` suspende o layout da árvore, exibe e retoma de dentro para fora; `MicrophoneTestPanel` usa-o ao expandir o pré-visualizador avançado. Teste comum `LayoutBatchUiTests`: Bounds e tamanho do host iguais, passadas de `Layout` 400→150. [CI 49057189128](https://github.com/Wave-Universal-Studio/main/actions/runs/49057189128): Debug e Release 2.329/0, 0 avisos (Debug na tentativa 2, falha intermitente sem relação em `WasapiNominalMonitorTests`).
+
 ### Variante com layout suspenso durante `Show()` (CI-T13)
 
 - A PR #164 foi integrada em `b4fde4d`; CI da main 49053217998 verde na tentativa 1 (Debug e Release 2.328/0, 0 avisos; Debug 3m27s, Release 2m49s).
