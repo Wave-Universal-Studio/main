@@ -618,7 +618,8 @@ public sealed class DelayReverbPanelUiTests
             Assert.True(control.Visible, key);
             var bounds = control.RectangleToScreen(control.ClientRectangle);
             Assert.True(bounds.Width > 0 && bounds.Height > 0, key);
-            Assert.True(area.Contains(bounds), language + " " + key);
+            Assert.True(area.Contains(bounds),
+                LayoutOverflowDiagnostics.Message(language + " " + key, control, area, bounds));
         }
         Assert.NotEmpty(StudioStrings.Get("AdvancedPreview.AmbienceNote"));
     }
