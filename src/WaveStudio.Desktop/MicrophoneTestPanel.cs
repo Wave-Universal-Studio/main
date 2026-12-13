@@ -236,7 +236,12 @@ internal sealed class MicrophoneTestPanel : UserControl
                 ShowSnapshot();
             };
         }
-        advancedHost.Visible = advancedControls.Checked;
+        // Ao expandir, a árvore do painel avançado (~180 controles) é exibida com o layout suspenso e
+        // retomada de dentro para fora (CI-T13): mesmo layout final, sem a cadeia PreferredSize por handle.
+        if (advancedControls.Checked && !advancedHost.Visible)
+            LayoutBatch.ShowWithSuspendedLayout(advancedHost, () => advancedHost.Visible = true);
+        else
+            advancedHost.Visible = advancedControls.Checked;
         advancedControls.Text = StudioStrings.Get(advancedControls.Checked ? "AdvancedPreview.Collapse" : "AdvancedPreview.Expand");
         ShowSnapshot();
     }
