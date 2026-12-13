@@ -4,6 +4,7 @@
 
 ### Variante com layout suspenso durante `Show()` (CI-T13)
 
+- A PR #164 foi integrada em `b4fde4d`; CI da main 49053217998 verde na tentativa 1 (Debug e Release 2.328/0, 0 avisos; Debug 3m27s, Release 2m49s).
 - [PR #164](https://github.com/Wave-Universal-Studio/main/pull/164): `AdvancedPreviewCostMeasurementTests` mede, além da base, a variante `suspender_layout` (`SuspendLayout` na árvore antes de `Show()`, `ResumeLayout(true)` de dentro para fora depois); só medição, produção e asserções inalteradas. `mostrar` cai de ≈1,45 s para ≈0,13–0,14 s (passadas de layout 331→83, `PreferredSize` 251→4) com `bounds_diferentes_da_base=0`. [CI 49051971331](https://github.com/Wave-Universal-Studio/main/actions/runs/49051971331): Debug e Release 2.328/0, 0 avisos.
 
 ### PreferredSize por contêiner e controle afetado (CI-T12)
