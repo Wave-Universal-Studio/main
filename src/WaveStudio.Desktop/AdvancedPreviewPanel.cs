@@ -96,6 +96,38 @@ internal sealed class AdvancedPreviewPanel : UserControl
     private readonly NumericUpDown reverbMix = Number("ReverbMix", 0, 1, (decimal)PlaybackReverbSettings.Off.Mix,
         decimalPlaces: 2, increment: .05m);
     private readonly Label ambienceNote = new() { AutoSize = true, Dock = DockStyle.Top, Text = TextFor("AmbienceNote") };
+    // Virtual bass e normalização de loudness (EFX-I17): desligados por padrão, com os padrões e limites de
+    // VirtualBassSettings e LoudnessNormalizerSettings; os ajustes são lembrados mesmo desligados.
+    private readonly CheckBox virtualBass = Toggle("EnableVirtualBass");
+    private readonly NumericUpDown virtualBassCutoff = Number("VirtualBassCutoff",
+        (decimal)VirtualBassSettings.MinimumCutoffHz, (decimal)VirtualBassSettings.MaximumCutoffHz,
+        (decimal)VirtualBassSettings.Off.CutoffHz, decimalPlaces: 0, increment: 5);
+    private readonly NumericUpDown virtualBassHarmonics = Number("VirtualBassHarmonics",
+        (decimal)VirtualBassSettings.MinimumHarmonicsDb, (decimal)VirtualBassSettings.MaximumHarmonicsDb,
+        (decimal)VirtualBassSettings.Off.HarmonicsDb, increment: .5m);
+    private readonly CheckBox virtualBassRemoveLows = Toggle("VirtualBassRemoveLows");
+    private readonly Label virtualBassNote = new() { AutoSize = true, Dock = DockStyle.Top, Text = TextFor("VirtualBassNote") };
+    private readonly CheckBox loudness = Toggle("EnableLoudness");
+    private readonly NumericUpDown loudnessTarget = Number("LoudnessTarget",
+        (decimal)LoudnessNormalizerSettings.MinimumTargetLufs, (decimal)LoudnessNormalizerSettings.MaximumTargetLufs,
+        (decimal)LoudnessNormalizerSettings.Off.TargetLufs, increment: .5m);
+    private readonly NumericUpDown loudnessMaxBoost = Number("LoudnessMaxBoost", 0,
+        (decimal)LoudnessNormalizerSettings.MaximumGainChangeDb, (decimal)LoudnessNormalizerSettings.Off.MaxBoostDb,
+        increment: .5m);
+    private readonly NumericUpDown loudnessMaxCut = Number("LoudnessMaxCut", 0,
+        (decimal)LoudnessNormalizerSettings.MaximumGainChangeDb, (decimal)LoudnessNormalizerSettings.Off.MaxCutDb,
+        increment: .5m);
+    private readonly NumericUpDown loudnessSpeed = Number("LoudnessSpeed",
+        (decimal)LoudnessNormalizerSettings.MinimumAdjustDbPerSecond,
+        (decimal)LoudnessNormalizerSettings.MaximumAdjustDbPerSecond,
+        (decimal)LoudnessNormalizerSettings.Off.AdjustDbPerSecond, increment: .5m);
+    private readonly NumericUpDown loudnessCeiling = Number("LoudnessCeiling",
+        (decimal)LoudnessNormalizerSettings.MinimumCeilingDb, (decimal)LoudnessNormalizerSettings.MaximumCeilingDb,
+        (decimal)LoudnessNormalizerSettings.Off.CeilingDb);
+    private readonly NumericUpDown loudnessRelease = Number("LoudnessRelease",
+        (decimal)LoudnessNormalizerSettings.MinimumReleaseMs, (decimal)LoudnessNormalizerSettings.MaximumReleaseMs,
+        (decimal)LoudnessNormalizerSettings.Off.ReleaseMs, decimalPlaces: 0, increment: 5);
+    private readonly Label loudnessNote = new() { AutoSize = true, Dock = DockStyle.Top, Text = TextFor("LoudnessNote") };
     private readonly ParametricResponsePlot response = new();
     private readonly Label responseText = new() { AutoSize = true, Dock = DockStyle.Top };
     private readonly Label saveStatus = new() { AutoSize = true, Dock = DockStyle.Top };
@@ -132,12 +164,21 @@ internal sealed class AdvancedPreviewPanel : UserControl
             if (stereoImageNote.MaximumSize != maximum) stereoImageNote.MaximumSize = maximum;
             if (stereoWidthNote.MaximumSize != maximum) stereoWidthNote.MaximumSize = maximum;
             if (ambienceNote.MaximumSize != maximum) ambienceNote.MaximumSize = maximum;
+            if (virtualBassNote.MaximumSize != maximum) virtualBassNote.MaximumSize = maximum;
+            if (loudnessNote.MaximumSize != maximum) loudnessNote.MaximumSize = maximum;
         };
         var eq = Section("Equalizer", Flow(equalizer, Field(preamp)), filters, Flow(add, remove, importPreset),
             importStatus, filterEditor, response, responseText);
+        // A normalização de loudness entra na cadeia depois do compressor e antes do nível e do limitador
+        // (EFX-I16); na seção, as linhas dela ficam entre as do compressor e a do limitador. Linhas curtas,
+        // que não quebram na largura mínima (480) em nenhum idioma: no CI 49062814626 a versão com quatro
+        // campos por linha quebrou em es-ES e a última linha passou da altura calculada do painel.
         var dynamics = Section("Dynamics",
             Flow(compressor, Field(threshold), Field(ratio), Field(attack), Field(compressorRelease)),
-            Flow(limiter, Field(ceiling), Field(limiterRelease)));
+            Flow(loudness, Field(loudnessTarget), Field(loudnessSpeed)),
+            Flow(Field(loudnessMaxBoost), Field(loudnessMaxCut)),
+            Flow(Field(loudnessCeiling), Field(loudnessRelease)),
+            Flow(limiter, Field(ceiling), Field(limiterRelease)), loudnessNote);
         // A imagem estéreo, a largura e os graves mono entram na cadeia depois do equalizador e antes da
         // dinâmica, nessa ordem (F10-I7/F10-I9); a seção segue a mesma ordem visual.
         var stereo = Section("StereoImage", Flow(swapChannels, mono),
@@ -151,7 +192,11 @@ internal sealed class AdvancedPreviewPanel : UserControl
             Flow(delayDamping, Field(delayDampingFrequency), delayPingPong),
             Flow(reverb, Field(reverbPreDelay), Field(reverbRoomSize), Field(reverbDecay)),
             Flow(reverbDamping, Field(reverbDampingFrequency), Field(reverbTailBalance), Field(reverbMix)), ambienceNote);
-        Controls.Add(Stack(eq, ambience, stereo, dynamics, saveStatus));
+        // O virtual bass entra na cadeia logo depois do equalizador, antes do delay e do reverb (EFX-I16); a
+        // seção fica entre o equalizador e o ambiente, na mesma ordem visual, também em linhas curtas.
+        var bass = Section("VirtualBass", Flow(virtualBass, virtualBassRemoveLows),
+            Flow(Field(virtualBassCutoff), Field(virtualBassHarmonics)), virtualBassNote);
+        Controls.Add(Stack(eq, bass, ambience, stereo, dynamics, saveStatus));
 
         add.Click += (_, _) => AddFilter();
         remove.Click += (_, _) => RemoveFilter();
@@ -167,12 +212,14 @@ internal sealed class AdvancedPreviewPanel : UserControl
         equalizer.CheckedChanged += (_, _) => NotifyEqualizerChanged();
         preamp.ValueChanged += (_, _) => NotifyEqualizerChanged();
         foreach (var toggle in new[] { compressor, limiter, swapChannels, mono, normalizeWidth, invertLeft, invertRight, bassMono,
-                     delay, delayDamping, delayPingPong, reverb, reverbDamping })
+                     delay, delayDamping, delayPingPong, reverb, reverbDamping, virtualBass, virtualBassRemoveLows, loudness })
             toggle.CheckedChanged += (_, _) => NotifySettingsChanged();
         foreach (var number in new[] { threshold, ratio, attack, compressorRelease, ceiling, limiterRelease,
                      crossfeedLevel, crossfeedCutoff, crossfeedDelay, stereoWidth, bassMonoCrossover,
                      delayTime, delayFeedback, delayMix, delayDampingFrequency,
-                     reverbPreDelay, reverbRoomSize, reverbDecay, reverbDampingFrequency, reverbTailBalance, reverbMix })
+                     reverbPreDelay, reverbRoomSize, reverbDecay, reverbDampingFrequency, reverbTailBalance, reverbMix,
+                     virtualBassCutoff, virtualBassHarmonics, loudnessTarget, loudnessMaxBoost, loudnessMaxCut, loudnessSpeed,
+                     loudnessCeiling, loudnessRelease })
             number.ValueChanged += (_, _) => NotifySettingsChanged();
 
         LoadSelectedFilter();
@@ -195,7 +242,7 @@ internal sealed class AdvancedPreviewPanel : UserControl
     {
         var (equalizer, compressor, limiter) = Snapshot();
         return new(equalizer, compressor, limiter, SnapshotStereoImage(), SnapshotStereoWidth(), SnapshotStereoBassMono(),
-            SnapshotDelay(), SnapshotReverb());
+            SnapshotDelay(), SnapshotReverb(), SnapshotVirtualBass(), SnapshotLoudness());
     }
 
     internal void LoadPreferences(AdvancedEffectsPreferences preferences)
@@ -248,6 +295,19 @@ internal sealed class AdvancedPreviewPanel : UserControl
             reverbDampingFrequency.Value = (decimal)reverbSettings.DampingHz;
             reverbTailBalance.Value = (decimal)reverbSettings.TailBalance;
             reverbMix.Value = (decimal)reverbSettings.Mix;
+            var bassSettings = preferences.VirtualBassEffect;
+            virtualBass.Checked = bassSettings.Enabled;
+            virtualBassCutoff.Value = (decimal)bassSettings.CutoffHz;
+            virtualBassHarmonics.Value = (decimal)bassSettings.HarmonicsDb;
+            virtualBassRemoveLows.Checked = bassSettings.RemoveOriginalLows;
+            var loudnessSettings = preferences.LoudnessEffect;
+            loudness.Checked = loudnessSettings.Enabled;
+            loudnessTarget.Value = (decimal)loudnessSettings.TargetLufs;
+            loudnessMaxBoost.Value = (decimal)loudnessSettings.MaxBoostDb;
+            loudnessMaxCut.Value = (decimal)loudnessSettings.MaxCutDb;
+            loudnessSpeed.Value = (decimal)loudnessSettings.AdjustDbPerSecond;
+            loudnessCeiling.Value = (decimal)loudnessSettings.CeilingDb;
+            loudnessRelease.Value = (decimal)loudnessSettings.ReleaseMs;
             LoadSelectedFilter();
         }
         finally
@@ -283,6 +343,14 @@ internal sealed class AdvancedPreviewPanel : UserControl
         new(reverb.Checked, (double)reverbPreDelay.Value, (double)reverbRoomSize.Value, (double)reverbDecay.Value,
             reverbDamping.Checked, (double)reverbDampingFrequency.Value, (double)reverbTailBalance.Value,
             (double)reverbMix.Value);
+
+    internal VirtualBassPreferences SnapshotVirtualBass() =>
+        new(virtualBass.Checked, (double)virtualBassCutoff.Value, (double)virtualBassHarmonics.Value,
+            virtualBassRemoveLows.Checked);
+
+    internal LoudnessPreferences SnapshotLoudness() =>
+        new(loudness.Checked, (double)loudnessTarget.Value, (double)loudnessMaxBoost.Value, (double)loudnessMaxCut.Value,
+            (double)loudnessSpeed.Value, (double)loudnessCeiling.Value, (double)loudnessRelease.Value);
 
     private ParametricEqualizerSettings SnapshotEqualizer()
     {
@@ -321,8 +389,8 @@ internal sealed class AdvancedPreviewPanel : UserControl
 
     // Importa um preset do Equalizer APO/Peace ou do AutoEQ. Arquivo ilegível ou recusado e cancelamento não
     // mudam nada; ao confirmar, só os filtros e a pré-amplificação são substituídos. O liga/desliga do
-    // equalizador, o compressor, o limitador, a imagem estéreo, a largura, os graves mono, o delay e o
-    // reverb continuam como estavam: importar não liga efeito algum.
+    // equalizador, o compressor, o limitador, a imagem estéreo, a largura, os graves mono, o delay, o
+    // reverb, o virtual bass e a normalização continuam como estavam: importar não liga efeito algum.
     private void ImportPreset()
     {
         if (choosePresetFile() is not { } path) return;
@@ -357,7 +425,7 @@ internal sealed class AdvancedPreviewPanel : UserControl
         var (current, compressorSettings, limiterSettings) = Snapshot();
         LoadPreferences(new AdvancedEffectsPreferences(result.CreateSettings(current.Enabled), compressorSettings,
             limiterSettings, SnapshotStereoImage(), SnapshotStereoWidth(), SnapshotStereoBassMono(), SnapshotDelay(),
-            SnapshotReverb()));
+            SnapshotReverb(), SnapshotVirtualBass(), SnapshotLoudness()));
         importStatus.Text = StudioStrings.Format("AdvancedPreview.ImportDone", result.Filters.Count);
         NotifySettingsChanged();
     }

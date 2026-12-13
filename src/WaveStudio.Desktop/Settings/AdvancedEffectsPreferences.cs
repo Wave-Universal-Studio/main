@@ -11,6 +11,8 @@ internal sealed class AdvancedEffectsPreferences
     private readonly StereoBassMonoPreferences stereoBassMono;
     private readonly PlaybackDelayPreferences delay;
     private readonly PlaybackReverbPreferences reverb;
+    private readonly VirtualBassPreferences virtualBass;
+    private readonly LoudnessPreferences loudness;
     public bool EqualizerEnabled => settings.Equalizer.Enabled;
     public double PreampDb => settings.Equalizer.PreampDb;
     public IReadOnlyList<ParametricFilterSettings> Filters => settings.Equalizer.Filters;
@@ -53,9 +55,23 @@ internal sealed class AdvancedEffectsPreferences
 
     internal PlaybackReverbPreferences ReverbEffect => reverb;
 
+    // Virtual bass e normalização de loudness (EFX-I17): campos opcionais do esquema 8 e do perfil portátil
+    // 1, no mesmo molde: omitidos no padrão e, quando presentes, com todos os campos.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public VirtualBassPreferences? VirtualBass => virtualBass.IsDefault ? null : virtualBass;
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public LoudnessPreferences? Loudness => loudness.IsDefault ? null : loudness;
+
+    // Mesmos ajustes para o código, nunca nulos (padrão: virtual bass e normalização desligados).
+    internal VirtualBassPreferences VirtualBassEffect => virtualBass;
+
+    internal LoudnessPreferences LoudnessEffect => loudness;
+
     internal bool HasEffects => (EqualizerEnabled && (PreampDb != 0 || Filters.Any(filter => filter.IsActive))) ||
         (Compressor.Enabled && Compressor.Ratio > 1) || Limiter.Enabled || stereoImage.IsActive ||
-        stereoWidth.IsActive || stereoBassMono.IsActive || delay.IsActive || reverb.IsActive;
+        stereoWidth.IsActive || stereoBassMono.IsActive || delay.IsActive || reverb.IsActive ||
+        virtualBass.IsActive || loudness.IsActive;
 
     internal AdvancedEffectsPreferences() : this(ParametricEqualizerSettings.Off, CompressorSettings.Off, LimiterSettings.Off) { }
 
@@ -63,14 +79,16 @@ internal sealed class AdvancedEffectsPreferences
     public AdvancedEffectsPreferences(bool equalizerEnabled, double preampDb, IReadOnlyList<ParametricFilterSettings> filters,
         CompressorSettings compressor, LimiterSettings limiter, StereoImagePreferences? stereoImage = null,
         StereoWidthPreferences? stereoWidth = null, StereoBassMonoPreferences? stereoBassMono = null,
-        PlaybackDelayPreferences? delay = null, PlaybackReverbPreferences? reverb = null)
+        PlaybackDelayPreferences? delay = null, PlaybackReverbPreferences? reverb = null,
+        VirtualBassPreferences? virtualBass = null, LoudnessPreferences? loudness = null)
         : this(new(equalizerEnabled, filters, preampDb), compressor, limiter, stereoImage, stereoWidth, stereoBassMono,
-            delay, reverb) { }
+            delay, reverb, virtualBass, loudness) { }
 
     internal AdvancedEffectsPreferences(ParametricEqualizerSettings equalizer, CompressorSettings compressor, LimiterSettings limiter,
         StereoImagePreferences? stereoImage = null, StereoWidthPreferences? stereoWidth = null,
         StereoBassMonoPreferences? stereoBassMono = null, PlaybackDelayPreferences? delay = null,
-        PlaybackReverbPreferences? reverb = null)
+        PlaybackReverbPreferences? reverb = null, VirtualBassPreferences? virtualBass = null,
+        LoudnessPreferences? loudness = null)
     {
         ArgumentNullException.ThrowIfNull(equalizer);
         ArgumentNullException.ThrowIfNull(compressor);
@@ -80,12 +98,16 @@ internal sealed class AdvancedEffectsPreferences
         this.stereoBassMono = stereoBassMono ?? new();
         this.delay = delay ?? new();
         this.reverb = reverb ?? new();
+        this.virtualBass = virtualBass ?? new();
+        this.loudness = loudness ?? new();
         // A cadeia DSP só recebe cada etapa opcional quando ela está ativa: inativas, a cadeia é a mesma de
-        // antes da F10-I8, da F10-I10 e da EFX-I15.
+        // antes da F10-I8, da F10-I10, da EFX-I15 e da EFX-I17.
         settings = new(equalizer, compressor, limiter, this.stereoImage.IsActive ? this.stereoImage.ToDsp() : null,
             this.stereoWidth.IsActive ? this.stereoWidth.ToDsp() : null,
             this.stereoBassMono.IsActive ? this.stereoBassMono.ToDsp() : null,
-            this.delay.IsActive ? this.delay.ToDsp() : null, this.reverb.IsActive ? this.reverb.ToDsp() : null);
+            this.delay.IsActive ? this.delay.ToDsp() : null, this.reverb.IsActive ? this.reverb.ToDsp() : null,
+            this.virtualBass.IsActive ? this.virtualBass.ToDsp() : null,
+            this.loudness.IsActive ? this.loudness.ToDsp() : null);
     }
 
     internal PreviewEffectsSettings ToDsp() => settings;
@@ -97,7 +119,8 @@ internal sealed class AdvancedEffectsPreferences
         Compressor.ReleaseMs == other.Compressor.ReleaseMs && Limiter.Enabled == other.Limiter.Enabled &&
         Limiter.CeilingDb == other.Limiter.CeilingDb && Limiter.ReleaseMs == other.Limiter.ReleaseMs &&
         stereoImage.SameAs(other.stereoImage) && stereoWidth.SameAs(other.stereoWidth) &&
-        stereoBassMono.SameAs(other.stereoBassMono) && delay.SameAs(other.delay) && reverb.SameAs(other.reverb);
+        stereoBassMono.SameAs(other.stereoBassMono) && delay.SameAs(other.delay) && reverb.SameAs(other.reverb) &&
+        virtualBass.SameAs(other.virtualBass) && loudness.SameAs(other.loudness);
 }
 
 // Preferências da imagem estéreo de reprodução (F10-I8): troca L/R, crossfeed (nível, corte e atraso) e
@@ -302,4 +325,84 @@ internal sealed class PlaybackReverbPreferences
         Enabled == other.Enabled && PreDelayMs == other.PreDelayMs && RoomSize == other.RoomSize &&
         DecaySeconds == other.DecaySeconds && DampingEnabled == other.DampingEnabled && DampingHz == other.DampingHz &&
         TailBalance == other.TailBalance && Mix == other.Mix;
+}
+
+// Preferências do virtual bass de reprodução (EFX-I17): liga/desliga, corte, intensidade dos harmônicos e
+// remoção opcional dos graves originais, sobre VirtualBassSettings (EFX-I9). Desligado por padrão, com os
+// padrões DSP; os ajustes são lembrados mesmo desligado. Ligado, ele sempre soma harmônicos (a intensidade
+// mínima, −24 dB, ainda é diferente de zero), por isso basta o liga/desliga para entrar na cadeia (EFX-I16).
+internal sealed class VirtualBassPreferences
+{
+    private readonly VirtualBassSettings settings;
+    public bool Enabled => settings.Enabled;
+    public double CutoffHz => settings.CutoffHz;
+    public double HarmonicsDb => settings.HarmonicsDb;
+    public bool RemoveOriginalLows => settings.RemoveOriginalLows;
+    internal bool IsActive => settings.Enabled;
+
+    // Igual ao padrão em todos os campos: nesse caso o campo não é gravado.
+    internal bool IsDefault => SameAs(Default);
+
+    private static readonly VirtualBassPreferences Default = new();
+
+    internal VirtualBassPreferences() : this(VirtualBassSettings.Off) { }
+
+    [JsonConstructor]
+    public VirtualBassPreferences(bool enabled, double cutoffHz, double harmonicsDb, bool removeOriginalLows)
+        : this(new VirtualBassSettings(enabled, cutoffHz, harmonicsDb, removeOriginalLows)) { }
+
+    private VirtualBassPreferences(VirtualBassSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        this.settings = settings;
+    }
+
+    internal VirtualBassSettings ToDsp() => settings;
+
+    internal bool SameAs(VirtualBassPreferences other) =>
+        Enabled == other.Enabled && CutoffHz == other.CutoffHz && HarmonicsDb == other.HarmonicsDb &&
+        RemoveOriginalLows == other.RemoveOriginalLows;
+}
+
+// Preferências da normalização de loudness de reprodução (EFX-I17): liga/desliga, alvo em LUFS, ganho e
+// corte máximos, velocidade de ajuste e o teto próprio (nível e release), sobre LoudnessNormalizerSettings
+// (EFX-I8). Desligada por padrão, com os padrões DSP; os ajustes são lembrados mesmo desligada. Ligada, ela
+// sempre mede e mantém o teto, por isso basta o liga/desliga para entrar na cadeia (EFX-I16).
+internal sealed class LoudnessPreferences
+{
+    private readonly LoudnessNormalizerSettings settings;
+    public bool Enabled => settings.Enabled;
+    public double TargetLufs => settings.TargetLufs;
+    public double MaxBoostDb => settings.MaxBoostDb;
+    public double MaxCutDb => settings.MaxCutDb;
+    public double AdjustDbPerSecond => settings.AdjustDbPerSecond;
+    public double CeilingDb => settings.CeilingDb;
+    public double ReleaseMs => settings.ReleaseMs;
+    internal bool IsActive => settings.Enabled;
+
+    // Igual ao padrão em todos os campos: nesse caso o campo não é gravado.
+    internal bool IsDefault => SameAs(Default);
+
+    private static readonly LoudnessPreferences Default = new();
+
+    internal LoudnessPreferences() : this(LoudnessNormalizerSettings.Off) { }
+
+    [JsonConstructor]
+    public LoudnessPreferences(bool enabled, double targetLufs, double maxBoostDb, double maxCutDb,
+        double adjustDbPerSecond, double ceilingDb, double releaseMs)
+        : this(new LoudnessNormalizerSettings(enabled, targetLufs, maxBoostDb, maxCutDb, adjustDbPerSecond, ceilingDb,
+            releaseMs)) { }
+
+    private LoudnessPreferences(LoudnessNormalizerSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        this.settings = settings;
+    }
+
+    internal LoudnessNormalizerSettings ToDsp() => settings;
+
+    internal bool SameAs(LoudnessPreferences other) =>
+        Enabled == other.Enabled && TargetLufs == other.TargetLufs && MaxBoostDb == other.MaxBoostDb &&
+        MaxCutDb == other.MaxCutDb && AdjustDbPerSecond == other.AdjustDbPerSecond && CeilingDb == other.CeilingDb &&
+        ReleaseMs == other.ReleaseMs;
 }
