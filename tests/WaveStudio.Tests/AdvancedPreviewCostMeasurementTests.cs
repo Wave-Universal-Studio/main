@@ -110,11 +110,16 @@ public sealed class AdvancedPreviewCostMeasurementTests(ITestOutputHelper output
     // CI-T9: as passadas com motivo PreferredSize no formulário e no próprio painel (as raízes) também são
     // agrupadas por "raiz>tipo de LayoutEventArgs.AffectedControl" ("(nenhum)" quando nulo), para saber
     // quais filhos disparam as passadas da raiz. Os totais e os agrupamentos do CI-T8 não mudam.
+    // CI-T12: todas as passadas com motivo PreferredSize (de qualquer contêiner observado, não só das
+    // raízes) também são agrupadas por "contêiner>tipo de LayoutEventArgs.AffectedControl", para achar o
+    // descendente que inicia a cadeia até o TableLayoutPanel filho direto do painel. Os totais e os
+    // agrupamentos do CI-T8 e do CI-T9 não mudam.
     private sealed class PhaseCounters
     {
         private readonly Dictionary<string, int> layoutsByType = new(StringComparer.Ordinal);
         private readonly Dictionary<string, int> layoutsByReason = new(StringComparer.Ordinal);
         private readonly Dictionary<string, int> rootPreferredSizeByAffected = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> preferredSizeByAffected = new(StringComparer.Ordinal);
         private int layouts;
         private int handles;
 
@@ -129,10 +134,14 @@ public sealed class AdvancedPreviewCostMeasurementTests(ITestOutputHelper output
                     layouts++;
                     Increment(layoutsByType, typeName);
                     Increment(layoutsByReason, string.IsNullOrEmpty(e.AffectedProperty) ? "(nenhum)" : e.AffectedProperty);
-                    if (isRoot && string.Equals(e.AffectedProperty, "PreferredSize", StringComparison.Ordinal))
+                    if (string.Equals(e.AffectedProperty, "PreferredSize", StringComparison.Ordinal))
                     {
-                        string affected = e.AffectedControl?.GetType().Name ?? "(nenhum)";
-                        Increment(rootPreferredSizeByAffected, typeName + ">" + affected);
+                        string key = typeName + ">" + (e.AffectedControl?.GetType().Name ?? "(nenhum)");
+                        Increment(preferredSizeByAffected, key);
+                        if (isRoot)
+                        {
+                            Increment(rootPreferredSizeByAffected, key);
+                        }
                     }
                 };
                 control.HandleCreated += (_, _) => handles++;
@@ -144,12 +153,13 @@ public sealed class AdvancedPreviewCostMeasurementTests(ITestOutputHelper output
             string result = string.Create(CultureInfo.InvariantCulture,
                 $"layouts_{phase}={layouts}; handles_{phase}={handles}");
             breakdowns.Add(string.Create(CultureInfo.InvariantCulture,
-                $"layouts_por_tipo_{phase}={Format(layoutsByType)}; layouts_por_motivo_{phase}={Format(layoutsByReason)}; preferredsize_raiz_por_afetado_{phase}={Format(rootPreferredSizeByAffected)}"));
+                $"layouts_por_tipo_{phase}={Format(layoutsByType)}; layouts_por_motivo_{phase}={Format(layoutsByReason)}; preferredsize_raiz_por_afetado_{phase}={Format(rootPreferredSizeByAffected)}; preferredsize_por_conteiner_afetado_{phase}={Format(preferredSizeByAffected)}"));
             layouts = 0;
             handles = 0;
             layoutsByType.Clear();
             layoutsByReason.Clear();
             rootPreferredSizeByAffected.Clear();
+            preferredSizeByAffected.Clear();
             return result;
         }
 
