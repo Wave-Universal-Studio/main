@@ -126,6 +126,9 @@ internal sealed class BoundedTestAudio : IDisposable
             if (advanced?.Enabled == true)
             {
                 if (equalizer is not null) throw new ArgumentException(StudioStrings.Get("AdvancedPreview.OneEqualizer"), nameof(advanced));
+                // O teto com lookahead (EFX-I18) atrasa a saída e o fim do clipe não seria ouvido; até existir
+                // a compensação de latência na prévia, a cadeia com ele ligado é recusada (nenhuma tela o liga).
+                if (advanced.HasLookaheadCeiling) throw new ArgumentException(null, nameof(advanced));
                 effects = new(clip.Format.SampleRate, clip.Format.Channels, advanced);
             }
         }
