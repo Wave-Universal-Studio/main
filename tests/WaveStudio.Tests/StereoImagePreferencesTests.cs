@@ -372,7 +372,11 @@ public sealed class StereoImagePanelUiTests
     {
         var host = new Form { ClientSize = new Size(720, 560), ShowInTaskbar = false, Opacity = 0 };
         host.Controls.Add(panel);
-        host.Show();
+        // CI-T16: exibe com o layout suspenso, pelo mesmo LayoutBatch que o MicrophoneTestPanel usa para
+        // mostrar o painel avançado (CI-T14). Em AdvancedPreviewCostMeasurementTests (CI 49068901801) os
+        // Bounds finais ficaram idênticos e a subfase mostrar caiu de ≈2,0–2,4 s para ≈0,14–0,16 s por
+        // montagem. Asserções, prazos e critérios não mudam.
+        LayoutBatch.ShowWithSuspendedLayout(host, () => host.Show());
         return host;
     }
 }
