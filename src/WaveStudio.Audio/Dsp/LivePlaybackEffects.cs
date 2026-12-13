@@ -25,11 +25,16 @@ internal sealed class LivePlaybackEffects
     internal bool TryBindToRender() => Interlocked.CompareExchange(ref boundToRender, 1, 0) == 0;
 
     // Chamada de controle. O owner recebe somente cadeias completas; uma publicação nova substitui a pendente.
+    // O teto com lookahead (EFX-I18) é recusado aqui, antes de mexer na publicação pendente: ele atrasa a
+    // cadeia nova, e o fade somaria a cadeia antiga e a nova com atrasos diferentes (e o fim do fade
+    // pularia esse atraso). Fica assim até existir a compensação de latência ao vivo.
     internal void Publish(GraphicEqualizerSettings? graphic, PreviewEffectsSettings? advanced, bool bypass)
     {
         PreparedEffects prepared = PreparedEffects.Bypass;
         if (!bypass)
         {
+            if (advanced?.HasLookaheadCeiling == true)
+                throw new ArgumentException(null, nameof(advanced));
             GraphicEqualizer? graphicEq = null;
             if (graphic is { Enabled: true })
             {

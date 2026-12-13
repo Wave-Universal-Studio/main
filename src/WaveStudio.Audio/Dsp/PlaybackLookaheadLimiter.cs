@@ -47,7 +47,8 @@ namespace WaveStudio.Audio.Dsp;
 // por canal e quadro. Amostras inválidas (NaN, infinito ou fora de ±1e12) viram silêncio antes do
 // limitador, mesmo desligado; desligado, não há atraso (`LatencyFrames` = 0) e amostras válidas
 // passam bit a bit intactas. Não aloca no Process nem no Reset. Processa só PCM em memória: não
-// abre dispositivo, rota nem arquivo; sem UI, preferência ou ligação ao motor.
+// abre dispositivo, rota nem arquivo; sem UI, preferência ou ligação ao motor. Na cadeia de efeitos
+// avançados entra como etapa opcional (EFX-I18, ver `LookaheadCeilingSettings` e `PreviewEffects`).
 public sealed class PlaybackLookaheadLimiter
 {
     public const double MinimumLookaheadMs = .5;
@@ -304,4 +305,34 @@ public sealed class PlaybackLookaheadLimiter
     }
 
     private float Clamp(float sample) => MathF.Abs(sample) > Ceiling ? MathF.CopySign(Ceiling, sample) : sample;
+}
+
+// Ajustes do teto com lookahead como etapa opcional da cadeia de efeitos avançados (EFX-I18): os
+// mesmos limites públicos de `LimiterSettings` (teto de −24 a 0 dBFS, padrão −1; release de 1 a
+// 500 ms, padrão 80), o lookahead de 0,5 a 20 ms (padrão 5) e a detecção de pico real (EFX-I13),
+// desligada por padrão. Valores fora da faixa, NaN ou infinito são recusados na criação, mesmo com
+// a etapa desligada, como nos demais ajustes.
+public sealed class LookaheadCeilingSettings
+{
+    public static LookaheadCeilingSettings Off { get; } = new(false);
+
+    public bool Enabled { get; }
+    public double CeilingDb => Limiter.CeilingDb;
+    public double ReleaseMs => Limiter.ReleaseMs;
+    public double LookaheadMs { get; }
+    public bool TruePeakDetection { get; }
+
+    // Os ajustes do limitador já validados, entregues ao `PlaybackLookaheadLimiter`.
+    internal LimiterSettings Limiter { get; }
+
+    public LookaheadCeilingSettings(bool enabled, double ceilingDb = -1, double releaseMs = 80,
+        double lookaheadMs = PlaybackLookaheadLimiter.DefaultLookaheadMs, bool truePeakDetection = false)
+    {
+        Limiter = new LimiterSettings(enabled, ceilingDb, releaseMs);
+        PreviewDsp.ValidateRange(lookaheadMs, PlaybackLookaheadLimiter.MinimumLookaheadMs,
+            PlaybackLookaheadLimiter.MaximumLookaheadMs);
+        Enabled = enabled;
+        LookaheadMs = lookaheadMs;
+        TruePeakDetection = truePeakDetection;
+    }
 }
