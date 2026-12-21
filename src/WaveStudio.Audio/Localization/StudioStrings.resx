@@ -1680,6 +1680,24 @@ Saída: {2}{3}</value>
   <data name="AdvancedPreview.LoudnessNote" xml:space="preserve">
     <value>A normalização mede a loudness integrada (BS.1770) e só começa a ajustar depois de cerca de 3 s de som; cada reprodução recomeça a medida, então um clipe curto pode terminar sem ajuste. O teto próprio dela fica sempre ligado.</value>
   </data>
+  <data name="AdvancedPreview.EnableLookahead" xml:space="preserve">
+    <value>Limitador com antecipação</value>
+  </data>
+  <data name="AdvancedPreview.LookaheadTime" xml:space="preserve">
+    <value>Antecipação (ms)</value>
+  </data>
+  <data name="AdvancedPreview.LookaheadCeiling" xml:space="preserve">
+    <value>Teto com antecipação (dB)</value>
+  </data>
+  <data name="AdvancedPreview.LookaheadRelease" xml:space="preserve">
+    <value>Recuperação com antecipação (ms)</value>
+  </data>
+  <data name="AdvancedPreview.LookaheadTruePeak" xml:space="preserve">
+    <value>Detectar pico real entre amostras</value>
+  </data>
+  <data name="AdvancedPreview.LookaheadNote" xml:space="preserve">
+    <value>O limitador com antecipação começa a baixar o volume antes de o pico chegar e, por último na cadeia, mantém a saída dentro do teto. Na reprodução Personal, o som sai atrasado pelo tempo de antecipação; ligar, desligar ou mudar esse tempo desloca o som por um instante. No teste gravado, o atraso é compensado.</value>
+  </data>
   <data name="AdvancedPreview.Peak" xml:space="preserve">
     <value>Pico</value>
   </data>

@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using NAudio.Wave;
 using WaveStudio.Audio;
 using WaveStudio.Audio.Dsp;
@@ -8,8 +9,8 @@ namespace WaveStudio.Tests;
 // Teto com lookahead como etapa opcional da cadeia de efeitos avançados (EFX-I18), só com PCM
 // sintético em memória, sem dispositivo, rota ou arquivo. A etapa é opcional: sem ela, a cadeia é a
 // mesma de antes e não há atraso. As comparações bit a bit usam o `PlaybackLookaheadLimiter` sozinho
-// (EFX-I12/I13) sobre a mesma entrada, em bloco. Os caminhos de reprodução (prévia e ao vivo) ainda
-// recusam a etapa ligada, porque a latência dela não é compensada.
+// (EFX-I12/I13) sobre a mesma entrada, em bloco. Na prévia, o atraso é compensado; ao
+// vivo, a cadeia nova é preparada antes do fade (EFX-I19).
 public sealed class PreviewLookaheadCeilingTests
 {
     private const int Rate = 48000;
@@ -221,58 +222,209 @@ public sealed class PreviewLookaheadCeilingTests
         Assert.Equal(lookahead.LimitedFrames, effects.LookaheadCeilingFrames);
     }
 
-    [Fact]
-    public void LivePlaybackRefusesTheCeilingAndKeepsThePendingChain()
+    // Prévia (EFX-I19): o começo atrasado é descartado e o fim é completado com silêncio na entrada do
+    // teto, então a reprodução tem a duração do clipe e fica alinhada com ele em qualquer tamanho de leitura.
+    [Theory]
+    [InlineData(1, true, 6000, 4096)]
+    [InlineData(2, true, 6000, 1000)]
+    [InlineData(1, false, 6000, 998)]
+    [InlineData(2, false, 6000, 1 << 20)]
+    // Clipe mais curto que o atraso (984 quadros).
+    [InlineData(2, true, 100, 64)]
+    public void PreviewPlaybackStaysAlignedAndKeepsTheEndOfTheClip(int channels, bool floatingPoint, int frames, int readBytes)
     {
-        var bass = new VirtualBassSettings(true, cutoffHz: 120, harmonicsDb: 0);
-        var plain = new PreviewEffectsSettings(ParametricEqualizerSettings.Off, CompressorSettings.Off, LimiterSettings.Off);
-        var withBass = plain with { VirtualBass = bass };
-        var withCeiling = withBass with { LookaheadCeiling = new LookaheadCeilingSettings(true) };
+        byte[] pcm = Pcm(QuietSine(channels, frames), floatingPoint);
+        using var clip = Clip(channels, floatingPoint, pcm);
+        var provider = clip.CreatePlayback(1, () => true, effects: OnlyCeiling(new(true, lookaheadMs: 20,
+            truePeakDetection: true)));
 
-        var live = new LivePlaybackEffects(Rate, 2);
-        live.Publish(null, withBass, bypass: false);
-        Assert.Throws<ArgumentException>(() => live.Publish(null, withCeiling, bypass: false));
-        // Em bypass os efeitos avançados não entram, e o teto desligado não muda nada: as duas são aceitas
-        // por si (não são publicadas aqui para não substituir a cadeia pendente).
-        new LivePlaybackEffects(Rate, 2).Publish(null, withCeiling, bypass: true);
-        new LivePlaybackEffects(Rate, 2).Publish(null, withBass with { LookaheadCeiling = LookaheadCeilingSettings.Off },
-            bypass: false);
-
-        // A recusa não tocou na publicação pendente: o primeiro pacote sai só com o virtual bass.
-        float[] packet = new float[2048 * 2];
-        for (int index = 0; index < packet.Length; index++)
-            packet[index] = (float)(.25 * Math.Sin(2 * Math.PI * 50 * (index / 2) / Rate));
-        float[] expected = (float[])packet.Clone();
-        new VirtualBass(Rate, 2, bass).Process(expected);
-        live.Process(packet);
-
-        AssertBitEqual(expected, packet);
+        Assert.Equal(pcm, ReadAll(provider, readBytes));
+        Assert.Equal(0, provider.LimiterFrames);
+        Assert.Equal(0, provider.LimitedSamples);
     }
 
     [Fact]
-    public void PreviewPlaybackRefusesTheCeilingButAcceptsItDisabled()
+    public void PreviewPlaybackLimitsUpToTheLastFrameAndReportsTheAttenuatedFrames()
     {
-        var plain = new PreviewEffectsSettings(ParametricEqualizerSettings.Off, CompressorSettings.Off, LimiterSettings.Off);
-        byte[] pcm = new byte[480 * 2 * sizeof(float)];
+        float[] input = LoudSignal(Rate, 2, Frames, seed: 5);
+        input[^2] = 1.7f;
+        input[^1] = -1.9f;
+        using var clip = Clip(2, true, Pcm(input, true));
+        var provider = clip.CreatePlayback(1, () => true, effects: OnlyCeiling(new(true, ceilingDb: -3, lookaheadMs: 2)));
+        float[] actual = MemoryMarshal.Cast<byte, float>(ReadAll(provider, 4096)).ToArray();
 
-        using (var clip = new BoundedTestAudio(WaveFormat.CreateIeeeFloatWaveFormat(Rate, 2)))
-        {
-            clip.Append(pcm);
-            Assert.Throws<ArgumentException>(() => clip.CreatePlayback(1, () => true,
-                effects: plain with { LookaheadCeiling = new LookaheadCeilingSettings(true) }));
-        }
+        // O mesmo limitador sozinho, com o silêncio do fim, sem os primeiros quadros atrasados.
+        var alone = new PlaybackLookaheadLimiter(Rate, 2, new LimiterSettings(true, -3), 2, truePeakDetection: false);
+        int delay = alone.LatencyFrames * 2;
+        float[] padded = new float[input.Length + delay];
+        input.CopyTo(padded, 0);
+        alone.Process(padded);
 
-        using (var clip = new BoundedTestAudio(WaveFormat.CreateIeeeFloatWaveFormat(Rate, 2)))
+        AssertBitEqual(padded[delay..], actual);
+        Assert.NotEqual(0, actual[^1]);
+        Assert.True(alone.LimitedFrames > 0);
+        Assert.Equal(alone.LimitedFrames, provider.LimiterFrames);
+        Assert.Equal((long)InvalidCount(input), provider.SanitizedSamples);
+    }
+
+    [Fact]
+    public void PreviewPlaybackKeepsTheVoiceChainAlignedWithTheCeiling()
+    {
+        byte[] pcm = Pcm(QuietSine(2, Frames), true);
+        var voice = new MicrophoneVoiceChainSettings(deEsser: new(true, thresholdDb: -40), bypass: false);
+        using var clip = Clip(2, true, pcm);
+        byte[] expected = ReadAll(clip.CreatePlayback(1, () => true, voice: voice), 4096);
+        byte[] actual = ReadAll(clip.CreatePlayback(1, () => true, effects: OnlyCeiling(new(true)), voice: voice), 1000);
+
+        Assert.NotEqual(pcm, expected);
+        Assert.Equal(expected, actual);
+    }
+
+    [Fact]
+    public void InvalidatedPreviewPlaybackReturnsNothing()
+    {
+        using var clip = Clip(2, true, Pcm(QuietSine(2, Frames), true));
+        bool current = true;
+        var provider = clip.CreatePlayback(1, () => current, effects: OnlyCeiling(new(true)));
+        byte[] buffer = new byte[800];
+        Assert.Equal(buffer.Length, provider.Read(buffer));
+        current = false;
+        Assert.Equal(0, provider.Read(buffer));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void LivePlaybackStartsWithTheCeilingFromTheFirstPacket(int channels)
+    {
+        float[] input = LoudSignal(Rate, channels, Frames, seed: 11);
+        float[] expected = (float[])input.Clone();
+        var alone = new PlaybackLookaheadLimiter(Rate, channels, new LimiterSettings(true, -3), 5, truePeakDetection: false);
+        alone.Process(expected);
+        var live = new LivePlaybackEffects(Rate, channels);
+        live.Publish(null, OnlyCeiling(new(true, ceilingDb: -3)), bypass: false);
+
+        ProcessPackets(live, input, 480 * channels);
+
+        AssertBitEqual(expected, input);
+    }
+
+    // Ao vivo (EFX-I19): a cadeia nova só entra no fade depois de receber LatencyFrames quadros; até lá sai
+    // só a antiga, sem o silêncio inicial do teto.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void TurningTheCeilingOnLiveWarmsTheNewChainBeforeTheFade(int channels)
+    {
+        const int latency = 240, fade = 240;
+        float[] input = QuietSine(channels, 4096);
+        float[] output = (float[])input.Clone();
+        var live = new LivePlaybackEffects(Rate, channels);
+        int start = 512 * channels;
+        live.Process(output.AsSpan(0, start));
+        live.Publish(null, OnlyCeiling(new(true)), bypass: false);
+        ProcessPackets(live, output.AsSpan(start), 100 * channels);
+
+        for (int index = 0; index < output.Length; index++)
         {
-            clip.Append(pcm);
-            var provider = clip.CreatePlayback(1, () => true, effects: plain with
-            {
-                Compressor = new CompressorSettings(true),
-                LookaheadCeiling = new LookaheadCeilingSettings(false)
-            });
-            byte[] output = new byte[pcm.Length];
-            Assert.Equal(pcm.Length, provider.Read(output));
+            int frame = index / channels - 512;
+            float dry = input[index];
+            float delayed = frame < latency ? 0 : input[index - latency * channels];
+            float weight = (float)Math.Clamp(frame - latency, 0, fade - 1) / (fade - 1);
+            float expected = frame < latency ? dry : dry * (1 - weight) + delayed * weight;
+            Assert.Equal(expected, output[index]);
         }
+    }
+
+    // Duas cadeias com o mesmo atraso ficam alinhadas: trocar outro ajuste com o teto ligado não abre buraco
+    // nem soma o sinal com uma cópia deslocada dele.
+    [Fact]
+    public void EditingWithTheCeilingOnKeepsTheLiveSignalAligned()
+    {
+        float[] input = QuietSine(2, 4096);
+        float[] output = (float[])input.Clone();
+        var live = new LivePlaybackEffects(Rate, 2);
+        live.Publish(null, OnlyCeiling(new(true)), bypass: false);
+        live.Process(output.AsSpan(0, 1024));
+        live.Publish(null, OnlyCeiling(new(true, ceilingDb: -2, releaseMs: 200)), bypass: false);
+        ProcessPackets(live, output.AsSpan(1024), 256);
+
+        for (int index = 480; index < output.Length; index++)
+            Assert.Equal(input[index - 480], output[index], 1e-6f);
+    }
+
+    [Fact]
+    public void TurningTheCeilingOffLiveFadesAtOnceToTheUndelayedSignal()
+    {
+        float[] input = QuietSine(2, 4096);
+        float[] output = (float[])input.Clone();
+        var live = new LivePlaybackEffects(Rate, 2);
+        live.Publish(null, OnlyCeiling(new(true)), bypass: false);
+        live.Process(output.AsSpan(0, 2048));
+        live.Publish(null, null, bypass: true);
+        live.Process(output.AsSpan(2048));
+
+        // Primeiro quadro do fade: só a cadeia antiga; do último em diante, só a nova, sem atraso.
+        Assert.Equal(input[2048 - 480], output[2048]);
+        for (int index = 2048 + 239 * 2; index < output.Length; index++) Assert.Equal(input[index], output[index]);
+    }
+
+    [Fact]
+    public void PublicationWhileTheCeilingWarmsUpIsAppliedAfterItsFade()
+    {
+        float[] input = QuietSine(2, 8192);
+        float[] output = (float[])input.Clone();
+        var live = new LivePlaybackEffects(Rate, 2);
+        live.Process(output.AsSpan(0, 1024));
+        live.Publish(null, OnlyCeiling(new(true, lookaheadMs: 20)), bypass: false);
+        live.Process(output.AsSpan(1024, 200));
+        live.Publish(null, null, bypass: true);
+        live.Process(output.AsSpan(1224));
+
+        // 960 quadros de preparo, 240 de fade para o teto e 240 de volta: no meio, o último quadro do
+        // primeiro fade sai inteiro da cadeia atrasada; depois da volta, o sinal original.
+        int delayedFrame = 512 + 960 + 239;
+        Assert.Equal(input[(delayedFrame - 960) * 2], output[delayedFrame * 2]);
+        for (int index = (512 + 960 + 240 + 239) * 2; index < output.Length; index++)
+            Assert.Equal(input[index], output[index]);
+    }
+
+    private static PreviewEffectsSettings OnlyCeiling(LookaheadCeilingSettings ceiling) =>
+        new(ParametricEqualizerSettings.Off, CompressorSettings.Off, LimiterSettings.Off, LookaheadCeiling: ceiling);
+
+    // Cerca de −12 dBFS, em passos exatos de 1/32768 para o mesmo sinal servir ao PCM de 16 bits.
+    private static float[] QuietSine(int channels, int frames)
+    {
+        float[] audio = new float[frames * channels];
+        for (int index = 0; index < audio.Length; index++)
+            audio[index] = (float)(Math.Round(8000 * Math.Sin(2 * Math.PI * 997 * (index / channels) / Rate + index % channels)) / 32768);
+        return audio;
+    }
+
+    private static byte[] Pcm(float[] audio, bool floatingPoint) => floatingPoint
+        ? MemoryMarshal.AsBytes<float>(audio).ToArray()
+        : MemoryMarshal.AsBytes<short>(audio.Select(sample => (short)(sample * 32768)).ToArray()).ToArray();
+
+    private static BoundedTestAudio Clip(int channels, bool floatingPoint, byte[] pcm)
+    {
+        var clip = new BoundedTestAudio(floatingPoint ? WaveFormat.CreateIeeeFloatWaveFormat(Rate, channels)
+            : new WaveFormat(Rate, 16, channels));
+        clip.Append(pcm);
+        return clip;
+    }
+
+    private static byte[] ReadAll(BoundedTestAudio.ClipProvider provider, int readBytes)
+    {
+        using var output = new MemoryStream();
+        byte[] buffer = new byte[readBytes];
+        while (provider.Read(buffer) is > 0 and var read) output.Write(buffer, 0, read);
+        return output.ToArray();
+    }
+
+    private static void ProcessPackets(LivePlaybackEffects live, Span<float> audio, int packet)
+    {
+        for (int offset = 0; offset < audio.Length; offset += packet)
+            live.Process(audio.Slice(offset, Math.Min(packet, audio.Length - offset)));
     }
 
     // Seno de 440 Hz em 1,2 (no direito, com fase deslocada) somado a ruído determinístico de

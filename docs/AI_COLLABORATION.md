@@ -3,7 +3,7 @@
 
 ## Retomada vigente — 21/12/2026
 
-O estado atual está no início da [seção 0 do CHAT_CONTINUITY.md](../CHAT_CONTINUITY.md), com inventário de ideias, PRs abertas e trabalho local ainda não publicado. A base funcional é #172/d4eda81; a PR #30 e a F7 publicada pelo Codex já foram integradas. Consultar HEAD/PR/CI reais, preservar worktrees, não duplicar implementação, não repetir aceites físicos e não interpretar documentação como teste novo. [NEXT_TASK](../NEXT_TASK.md) define prioridade. A coordenação vale também quando o proprietário alterna entre IAs por limite de uso.
+O estado atual está no início da [seção 0 do CHAT_CONTINUITY.md](../CHAT_CONTINUITY.md), com inventário de ideias, PRs abertas e trabalho local ainda não publicado. O último código está na PR #175 (EFX-I19); antes dela, #172/d4eda81; a PR #30 e a F7 publicada pelo Codex já foram integradas. Consultar HEAD/PR/CI reais, preservar worktrees, não duplicar implementação, não repetir aceites físicos e não interpretar documentação como teste novo. [NEXT_TASK](../NEXT_TASK.md) define prioridade. A coordenação vale também quando o proprietário alterna entre IAs por limite de uso.
 
 ## Finalidade e modelo de integração
 

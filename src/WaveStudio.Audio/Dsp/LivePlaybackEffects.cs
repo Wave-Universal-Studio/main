@@ -7,7 +7,7 @@ internal sealed class LivePlaybackEffects
     private PreparedEffects? pending;
     private PreparedEffects active = PreparedEffects.Bypass;
     private PreparedEffects? destination;
-    private int fadeFrame, boundToRender;
+    private int fadeFrame, warmUpFrames, boundToRender;
     private bool started;
 
     internal int SampleRate { get; }
@@ -25,16 +25,11 @@ internal sealed class LivePlaybackEffects
     internal bool TryBindToRender() => Interlocked.CompareExchange(ref boundToRender, 1, 0) == 0;
 
     // Chamada de controle. O owner recebe somente cadeias completas; uma publicação nova substitui a pendente.
-    // O teto com lookahead (EFX-I18) é recusado aqui, antes de mexer na publicação pendente: ele atrasa a
-    // cadeia nova, e o fade somaria a cadeia antiga e a nova com atrasos diferentes (e o fim do fade
-    // pularia esse atraso). Fica assim até existir a compensação de latência ao vivo.
     internal void Publish(GraphicEqualizerSettings? graphic, PreviewEffectsSettings? advanced, bool bypass)
     {
         PreparedEffects prepared = PreparedEffects.Bypass;
         if (!bypass)
         {
-            if (advanced?.HasLookaheadCeiling == true)
-                throw new ArgumentException(null, nameof(advanced));
             GraphicEqualizer? graphicEq = null;
             if (graphic is { Enabled: true })
             {
@@ -75,17 +70,21 @@ internal sealed class LivePlaybackEffects
             if (destination is { } next)
             {
                 next.Process(ref left, ref right, stereo);
-                // O mesmo peso vale para L/R. Os dois extremos da rampa usam uma cadeia inteira.
-                float newWeight = (float)fadeFrame / (fadeFrames - 1);
-                float oldWeight = 1 - newWeight;
-                outputLeft = outputLeft * oldWeight + left * newWeight;
-                outputRight = outputRight * oldWeight + right * newWeight;
-                if (++fadeFrame == fadeFrames)
+                if (warmUpFrames > 0) warmUpFrames--;
+                else
                 {
-                    active = next;
-                    destination = null;
-                    if (offset + channels < interleaved.Length)
-                        StartFadeIfPending();
+                    // O mesmo peso vale para L/R. Os dois extremos da rampa usam uma cadeia inteira.
+                    float newWeight = (float)fadeFrame / (fadeFrames - 1);
+                    float oldWeight = 1 - newWeight;
+                    outputLeft = outputLeft * oldWeight + left * newWeight;
+                    outputRight = outputRight * oldWeight + right * newWeight;
+                    if (++fadeFrame == fadeFrames)
+                    {
+                        active = next;
+                        destination = null;
+                        if (offset + channels < interleaved.Length)
+                            StartFadeIfPending();
+                    }
                 }
             }
 
@@ -96,11 +95,17 @@ internal sealed class LivePlaybackEffects
 
     private void StartFadeIfPending()
     {
-        // Uma edição durante o fade fica pendente até o fim da transição em curso.
+        // Uma edição durante o preparo ou o fade fica pendente até o fim da transição em curso.
         if (destination is not null || Volatile.Read(ref pending) is null) return;
         var prepared = Interlocked.Exchange(ref pending, null);
         if (ReferenceEquals(prepared, active)) return;
         destination = prepared;
+        // O teto com lookahead (EFX-I19) começa com LatencyFrames quadros de silêncio. A cadeia nova recebe
+        // esses quadros antes do fade, enquanto só a antiga é ouvida. Com o mesmo atraso nas duas, o fade
+        // soma sinais alinhados. Ligar, desligar ou mudar o lookahead desloca o som no tempo (no máximo cerca
+        // de 20 ms), e o fade de 5 ms mistura as duas posições: não há clique, mas alinhar exigiria atrasar
+        // sempre toda a reprodução.
+        warmUpFrames = prepared!.LatencyFrames;
         fadeFrame = 0;
     }
 
@@ -109,6 +114,7 @@ internal sealed class LivePlaybackEffects
     private sealed class PreparedEffects(GraphicEqualizer? graphic, PreviewEffects? advanced)
     {
         internal static PreparedEffects Bypass { get; } = new(null, null);
+        internal int LatencyFrames { get; } = advanced?.LatencyFrames ?? 0;
 
         internal void Process(ref float left, ref float right, bool stereo)
         {

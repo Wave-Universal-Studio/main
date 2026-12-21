@@ -13,6 +13,7 @@ internal sealed class AdvancedEffectsPreferences
     private readonly PlaybackReverbPreferences reverb;
     private readonly VirtualBassPreferences virtualBass;
     private readonly LoudnessPreferences loudness;
+    private readonly LookaheadCeilingPreferences lookaheadCeiling;
     public bool EqualizerEnabled => settings.Equalizer.Enabled;
     public double PreampDb => settings.Equalizer.PreampDb;
     public IReadOnlyList<ParametricFilterSettings> Filters => settings.Equalizer.Filters;
@@ -68,10 +69,17 @@ internal sealed class AdvancedEffectsPreferences
 
     internal LoudnessPreferences LoudnessEffect => loudness;
 
+    // Limitador com antecipação (EFX-I19): campo opcional do esquema 8 e do perfil portátil 1, no mesmo molde.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public LookaheadCeilingPreferences? LookaheadCeiling => lookaheadCeiling.IsDefault ? null : lookaheadCeiling;
+
+    // Mesmos ajustes para o código, nunca nulos (padrão: desligado).
+    internal LookaheadCeilingPreferences LookaheadCeilingEffect => lookaheadCeiling;
+
     internal bool HasEffects => (EqualizerEnabled && (PreampDb != 0 || Filters.Any(filter => filter.IsActive))) ||
         (Compressor.Enabled && Compressor.Ratio > 1) || Limiter.Enabled || stereoImage.IsActive ||
         stereoWidth.IsActive || stereoBassMono.IsActive || delay.IsActive || reverb.IsActive ||
-        virtualBass.IsActive || loudness.IsActive;
+        virtualBass.IsActive || loudness.IsActive || lookaheadCeiling.IsActive;
 
     internal AdvancedEffectsPreferences() : this(ParametricEqualizerSettings.Off, CompressorSettings.Off, LimiterSettings.Off) { }
 
@@ -80,15 +88,16 @@ internal sealed class AdvancedEffectsPreferences
         CompressorSettings compressor, LimiterSettings limiter, StereoImagePreferences? stereoImage = null,
         StereoWidthPreferences? stereoWidth = null, StereoBassMonoPreferences? stereoBassMono = null,
         PlaybackDelayPreferences? delay = null, PlaybackReverbPreferences? reverb = null,
-        VirtualBassPreferences? virtualBass = null, LoudnessPreferences? loudness = null)
+        VirtualBassPreferences? virtualBass = null, LoudnessPreferences? loudness = null,
+        LookaheadCeilingPreferences? lookaheadCeiling = null)
         : this(new(equalizerEnabled, filters, preampDb), compressor, limiter, stereoImage, stereoWidth, stereoBassMono,
-            delay, reverb, virtualBass, loudness) { }
+            delay, reverb, virtualBass, loudness, lookaheadCeiling) { }
 
     internal AdvancedEffectsPreferences(ParametricEqualizerSettings equalizer, CompressorSettings compressor, LimiterSettings limiter,
         StereoImagePreferences? stereoImage = null, StereoWidthPreferences? stereoWidth = null,
         StereoBassMonoPreferences? stereoBassMono = null, PlaybackDelayPreferences? delay = null,
         PlaybackReverbPreferences? reverb = null, VirtualBassPreferences? virtualBass = null,
-        LoudnessPreferences? loudness = null)
+        LoudnessPreferences? loudness = null, LookaheadCeilingPreferences? lookaheadCeiling = null)
     {
         ArgumentNullException.ThrowIfNull(equalizer);
         ArgumentNullException.ThrowIfNull(compressor);
@@ -100,14 +109,16 @@ internal sealed class AdvancedEffectsPreferences
         this.reverb = reverb ?? new();
         this.virtualBass = virtualBass ?? new();
         this.loudness = loudness ?? new();
+        this.lookaheadCeiling = lookaheadCeiling ?? new();
         // A cadeia DSP só recebe cada etapa opcional quando ela está ativa: inativas, a cadeia é a mesma de
-        // antes da F10-I8, da F10-I10, da EFX-I15 e da EFX-I17.
+        // antes da F10-I8, da F10-I10, da EFX-I15, da EFX-I17 e da EFX-I19.
         settings = new(equalizer, compressor, limiter, this.stereoImage.IsActive ? this.stereoImage.ToDsp() : null,
             this.stereoWidth.IsActive ? this.stereoWidth.ToDsp() : null,
             this.stereoBassMono.IsActive ? this.stereoBassMono.ToDsp() : null,
             this.delay.IsActive ? this.delay.ToDsp() : null, this.reverb.IsActive ? this.reverb.ToDsp() : null,
             this.virtualBass.IsActive ? this.virtualBass.ToDsp() : null,
-            this.loudness.IsActive ? this.loudness.ToDsp() : null);
+            this.loudness.IsActive ? this.loudness.ToDsp() : null,
+            this.lookaheadCeiling.IsActive ? this.lookaheadCeiling.ToDsp() : null);
     }
 
     internal PreviewEffectsSettings ToDsp() => settings;
@@ -120,7 +131,8 @@ internal sealed class AdvancedEffectsPreferences
         Limiter.CeilingDb == other.Limiter.CeilingDb && Limiter.ReleaseMs == other.Limiter.ReleaseMs &&
         stereoImage.SameAs(other.stereoImage) && stereoWidth.SameAs(other.stereoWidth) &&
         stereoBassMono.SameAs(other.stereoBassMono) && delay.SameAs(other.delay) && reverb.SameAs(other.reverb) &&
-        virtualBass.SameAs(other.virtualBass) && loudness.SameAs(other.loudness);
+        virtualBass.SameAs(other.virtualBass) && loudness.SameAs(other.loudness) &&
+        lookaheadCeiling.SameAs(other.lookaheadCeiling);
 }
 
 // Preferências da imagem estéreo de reprodução (F10-I8): troca L/R, crossfeed (nível, corte e atraso) e
@@ -405,4 +417,42 @@ internal sealed class LoudnessPreferences
         Enabled == other.Enabled && TargetLufs == other.TargetLufs && MaxBoostDb == other.MaxBoostDb &&
         MaxCutDb == other.MaxCutDb && AdjustDbPerSecond == other.AdjustDbPerSecond && CeilingDb == other.CeilingDb &&
         ReleaseMs == other.ReleaseMs;
+}
+
+// Preferências do limitador com antecipação (EFX-I19): liga/desliga, teto, release, lookahead e detecção de
+// pico real, sobre LookaheadCeilingSettings (EFX-I18). Desligado por padrão, com os padrões DSP; os ajustes são
+// lembrados e validados mesmo desligado.
+internal sealed class LookaheadCeilingPreferences
+{
+    private readonly LookaheadCeilingSettings settings;
+    public bool Enabled => settings.Enabled;
+    public double CeilingDb => settings.CeilingDb;
+    public double ReleaseMs => settings.ReleaseMs;
+    public double LookaheadMs => settings.LookaheadMs;
+    public bool TruePeakDetection => settings.TruePeakDetection;
+    internal bool IsActive => settings.Enabled;
+
+    // Igual ao padrão em todos os campos: nesse caso o campo não é gravado.
+    internal bool IsDefault => SameAs(Default);
+
+    private static readonly LookaheadCeilingPreferences Default = new();
+
+    internal LookaheadCeilingPreferences() : this(LookaheadCeilingSettings.Off) { }
+
+    [JsonConstructor]
+    public LookaheadCeilingPreferences(bool enabled, double ceilingDb, double releaseMs, double lookaheadMs,
+        bool truePeakDetection)
+        : this(new LookaheadCeilingSettings(enabled, ceilingDb, releaseMs, lookaheadMs, truePeakDetection)) { }
+
+    private LookaheadCeilingPreferences(LookaheadCeilingSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        this.settings = settings;
+    }
+
+    internal LookaheadCeilingSettings ToDsp() => settings;
+
+    internal bool SameAs(LookaheadCeilingPreferences other) =>
+        Enabled == other.Enabled && CeilingDb == other.CeilingDb && ReleaseMs == other.ReleaseMs &&
+        LookaheadMs == other.LookaheadMs && TruePeakDetection == other.TruePeakDetection;
 }
