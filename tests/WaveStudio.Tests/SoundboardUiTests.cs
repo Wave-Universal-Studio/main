@@ -113,6 +113,84 @@ public sealed class SoundboardUiTests
         return Task.CompletedTask;
     });
 
+    [Fact]
+    public Task DroppedFilesFillTheTargetAndTheNextEmptyPads() => OnPanel(async (panel, backend, dialogs, folder) =>
+    {
+        panel.LoadPreferences(new([EmptyBankPad(), EmptyBankPad(),
+            new("Fixo", "#102030", SoundboardPlaybackMode.OneShot, 0, null, WriteWav(folder, "fixo.wav"))]), canSave: true);
+        SoundboardPreferences? saved = null;
+        panel.PreferencesChanged += value => saved = value;
+        string texto = Path.Combine(folder, "nota.txt");
+        File.WriteAllText(texto, "x");
+
+        panel.DropFiles(1, [WriteWav(folder, "Bateria.wav"), texto, WriteWav(folder, "Coro.WAV"), WriteWav(folder, "Vento.wav")]);
+        await PreferencesUiTests.PumpUntilAsync(() => Find<Button>(panel, "Pad2").Enabled && Find<Button>(panel, "Pad4").Enabled &&
+            Find<Button>(panel, "Pad5").Enabled);
+
+        var pads = saved!.Pads;
+        Assert.Equal(5, saved.Count);
+        Assert.Equal(["", "Bateria", "Fixo", "Coro", "Vento"], pads.Select(pad => pad.Name));
+        Assert.Null(pads[0].FilePath); // Antes do pad de destino nada muda.
+        Assert.EndsWith("fixo.wav", pads[2].FilePath); // Pad ocupado é pulado, não substituído.
+        Assert.Equal(StudioStrings.Format("Soundboard.EditPad", 2), Find<Label>(panel, "Editing").Text);
+        Assert.Empty(backend.Opened); // Soltar arquivos nunca toca som.
+    });
+
+    [Fact]
+    public Task DropBeyondTheLastPadShowsAllPadsAndCountsWhatWasLeft() => OnPanel(async (panel, backend, dialogs, folder) =>
+    {
+        var files = Enumerable.Range(1, 10).Select(index => WriteWav(folder, $"som{index}.wav")).ToArray();
+        panel.DropFiles(SoundboardSession.PadCount - 4, files);
+        Assert.Equal(SoundboardSession.PadCount, Pads(panel).Length);
+        Assert.Equal(StudioStrings.Format("Soundboard.DropIgnored", 6), Find<Label>(panel, "Status").Text);
+        await PreferencesUiTests.PumpUntilAsync(() => Find<Button>(panel, $"Pad{SoundboardSession.PadCount}").Enabled);
+        Assert.Equal(SoundboardSession.PadCount, panel.CapturePreferences().Count);
+        Assert.Equal("som4", panel.CapturePreferences().Pads[^1].Name);
+    });
+
+    [Fact]
+    public Task DropWithoutWavExplainsAndChangesNothing() => OnPanel((panel, backend, dialogs, folder) =>
+    {
+        panel.DropFiles(0, [Path.Combine(folder, "musica.mp3")]);
+        Assert.Equal(0, panel.CapturePreferences().Count);
+        Assert.Equal(StudioStrings.Get("Soundboard.DropNoWav"), Find<Label>(panel, "Status").Text);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task PadsAcceptOnlyDraggedWavFiles() => OnPanel(async (panel, backend, dialogs, folder) =>
+    {
+        Assert.All(Pads(panel), pad => Assert.True(pad.AllowDrop && pad.Parent!.AllowDrop));
+        Assert.Equal(DragDropEffects.Copy, SoundboardPanel.DropEffect(Files(@"C:\sons\a.txt", @"C:\sons\b.wav")));
+        Assert.Equal(DragDropEffects.None, SoundboardPanel.DropEffect(Files(@"C:\sons\a.mp3")));
+        Assert.Equal(DragDropEffects.None, SoundboardPanel.DropEffect(new DataObject(DataFormats.UnicodeText, "b.wav")));
+        Assert.Equal(DragDropEffects.None, SoundboardPanel.DropEffect(null));
+
+        // Pad sem som: o botão está desabilitado, então quem recebe a soltura é a célula do pad.
+        var cell = Find<Button>(panel, "Pad2").Parent!;
+        var data = Files(WriteWav(folder, "Gongo.wav"));
+        var enter = new DragEventArgs(data, 0, 0, 0, DragDropEffects.All, DragDropEffects.None);
+        Raise(cell, "OnDragEnter", enter);
+        Assert.Equal(DragDropEffects.Copy, enter.Effect);
+        Raise(cell, "OnDragDrop", new DragEventArgs(data, 0, 0, 0, DragDropEffects.All, DragDropEffects.Copy));
+        await PreferencesUiTests.PumpUntilAsync(() => Find<Button>(panel, "Pad2").Enabled);
+        Assert.Equal("Gongo", panel.CapturePreferences().Pads[1].Name);
+        Assert.Empty(backend.Opened);
+
+        static void Raise(Control control, string method, DragEventArgs args) =>
+            typeof(Control).GetMethod(method, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+                .Invoke(control, [args]);
+
+        static DataObject Files(params string[] paths)
+        {
+            var data = new DataObject();
+            data.SetData(DataFormats.FileDrop, paths);
+            return data;
+        }
+    });
+
+    private static SoundboardPadPreferences EmptyBankPad() => new("", "#2F6FDB", SoundboardPlaybackMode.OneShot, 0, null, null);
+
     [Theory]
     [InlineData("pt-BR")]
     [InlineData("en-US")]

@@ -1,6 +1,6 @@
 # Plano da v0.1.0 Alpha
 
-**Nota de retomada (21/12/2026):** o último código está na PR #176 (F8-I6), com 2.453 testes comuns por configuração; F5, F6 e F7 em desenvolvimento, F8 com a primeira tela do soundboard e núcleos de F9 e F10 integrados sem tela. A tarefa vigente está em [NEXT_TASK](../NEXT_TASK.md). A nota seguinte e os incrementos abaixo são histórico.
+**Nota de retomada (21/12/2026):** o último código está na PR #177 (F8-I7), com 2.457 testes comuns por configuração; F5, F6 e F7 em desenvolvimento, F8 com a primeira tela do soundboard e núcleos de F9 e F10 integrados sem tela. A tarefa vigente está em [NEXT_TASK](../NEXT_TASK.md). A nota seguinte e os incrementos abaixo são histórico.
 
 **Nota de retomada (30/11/2026):** os incrementos antigos abaixo são plano/histórico. O ponto vigente é F5 após PR #20, com 1.026 testes comuns por configuração e validação física parcial. Consulte [NEXT_TASK](../NEXT_TASK.md), [PROJECT_STATUS](../PROJECT_STATUS.md), [CHAT_CONTINUITY](../CHAT_CONTINUITY.md) e [colaboração multiagente](AI_COLLABORATION.md). Esforço máximo disponível permanente; não reiniciar F0–F5 nem usar checkpoints antigos como tarefa atual. Preserve requisitos e critérios de aceitação.
 

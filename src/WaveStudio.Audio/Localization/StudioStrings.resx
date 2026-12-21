@@ -2209,7 +2209,7 @@ Saída: {2}{3}</value>
     <value>Microfone</value>
   </data>
   <data name="Soundboard.Hint" xml:space="preserve">
-    <value>Clique em um pad para tocar. O som sai somente na saída escolhida em Dispositivos; nada é enviado ao chat, ao microfone ou à transmissão.</value>
+    <value>Clique em um pad para tocar ou arraste arquivos WAV até ele. O som sai somente na saída escolhida em Dispositivos; nada é enviado ao chat, ao microfone ou à transmissão.</value>
   </data>
   <data name="Soundboard.Output" xml:space="preserve">
     <value>Saída: {0}</value>
@@ -2309,6 +2309,12 @@ Saída: {2}{3}</value>
   </data>
   <data name="Soundboard.StateTooLarge" xml:space="preserve">
     <value>Banco grande demais</value>
+  </data>
+  <data name="Soundboard.DropNoWav" xml:space="preserve">
+    <value>Nenhum arquivo WAV entre os arquivos soltos. Por enquanto o soundboard aceita só WAV.</value>
+  </data>
+  <data name="Soundboard.DropIgnored" xml:space="preserve">
+    <value>Todos os pads livres foram ocupados; {0} arquivo(s) ficaram de fora.</value>
   </data>
   <data name="Soundboard.PathRejected" xml:space="preserve">
     <value>Escolha um arquivo em um disco deste computador.</value>
