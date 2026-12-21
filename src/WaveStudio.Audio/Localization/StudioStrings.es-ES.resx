@@ -2211,7 +2211,7 @@ Salida: {2}{3}</value>
     <value>Micrófono</value>
   </data>
   <data name="Soundboard.Hint" xml:space="preserve">
-    <value>Haz clic en un pad para reproducirlo. El sonido sale solo por la salida elegida en Dispositivos; no se envía nada al chat, al micrófono ni a la transmisión.</value>
+    <value>Haz clic en un pad para reproducirlo o arrastra archivos WAV hasta él. El sonido sale solo por la salida elegida en Dispositivos; no se envía nada al chat, al micrófono ni a la transmisión.</value>
   </data>
   <data name="Soundboard.Output" xml:space="preserve">
     <value>Salida: {0}</value>
@@ -2311,6 +2311,12 @@ Salida: {2}{3}</value>
   </data>
   <data name="Soundboard.StateTooLarge" xml:space="preserve">
     <value>Banco demasiado grande</value>
+  </data>
+  <data name="Soundboard.DropNoWav" xml:space="preserve">
+    <value>Ninguno de los archivos soltados es WAV. Por ahora el soundboard solo acepta WAV.</value>
+  </data>
+  <data name="Soundboard.DropIgnored" xml:space="preserve">
+    <value>Se ocuparon todos los pads libres; {0} archivo(s) quedaron fuera.</value>
   </data>
   <data name="Soundboard.PathRejected" xml:space="preserve">
     <value>Elige un archivo en un disco de este equipo.</value>

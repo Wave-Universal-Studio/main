@@ -165,6 +165,50 @@ internal sealed class SoundboardPanel : UserControl
         timer.Dispose();
     }
 
+    // Arrastar arquivos (F8-I7): aceita a operação só quando há ao menos um WAV entre os arquivos arrastados.
+    internal static DragDropEffects DropEffect(IDataObject? data) =>
+        data?.GetDataPresent(DataFormats.FileDrop) == true && data.GetData(DataFormats.FileDrop) is string[] files && files.Any(IsWav)
+            ? DragDropEffects.Copy : DragDropEffects.None;
+
+    // O primeiro WAV substitui o som do pad de destino; os seguintes ocupam, em ordem, os próximos pads vazios,
+    // sem substituir pads que já têm som. Outros arquivos são ignorados. Soltar arquivos nunca toca som.
+    internal void DropFiles(int index, IReadOnlyList<string> paths)
+    {
+        if (stopped || (uint)index >= (uint)pads.Length) return;
+        var sounds = paths.Where(IsWav).ToList();
+        if (sounds.Count == 0)
+        {
+            notice = StudioStrings.Get("Soundboard.DropNoWav");
+            ShowState();
+            return;
+        }
+        var plan = new List<(int Slot, string Path)>();
+        int slot = index;
+        foreach (string path in sounds)
+        {
+            if (plan.Count > 0) slot = NextEmptyPad(slot + 1);
+            if (slot < 0) break;
+            plan.Add((slot, path));
+        }
+        ShowPads(Math.Max(views.Count, plan[^1].Slot + 1));
+        int rejected = plan.Count(item => !AssignFile(item.Slot, item.Path));
+        Select(index);
+        int left = sounds.Count - plan.Count;
+        notice = rejected > 0 ? StudioStrings.Get("Soundboard.PathRejected")
+            : left > 0 ? StudioStrings.Format("Soundboard.DropIgnored", left) : null;
+        ShowState();
+    }
+
+    private int NextEmptyPad(int start)
+    {
+        for (int index = start; index < pads.Length; index++)
+            if (pads[index].FilePath is null) return index;
+        return -1;
+    }
+
+    private static bool IsWav(string? path) =>
+        !string.IsNullOrWhiteSpace(path) && string.Equals(Path.GetExtension(path), ".wav", StringComparison.OrdinalIgnoreCase);
+
     private void ShowPads(int count)
     {
         count = Math.Clamp(count, MinimumVisiblePads, pads.Length);
@@ -192,6 +236,18 @@ internal sealed class SoundboardPanel : UserControl
         play.KeyDown += (_, args) => { if (args.KeyCode == Keys.Space) Hold(true); };
         play.KeyUp += (_, args) => { if (args.KeyCode == Keys.Space) Hold(false); };
         play.LostFocus += (_, _) => Hold(false);
+        // O botão de um pad sem som fica desabilitado e não recebe o arquivo: a célula inteira aceita a soltura.
+        foreach (var target in new Control[] { view, play })
+        {
+            target.DragEnter += (_, args) => args.Effect = DropEffect(args.Data);
+            target.DragOver += (_, args) => args.Effect = DropEffect(args.Data);
+            target.DragDrop += (_, args) =>
+            {
+                if (DropEffect(args.Data) == DragDropEffects.None || args.Data?.GetData(DataFormats.FileDrop) is not string[] files) return;
+                // Depois de devolver o controle ao Explorer, para não travar a origem do arraste.
+                BeginInvoke(() => DropFiles(index, files));
+            };
+        }
         return view;
 
         void Hold(bool down)
@@ -242,23 +298,25 @@ internal sealed class SoundboardPanel : UserControl
     private void ChooseSound()
     {
         if (dialogs.ChooseFile() is not { } path || stopped) return;
-        var current = pads[selected];
+        notice = AssignFile(selected, path) ? null : StudioStrings.Get("Soundboard.PathRejected");
+        Select(selected);
+        ShowState();
+    }
+
+    private bool AssignFile(int index, string path)
+    {
+        var current = pads[index];
         string title = Path.GetFileNameWithoutExtension(path).Trim();
         if (title.Length > SoundboardPadPreferences.MaximumNameLength)
             title = title[..SoundboardPadPreferences.MaximumNameLength].Trim();
         SoundboardPadPreferences next;
         try { next = With(current, name: current.Name.Length == 0 ? title : null, path: path, keepPath: false); }
-        catch (InvalidDataException)
-        {
-            notice = StudioStrings.Get("Soundboard.PathRejected");
-            ShowState();
-            return;
-        }
-        notice = null;
+        catch (InvalidDataException) { return false; }
         // Escolher o mesmo arquivo lê o som de novo (arquivo alterado ou disco reconectado).
-        clips[selected] = null;
-        Change(selected, next);
-        _ = LoadSoundAsync(selected);
+        clips[index] = null;
+        Change(index, next, rebind: false);
+        _ = LoadSoundAsync(index);
+        return true;
     }
 
     private void Change(int index, SoundboardPadPreferences next, bool rebind = true)
@@ -397,6 +455,7 @@ internal sealed class SoundboardPanel : UserControl
             Edit = new RadioButton { Name = $"Edit{index + 1}", Bounds = new Rectangle(2, 78, 98, 24), AutoCheck = true,
                 Text = StudioStrings.Get("Soundboard.Edit"), AccessibleName = StudioStrings.Format("Soundboard.EditPad", index + 1) };
             Controls.AddRange([Play, Edit]);
+            AllowDrop = Play.AllowDrop = true;
         }
 
         public void Show(string title, string state, Color color, bool enabled)

@@ -1,5 +1,17 @@
 # Wave Studio — revisão técnica
 
+## 21/12/2026 — arrastar arquivos para o soundboard (F8-I7), [PR #177](https://github.com/Wave-Universal-Studio/main/pull/177) (Claude, sessão local)
+
+Revisão do próprio diff (mesmo agente que implementou; sem revisor independente). Escopo: `SoundboardPanel` e testes.
+
+- **Comportamento:** Arrastar arquivos WAV para os pads do soundboard. O primeiro arquivo solto num pad troca o som dele; os seguintes ocupam, em ordem, os próximos pads vazios, sem substituir pads que já têm som, e a grade cresce até 64. Outros formatos são ignorados com aviso, e o que não couber é contado. Soltar arquivos nunca toca som. A célula inteira do pad aceita o arquivo, mesmo quando o botão está desabilitado por estar sem som.
+- **Arquivos:** só a extensão `.wav` é aceita na soltura; o conteúdo continua validado pelo leitor existente, somente para leitura e fora da thread da interface. Caminhos recusados pelas preferências (rede, por exemplo) deixam o pad como estava, com aviso.
+- **Explorer:** a soltura é processada depois que o evento retorna (`BeginInvoke`), para não travar a origem do arraste.
+- **Sem mudanças** no motor, na sessão de saída, no esquema das preferências ou na exclusão com o teste de microfone e o Personal.
+- **Limites:** Faltam MP3, atalhos de teclado, pausa, corte/fades na tela, gravação rápida, outros destinos (chat, microfone, transmissão) e o acesso pelo Mixer. O volume geral não é gravado. O arraste real a partir do Explorer não foi feito à mão; os testes chamam os eventos de arrastar da célula do pad.
+
+Execução local no Windows do proprietário (SDK 10.0.404, sem dispositivo de áudio): Debug e Release 2.457/0, dez Explicit excluídos, 0 avisos. Na rodada com Debug e Release em paralelo, um teste de tempo diferente falhou em cada configuração (`WasapiSilentTests.WindowedSessionRequiresSustainedCorroboratedCapture` e `ExternalRouteReadinessUiTests.SelectionInvalidationDiscardsStaleSuccessAndWaitsForTheOldOwner`, fora do soundboard); as duas classes passaram 78/78 isoladas nas duas configurações. CI no SHA final: ver a PR. Os testes novos foram vistos falhando antes do código; retirar a célula da lista de alvos faz o teste de eventos falhar.
+
 ## 21/12/2026 — primeira tela do soundboard (F8-I6), [PR #176](https://github.com/Wave-Universal-Studio/main/pull/176) (Claude, sessão local)
 
 Revisão do próprio diff (mesmo agente que implementou; sem revisor independente). Escopo: `SoundboardSession`, `SoundboardPanel`, integração em `MainForm` e testes.

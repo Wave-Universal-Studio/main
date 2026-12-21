@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### Arrastar arquivos para o soundboard (F8-I7)
+
+- [PR #177](https://github.com/Wave-Universal-Studio/main/pull/177): Arrastar arquivos WAV para os pads do soundboard. O primeiro arquivo solto num pad troca o som dele; os seguintes ocupam, em ordem, os próximos pads vazios, sem substituir pads que já têm som, e a grade cresce até 64. Outros formatos são ignorados com aviso, e o que não couber é contado. Soltar arquivos nunca toca som. A célula inteira do pad aceita o arquivo, mesmo quando o botão está desabilitado por estar sem som.
+
 ### Primeira tela do soundboard (F8-I6)
 
 - [PR #176](https://github.com/Wave-Universal-Studio/main/pull/176): Primeira tela do soundboard, em **Microfone › Soundboard**. Grade de 8 pads (mais 4 por vez, até 64), cada um com som WAV, nome, cor, modo (uma vez, repetir, enquanto segura, tocar/parar), volume e grupo exclusivo; **Parar tudo** e volume geral, que começa em −12 dB. O som só toca por clique, somente na saída escolhida em Dispositivos, e a saída é aberta no disparo e liberada após 2 s sem som. Trocar ou perder a saída, atualizar os dispositivos ou suspender o PC silencia os pads e nunca leva o som a outro dispositivo. O banco é gravado no esquema 8, que já existia; os arquivos são lidos somente para leitura, depois que a tela é aberta.

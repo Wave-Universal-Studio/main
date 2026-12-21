@@ -2211,7 +2211,7 @@ Output: {2}{3}</value>
     <value>Microphone</value>
   </data>
   <data name="Soundboard.Hint" xml:space="preserve">
-    <value>Click a pad to play it. Sound goes only to the output chosen in Devices; nothing is sent to chat, the microphone or a stream.</value>
+    <value>Click a pad to play it, or drag WAV files onto it. Sound goes only to the output chosen in Devices; nothing is sent to chat, the microphone or a stream.</value>
   </data>
   <data name="Soundboard.Output" xml:space="preserve">
     <value>Output: {0}</value>
@@ -2311,6 +2311,12 @@ Output: {2}{3}</value>
   </data>
   <data name="Soundboard.StateTooLarge" xml:space="preserve">
     <value>Bank too large</value>
+  </data>
+  <data name="Soundboard.DropNoWav" xml:space="preserve">
+    <value>None of the dropped files is a WAV file. For now the soundboard accepts only WAV.</value>
+  </data>
+  <data name="Soundboard.DropIgnored" xml:space="preserve">
+    <value>Every free pad is now used; {0} file(s) were left out.</value>
   </data>
   <data name="Soundboard.PathRejected" xml:space="preserve">
     <value>Choose a file on a drive in this computer.</value>
