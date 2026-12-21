@@ -12,6 +12,23 @@ A curva em **Prévia avançada** mostra a resposta do EQ paramétrico de 10 Hz a
 
 O esquema 5 guarda ajustes gráficos, filtros paramétricos, compressor e limitador; o esquema 6 acrescenta a cadeia de voz e o esquema 7, a redução de ruído dessa cadeia (seções abaixo); o esquema 8 acrescenta o banco de pads do soundboard, fora do EQ (ver Fase 8 em [PROJECT_STATUS](../PROJECT_STATUS.md)). Configurações válidas dos esquemas 1 a 4 preservam os modos gráficos e os perfis existentes na migração. A restauração disponibiliza as configurações para o próximo clique em **Ouvir com efeitos avançados**. O trecho continua temporário em memória e é descartado conforme o ciclo do teste de microfone. Efeitos de áudio contínuo dependem do transporte da Fase 5.
 
+### Efeitos avançados acrescentados em dezembro de 2026
+
+O painel **Configurar efeitos avançados** ganhou as seções abaixo. Tudo começa desligado ou neutro, e os ajustes são lembrados entre aberturas (campos opcionais do esquema 8, também levados pelo perfil portátil).
+
+| Seção | Controles |
+| --- | --- |
+| **Imagem estéreo** | Trocar esquerda e direita, somar em mono, crossfeed (nível, corte e atraso), largura de 0 a 2 com normalização de pico, inversão de polaridade por canal e graves em mono com corte de 40 a 300 Hz. Só atua em áudio estéreo e não é áudio 3D (HRTF) |
+| **Ambiente (delay e reverb)** | Delay com tempo, realimentação, mix, abafamento e ping-pong; reverb com pré-atraso, tamanho, decaimento, abafamento, equilíbrio entre reflexões e cauda e mix. Em mono, o ping-pong vira delay comum |
+| **Grave virtual** | Corte, harmônicos e opção de remover os graves originais |
+| **Dinâmica** | Além do compressor e do limitador, normalização de loudness com alvo em LUFS, ganho e corte máximos, velocidade, teto e recuperação. Só começa a ajustar depois de cerca de 3 s de som, então clipes curtos podem não mudar |
+
+A ordem da cadeia é EQ paramétrico → grave virtual → delay → reverb → imagem estéreo → largura → graves em mono → compressor → normalização de loudness → nível digital → limitador. Os mesmos ajustes valem na prévia, depois da cadeia de voz e na reprodução Personal experimental. O teto com lookahead existe só no núcleo: a prévia e a reprodução ao vivo o recusam até a latência ser compensada, e nenhuma tela o liga. Sem aceite auditivo.
+
+**Importar preset…** lê um arquivo de texto do Equalizer APO/Peace ou do AutoEQ, só com `Preamp` e `Filter`, e pede confirmação antes de substituir os filtros. Um arquivo com comando, tipo de filtro ou valor não aceito é recusado por inteiro, com o motivo, e o equalizador não muda.
+
+Em **Configurações**, **Exportar backup para arquivo…** e **Restaurar backup de arquivo…** levam todas as preferências. **Exportar perfil portátil…** e **Importar perfil portátil…** levam só equalizadores, efeitos avançados e cadeia de voz, sem identificadores de dispositivos.
+
 ## Cadeia de voz da Fase 7 — núcleo sem controles (04/12/2026)
 
 O motor do teste de microfone aceita uma cadeia de voz opcional antes do EQ gráfico ou dos efeitos avançados: de-esser, controle automático de ganho e a dinâmica F7 (gate, boost, compressor, saturação e limitador), nessa ordem. O limitador da dinâmica define o teto final da cadeia; o nível digital de teste é aplicado uma única vez, depois. As configurações começam em bypass e com cada etapa desligada; ligar uma etapa não basta sem retirar o bypass. Formatos: PCM16 ou float32 mono/estéreo a 44,1 ou 48 kHz; outras taxas recusam apenas uma cadeia ativa. De-esser e AGC são mono e recebem uma instância por canal em estéreo, sem vínculo entre canais. Em PCM16 o resultado da cadeia é requantizado em 16 bits antes do EQ seguinte. O processamento usa blocos fixos de 1.024 frames preparados com a reprodução e não altera o clipe original.

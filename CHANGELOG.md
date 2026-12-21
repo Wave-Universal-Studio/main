@@ -2,6 +2,12 @@
 
 ## Em desenvolvimento
 
+### Documentação alinhada ao estado de 21/12/2026
+
+- README, CHAT_CONTINUITY, AGENTS, CLAUDE, AI_COLLABORATION, NEXT_TASK, PROJECT_STATUS, EQ_PREVIEW e IMPLEMENTATION_PLAN passam a refletir a `main` até a PR #173. Os guias de retomada ainda mandavam recuperar a PR #30, integrada em 04/12, e o README ainda mostrava a base de 07/12.
+- CHAT_CONTINUITY ganha um quadro de estado vigente no início da seção 0 e o registro do trabalho local não publicado. O diário e o inventário de ideias foram preservados.
+- Limitações: só documentação; nada compilado, testado ou ouvido.
+
 ### Teto com lookahead na cadeia de efeitos avançados (EFX-I18)
 
 - A PR #172 foi integrada em `d4eda81`; CI da main 49083999885 verde na tentativa 1 (Debug e Release 2.402/0, 0 avisos; Debug 3m10s, Release 2m20s).

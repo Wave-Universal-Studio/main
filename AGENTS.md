@@ -1,9 +1,9 @@
 # Wave Studio — instruções para agentes de código
 
 
-## Retomada vigente — 02/12/2026
+## Retomada vigente — 21/12/2026
 
-Antes de assumir qualquer tarefa, ler [CHAT_CONTINUITY.md](CHAT_CONTINUITY.md) seção 0, incluindo inventário completo das ideias, [NEXT_TASK.md](NEXT_TASK.md) e o plano mestre. A última base funcional é #29/56afd8d. A interrupção do Codex deixou PR #30 aberta com CI falha (recuperada em 04/12: xUnit2031 corrigido, prazo global 330 s, main incorporada; ver NEXT_TASK) e trabalho F7 local ainda não publicado/confirmado. Recuperar e preservar worktrees antes de reimplementar, corrigir a PR existente, e continuar fases independentes sem repetir aceites físicos. As orientações históricas F2/F3 abaixo não prevalecem sobre o checkpoint vigente; os gates de segurança e critérios técnicos continuam obrigatórios.
+Antes de assumir qualquer tarefa, ler [CHAT_CONTINUITY.md](CHAT_CONTINUITY.md) seção 0, começando pelo estado vigente e incluindo o inventário completo das ideias, [NEXT_TASK.md](NEXT_TASK.md) e o plano mestre. A última base funcional é #172/d4eda81, com 2.402 testes comuns por configuração. A PR #30 e a F7 publicada pelo Codex já estão integradas; não reimplementar. O PC do proprietário ainda guarda trabalho F7 e F5 não publicado, descrito no estado vigente: preservar as worktrees e comparar com a main antes de aproveitar. Continuar fases independentes sem repetir aceites físicos. As orientações históricas F2/F3 abaixo não prevalecem sobre o checkpoint vigente; os gates de segurança e critérios técnicos continuam obrigatórios.
 
 ## Missão e contexto
 Wave Studio é uma aplicação desktop de gerenciamento, processamento e mixagem de áudio para Windows, com compatibilidade independente de fabricante. Repositório: Wave-Universal-Studio/main. Leia `docs/REQUIREMENTS.md` antes de planejar ou implementar. O proprietário tem conhecimentos básicos de Java e JavaScript e está aprendendo C#; comunique-se em português do Brasil e explique comandos e decisões de forma acessível.

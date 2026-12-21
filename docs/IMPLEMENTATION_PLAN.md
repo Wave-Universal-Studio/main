@@ -1,5 +1,7 @@
 # Plano da v0.1.0 Alpha
 
+**Nota de retomada (21/12/2026):** a base atual é a PR #172/d4eda81, com 2.402 testes comuns por configuração; F5, F6 e F7 em desenvolvimento e núcleos de F8, F9 e F10 integrados sem tela. A tarefa vigente está em [NEXT_TASK](../NEXT_TASK.md). A nota seguinte e os incrementos abaixo são histórico.
+
 **Nota de retomada (30/11/2026):** os incrementos antigos abaixo são plano/histórico. O ponto vigente é F5 após PR #20, com 1.026 testes comuns por configuração e validação física parcial. Consulte [NEXT_TASK](../NEXT_TASK.md), [PROJECT_STATUS](../PROJECT_STATUS.md), [CHAT_CONTINUITY](../CHAT_CONTINUITY.md) e [colaboração multiagente](AI_COLLABORATION.md). Esforço máximo disponível permanente; não reiniciar F0–F5 nem usar checkpoints antigos como tarefa atual. Preserve requisitos e critérios de aceitação.
 
 **Retomada 18/11/2026:** F2-I6A publicada (603 testes em cada configuração; preparação nativa sem Start). F2-I6B1 recuperada parcialmente no Git local, sem conclusão comprovada. Primeiro auditar recuperação, preservar index/arquivos, restaurar ICO original se exclusão indevida, verificar ambiente e regressão; [RECOVERY_AUDIT](RECOVERY_AUDIT.md). Saldo informado 35%, Extra alto quando necessário. Estado mais recente em PROJECT_STATUS/NEXT_TASK, seções antigas são histórico. F2-I6B2 e F3 seguem dependentes de prova/autorização; não antecipar efeitos em massa/design.
