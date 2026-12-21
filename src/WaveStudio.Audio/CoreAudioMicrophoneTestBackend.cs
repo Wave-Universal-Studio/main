@@ -5,7 +5,7 @@ namespace WaveStudio.Audio;
 
 // A criação, os comandos e o descarte ocorrem na thread MTA do worker de diagnóstico.
 // A NAudio gerencia os clientes e threads do stream. Estes wrappers são responsáveis pelo MMDevice selecionado explicitamente.
-internal sealed class CoreAudioMicrophoneTestBackend : IMicrophoneTestBackend
+internal sealed class CoreAudioMicrophoneTestBackend : IMicrophoneTestBackend, Soundboard.ISoundboardBackend
 {
     private static MMDevice Open(string id, DataFlow direction)
     {

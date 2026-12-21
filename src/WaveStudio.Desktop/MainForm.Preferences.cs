@@ -290,6 +290,7 @@ internal sealed partial class MainForm
         recoveringPreferences = true;
         FlushEqualizerPreferences();
         microphoneTest.BeginEqualizerLoad();
+        soundboard.BeginLoad();
         EnablePreferenceSelections(false);
         ShowStorageStatus(StudioStrings.Get("MainForm.Preferences.AtualizandoPreferenciasLocais"));
         try

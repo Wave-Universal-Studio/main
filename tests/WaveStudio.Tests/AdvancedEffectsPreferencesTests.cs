@@ -180,8 +180,9 @@ public sealed class AdvancedEffectsPreferencesTests
         await PumpUntilAsync(() => panel.Equalizer.PreferencesLoaded && form.StartupTask.IsCompleted);
         await form.StartupTask;
         await form.RefreshTask;
-        var page = (TabPage)panel.Parent!;
-        ((TabControl)page.Parent!).SelectedTab = page;
+        // O teste de microfone fica em uma aba interna de Microfone: seleciona cada nível.
+        for (Control? current = panel; current is not null; current = current.Parent)
+            if (current is TabPage page) ((TabControl)page.Parent!).SelectedTab = page;
         panel.SelectDevices(Device("entrada-simulada", EndpointDirection.Capture), Device("saida-simulada", EndpointDirection.Playback));
         await PumpUntilAsync(() => panel.RecordButton.Enabled && panel.AdvancedControlsToggle.Enabled);
         return panel;

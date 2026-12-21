@@ -146,7 +146,7 @@ public sealed class EqualizerProfileUiTests
         await PumpUntilAsync(() => Descendants(form).OfType<Label>().Any(label =>
             label.AccessibleName?.StartsWith("Estado do armazenamento de preferências", StringComparison.Ordinal) == true && label.Text.Length > 0));
         await form.StartupTask; await form.RefreshTask;
-        var tabs = form.Controls[0].Controls.OfType<TabControl>().Single(); tabs.SelectedTab = tabs.TabPages.Cast<TabPage>().Single(page => page.Text == "Testar microfone");
+        var tabs = form.Controls[0].Controls.OfType<TabControl>().Single(); tabs.SelectedTab = tabs.TabPages.Cast<TabPage>().Single(page => page.Text == "Microfone");
         await PumpUntilAsync(() => Descendants(form).OfType<EqualizerPreviewPanel>().Single().Enabled);
     }
     private sealed class CountingWriter : ISettingsWriter

@@ -2,6 +2,13 @@
 
 ## Em desenvolvimento
 
+### Primeira tela do soundboard (F8-I6)
+
+- [PR #176](https://github.com/Wave-Universal-Studio/main/pull/176): Primeira tela do soundboard, em **Microfone › Soundboard**. Grade de 8 pads (mais 4 por vez, até 64), cada um com som WAV, nome, cor, modo (uma vez, repetir, enquanto segura, tocar/parar), volume e grupo exclusivo; **Parar tudo** e volume geral, que começa em −12 dB. O som só toca por clique, somente na saída escolhida em Dispositivos, e a saída é aberta no disparo e liberada após 2 s sem som. Trocar ou perder a saída, atualizar os dispositivos ou suspender o PC silencia os pads e nunca leva o som a outro dispositivo. O banco é gravado no esquema 8, que já existia; os arquivos são lidos somente para leitura, depois que a tela é aberta.
+- A aba **Testar microfone** passa a ficar dentro de **Microfone**, ao lado de **Soundboard**. O resumo da restauração de backup conta só os pads com som.
+- 18 casos comuns a mais. Execução local no Windows do proprietário (SDK 10.0.404, sem dispositivo de áudio): Debug e Release 2.453/0, dez Explicit excluídos, 0 avisos. CI no SHA final: ver a PR.
+- Limitações: Só WAV e uma saída. Faltam MP3, atalhos de teclado, arrastar arquivos, pausa, corte/fades na tela, gravação rápida, outros destinos (chat, microfone, transmissão) e o acesso pelo Mixer. O volume geral não é gravado. Divide a saída com o teste de microfone e o monitor Personal: um de cada vez. Saída simulada nos testes; nenhum som foi ouvido em dispositivo real, e a latência do clique (buffer de 200 ms) não foi medida.
+
 ### Limitador com antecipação: latência compensada, controles e preferência (EFX-I19)
 
 - [PR #175](https://github.com/Wave-Universal-Studio/main/pull/175): O limitador com antecipação (teto com lookahead) sai do núcleo e chega ao app. Na prévia, os `LatencyFrames` quadros iniciais em silêncio são descartados e o fim é completado: a reprodução tem a duração do clipe, alinhada, e o último quadro é ouvido. Ao vivo, a cadeia nova recebe esses quadros antes do fade, enquanto só a antiga é ouvida; com o mesmo atraso nas duas, o fade soma sinais alinhados. Controles na seção Dinâmica em pt-BR, en-US e es-ES e campo opcional `advancedEffects.lookaheadCeiling` no esquema 8 e no perfil portátil 1. Os quadros atenuados por ele entram na contagem do limitador mostrada no teste.

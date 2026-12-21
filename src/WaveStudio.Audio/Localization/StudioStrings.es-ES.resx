@@ -2204,4 +2204,124 @@ Salida: {2}{3}</value>
   <data name="PortableProfile.DefaultFileName" xml:space="preserve">
     <value>WaveStudio-perfil-portatil</value>
   </data>
+  <data name="Soundboard.Tab" xml:space="preserve">
+    <value>Soundboard</value>
+  </data>
+  <data name="MainForm.MicrophoneTab" xml:space="preserve">
+    <value>Micrófono</value>
+  </data>
+  <data name="Soundboard.Hint" xml:space="preserve">
+    <value>Haz clic en un pad para reproducirlo. El sonido sale solo por la salida elegida en Dispositivos; no se envía nada al chat, al micrófono ni a la transmisión.</value>
+  </data>
+  <data name="Soundboard.Output" xml:space="preserve">
+    <value>Salida: {0}</value>
+  </data>
+  <data name="Soundboard.NoOutput" xml:space="preserve">
+    <value>No hay salida disponible. Elige la reproducción en Dispositivos.</value>
+  </data>
+  <data name="Soundboard.OutputBusy" xml:space="preserve">
+    <value>Hay otra operación de audio activa. Detenla antes de reproducir un pad.</value>
+  </data>
+  <data name="Soundboard.OutputFailed" xml:space="preserve">
+    <value>Falló la salida de audio (0x{0:X8}). Revisa la conexión y actualiza los dispositivos.</value>
+  </data>
+  <data name="Soundboard.ReleaseUnconfirmed" xml:space="preserve">
+    <value>No se confirmó la liberación de la salida. Reinicia Wave Studio antes de reproducir otro pad.</value>
+  </data>
+  <data name="Soundboard.StopAll" xml:space="preserve">
+    <value>Detener todo</value>
+  </data>
+  <data name="Soundboard.AddPads" xml:space="preserve">
+    <value>4 pads más</value>
+  </data>
+  <data name="Soundboard.Master" xml:space="preserve">
+    <value>Volumen general (dB)</value>
+  </data>
+  <data name="Soundboard.MasterHint" xml:space="preserve">
+    <value>El volumen general vale solo hasta cerrar la aplicación y empieza en -12 dB.</value>
+  </data>
+  <data name="Soundboard.PadName" xml:space="preserve">
+    <value>Pad {0}</value>
+  </data>
+  <data name="Soundboard.Edit" xml:space="preserve">
+    <value>Editar</value>
+  </data>
+  <data name="Soundboard.EditPad" xml:space="preserve">
+    <value>Editar pad {0}</value>
+  </data>
+  <data name="Soundboard.ChooseFile" xml:space="preserve">
+    <value>Elegir sonido WAV...</value>
+  </data>
+  <data name="Soundboard.RemoveFile" xml:space="preserve">
+    <value>Quitar sonido</value>
+  </data>
+  <data name="Soundboard.Color" xml:space="preserve">
+    <value>Color...</value>
+  </data>
+  <data name="Soundboard.Name" xml:space="preserve">
+    <value>Nombre</value>
+  </data>
+  <data name="Soundboard.Mode" xml:space="preserve">
+    <value>Modo</value>
+  </data>
+  <data name="Soundboard.ModeOneShot" xml:space="preserve">
+    <value>Reproducir una vez</value>
+  </data>
+  <data name="Soundboard.ModeLoop" xml:space="preserve">
+    <value>Repetir hasta otro clic</value>
+  </data>
+  <data name="Soundboard.ModeHold" xml:space="preserve">
+    <value>Sonar mientras se mantiene</value>
+  </data>
+  <data name="Soundboard.ModeToggle" xml:space="preserve">
+    <value>Sonar o parar con cada clic</value>
+  </data>
+  <data name="Soundboard.Volume" xml:space="preserve">
+    <value>Volumen del pad (dB)</value>
+  </data>
+  <data name="Soundboard.Group" xml:space="preserve">
+    <value>Grupo exclusivo (0 = ninguno)</value>
+  </data>
+  <data name="Soundboard.GroupHint" xml:space="preserve">
+    <value>Un pad detiene a los demás de su grupo. Cambiar un pad mientras suena detiene el sonido.</value>
+  </data>
+  <data name="Soundboard.StateEmpty" xml:space="preserve">
+    <value>Vacío</value>
+  </data>
+  <data name="Soundboard.StateLoading" xml:space="preserve">
+    <value>Cargando...</value>
+  </data>
+  <data name="Soundboard.StateReady" xml:space="preserve">
+    <value>Listo</value>
+  </data>
+  <data name="Soundboard.StatePlaying" xml:space="preserve">
+    <value>Sonando</value>
+  </data>
+  <data name="Soundboard.StateMissing" xml:space="preserve">
+    <value>Archivo no encontrado</value>
+  </data>
+  <data name="Soundboard.StateUnreadable" xml:space="preserve">
+    <value>No se pudo leer</value>
+  </data>
+  <data name="Soundboard.StateInvalid" xml:space="preserve">
+    <value>WAV no válido</value>
+  </data>
+  <data name="Soundboard.StateUnsupported" xml:space="preserve">
+    <value>Formato no admitido</value>
+  </data>
+  <data name="Soundboard.StateTooLarge" xml:space="preserve">
+    <value>Banco demasiado grande</value>
+  </data>
+  <data name="Soundboard.PathRejected" xml:space="preserve">
+    <value>Elige un archivo en un disco de este equipo.</value>
+  </data>
+  <data name="Soundboard.FileFilter" xml:space="preserve">
+    <value>Sonido WAV (*.wav)|*.wav</value>
+  </data>
+  <data name="Soundboard.SettingsSaved" xml:space="preserve">
+    <value>Pads guardados en este equipo.</value>
+  </data>
+  <data name="Soundboard.SettingsLoaded" xml:space="preserve">
+    <value>Los cambios de los pads se guardan automáticamente.</value>
+  </data>
 </root>

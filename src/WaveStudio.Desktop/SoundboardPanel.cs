@@ -1,0 +1,415 @@
+using WaveStudio.Audio;
+using WaveStudio.Audio.Soundboard;
+using WaveStudio.Desktop.Settings;
+
+namespace WaveStudio.Desktop;
+
+// Seletores modais substituíveis nos testes; nulo significa que o usuário cancelou.
+internal sealed record SoundboardDialogs(Func<string?> ChooseFile, Func<Color, Color?> ChooseColor);
+
+// Primeira tela do soundboard (F8-I6): grade de pads, editor do pad escolhido e parada geral. Um som só
+// toca por clique do usuário, na saída de reprodução selecionada em Dispositivos. Os arquivos são lidos
+// somente para leitura, fora da thread da interface, e só depois que a tela é aberta pela primeira vez.
+internal sealed class SoundboardPanel : UserControl
+{
+    private const int MinimumVisiblePads = 8;
+    private const int DefaultMasterDb = -12;
+    // Teto da soma dos sons decodificados (512 MB em float), para um banco de arquivos longos não esgotar a memória.
+    private const long MaximumBankSamples = 128L * 1024 * 1024;
+    private static readonly SoundboardPadPreferences EmptyPad = new("", "#2F6FDB", SoundboardPlaybackMode.OneShot, 0, null, null);
+
+    private readonly SoundboardSession session;
+    private readonly SoundboardDialogs dialogs;
+    private readonly List<PadView> views = [];
+    private readonly SoundboardPadPreferences[] pads = Enumerable.Repeat(EmptyPad, SoundboardSession.PadCount).ToArray();
+    private readonly SoundboardClip?[] clips = new SoundboardClip?[SoundboardSession.PadCount];
+    private readonly string?[] padStates = new string?[SoundboardSession.PadCount];
+    private readonly int[] loads = new int[SoundboardSession.PadCount];
+    private readonly SemaphoreSlim reading = new(1, 1); // Um arquivo por vez limita o pico de memória.
+    private readonly System.Windows.Forms.Timer timer = new() { Interval = 100 };
+    private readonly FlowLayoutPanel grid = new() { AutoSize = true, Dock = DockStyle.Fill };
+    private readonly Label output = Text("Output");
+    private readonly Label status = Text("Status");
+    private readonly Label saveStatus = Text("SaveStatus");
+    private readonly Label editing = Text("Editing");
+    private readonly Button stopAll = Command("StopAll", "Soundboard.StopAll");
+    private readonly Button addPads = Command("AddPads", "Soundboard.AddPads");
+    private readonly Button chooseFile = Command("ChooseFile", "Soundboard.ChooseFile");
+    private readonly Button removeFile = Command("RemoveFile", "Soundboard.RemoveFile");
+    private readonly Button color = Command("PadColor", "Soundboard.Color");
+    private readonly NumericUpDown master = Number("Master", "Soundboard.Master", -60, 0, DefaultMasterDb);
+    private readonly TextBox name = new() { Name = "PadName", Width = 220, MaxLength = SoundboardPadPreferences.MaximumNameLength,
+        AccessibleName = StudioStrings.Get("Soundboard.Name") };
+    private readonly ComboBox mode = new() { Name = "PadMode", Width = 220, DropDownStyle = ComboBoxStyle.DropDownList,
+        AccessibleName = StudioStrings.Get("Soundboard.Mode") };
+    private readonly NumericUpDown volume = Number("PadVolume", "Soundboard.Volume", -60, 0, 0, decimals: 1);
+    private readonly NumericUpDown group = Number("PadGroup", "Soundboard.Group", 0, SoundboardPad.MaximumExclusiveGroup, 0);
+    private int selected;
+    private bool binding;
+    private bool opened;
+    private bool stopped;
+    private string? outputId;
+    private string? notice;
+
+    internal event Action<SoundboardPreferences>? PreferencesChanged;
+
+    public SoundboardPanel(SoundboardSession? session = null, SoundboardDialogs? dialogs = null)
+    {
+        this.session = session ?? new SoundboardSession();
+        this.dialogs = dialogs ?? new(ChooseWavFile, ChooseColor);
+        this.session.Edit(engine => engine.SetMasterVolume(DefaultMasterDb));
+        Dock = DockStyle.Fill;
+        AutoScroll = true;
+        var layout = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(12), ColumnCount = 1 };
+        SuspendLayout();
+        layout.SuspendLayout();
+        // A ordem segue SoundboardPlaybackMode.
+        mode.Items.AddRange([StudioStrings.Get("Soundboard.ModeOneShot"), StudioStrings.Get("Soundboard.ModeLoop"),
+            StudioStrings.Get("Soundboard.ModeHold"), StudioStrings.Get("Soundboard.ModeToggle")]);
+        mode.DropDownWidth = Math.Max(mode.Width, mode.Items.Cast<string>().Max(item => TextRenderer.MeasureText(item, Font).Width) + 24);
+        void Add(Control control) => layout.Controls.Add(control, 0, layout.RowCount++);
+        Add(Hint("Soundboard.Hint"));
+        Add(output);
+        Add(Row(stopAll, addPads));
+        Add(Row(Caption("Soundboard.Master"), master));
+        Add(Hint("Soundboard.MasterHint"));
+        Add(status);
+        Add(grid);
+        editing.Font = new Font(Font, FontStyle.Bold);
+        Add(editing);
+        Add(Row(chooseFile, removeFile, color));
+        Add(Row(Caption("Soundboard.Name"), name));
+        Add(Row(Caption("Soundboard.Mode"), mode));
+        Add(Row(Caption("Soundboard.Volume"), volume));
+        Add(Row(Caption("Soundboard.Group"), group));
+        Add(Hint("Soundboard.GroupHint"));
+        Add(saveStatus);
+        Controls.Add(layout);
+        ShowPads(MinimumVisiblePads);
+        Select(0);
+        layout.ResumeLayout(false);
+        ResumeLayout(true);
+
+        stopAll.Click += (_, _) => { this.session.StopAll(); ShowState(); };
+        addPads.Click += (_, _) => { ShowPads(views.Count + 4); ShowState(); };
+        master.ValueChanged += (_, _) => this.session.Edit(engine => engine.SetMasterVolume((double)master.Value));
+        chooseFile.Click += (_, _) => ChooseSound();
+        removeFile.Click += (_, _) => Change(selected, With(pads[selected], path: null, keepPath: false));
+        color.Click += (_, _) =>
+        {
+            if (this.dialogs.ChooseColor(ColorTranslator.FromHtml(pads[selected].Color)) is { } chosen)
+                Change(selected, With(pads[selected], color: $"#{chosen.R:X2}{chosen.G:X2}{chosen.B:X2}"));
+        };
+        name.TextChanged += (_, _) => Edit();
+        mode.SelectedIndexChanged += (_, _) => Edit();
+        volume.ValueChanged += (_, _) => Edit();
+        group.ValueChanged += (_, _) => Edit();
+        timer.Tick += (_, _) => ShowState();
+        VisibleChanged += (_, _) =>
+        {
+            timer.Enabled = Visible && !stopped;
+            if (!Visible || opened || stopped) return;
+            opened = true;
+            LoadAllSounds();
+        };
+        ShowState();
+    }
+
+    internal void BeginLoad() => Enabled = false;
+
+    internal void LoadPreferences(SoundboardPreferences preferences, bool canSave)
+    {
+        ArgumentNullException.ThrowIfNull(preferences);
+        Enabled = true;
+        SetSaveStatus(StudioStrings.Get(canSave ? "Soundboard.SettingsLoaded"
+            : "EqualizerPreviewPanel.ArquivoProtegidoAjustesDestaAbertura"));
+        if (preferences.SameAs(CapturePreferences())) return;
+        session.StopAll();
+        var saved = preferences.Pads;
+        for (int index = 0; index < pads.Length; index++)
+        {
+            pads[index] = index < saved.Length ? saved[index] : EmptyPad;
+            clips[index] = null;
+            ApplyToEngine(index);
+        }
+        ShowPads(Math.Max(MinimumVisiblePads, (saved.Length + 3) / 4 * 4));
+        Select(Math.Min(selected, views.Count - 1));
+        if (opened) LoadAllSounds();
+        ShowState();
+    }
+
+    // Pads vazios depois do último usado não são gravados.
+    internal SoundboardPreferences CapturePreferences() =>
+        new(pads[..(Array.FindLastIndex(pads, pad => !pad.SameAs(EmptyPad)) + 1)]);
+
+    internal void SetSaveStatus(string message) => saveStatus.Text = message;
+
+    internal void SelectOutput(DeviceSnapshot? device, bool invalidate = false)
+    {
+        if (stopped) return;
+        string? next = device?.State == EndpointState.Active ? device.Id : null;
+        output.Text = next is null ? StudioStrings.Get("Soundboard.NoOutput") : StudioStrings.Format("Soundboard.Output", device!.Name);
+        if (!invalidate && next == outputId) return;
+        outputId = next;
+        _ = session.SelectOutputAsync(next);
+    }
+
+    // Pode ser chamado pelos callbacks de energia e de catálogo. Não acessa WinForms aqui.
+    internal Task InvalidateAsync() => session.SelectOutputAsync(null);
+
+    internal async Task StopAsync()
+    {
+        stopped = true;
+        timer.Stop();
+        await session.DisposeAsync();
+        timer.Dispose();
+    }
+
+    private void ShowPads(int count)
+    {
+        count = Math.Clamp(count, MinimumVisiblePads, pads.Length);
+        grid.SuspendLayout();
+        while (views.Count > count)
+        {
+            var last = views[^1];
+            views.RemoveAt(views.Count - 1);
+            last.Dispose();
+        }
+        while (views.Count < count) views.Add(CreatePad(views.Count));
+        grid.ResumeLayout(true);
+        addPads.Enabled = count < pads.Length;
+    }
+
+    private PadView CreatePad(int index)
+    {
+        var view = new PadView(index);
+        grid.Controls.Add(view);
+        view.Edit.CheckedChanged += (_, _) => { if (view.Edit.Checked) Select(index); };
+        var play = view.Play;
+        play.Click += (_, _) => { if (pads[index].Mode != SoundboardPlaybackMode.Hold) Press(index); };
+        play.MouseDown += (_, args) => { if (args.Button == MouseButtons.Left) Hold(true); };
+        play.MouseUp += (_, args) => { if (args.Button == MouseButtons.Left) Hold(false); };
+        play.KeyDown += (_, args) => { if (args.KeyCode == Keys.Space) Hold(true); };
+        play.KeyUp += (_, args) => { if (args.KeyCode == Keys.Space) Hold(false); };
+        play.LostFocus += (_, _) => Hold(false);
+        return view;
+
+        void Hold(bool down)
+        {
+            if (stopped || pads[index].Mode != SoundboardPlaybackMode.Hold) return;
+            if (down) Press(index);
+            else _ = session.ReleaseAsync(index);
+        }
+    }
+
+    private void Press(int index)
+    {
+        if (stopped) return;
+        notice = null;
+        _ = session.PressAsync(index);
+    }
+
+    private void Select(int index)
+    {
+        selected = index;
+        // Um RadioButton por célula não forma grupo sozinho: a seleção é única aqui.
+        foreach (var view in views) view.Edit.Checked = view.Index == index;
+        var pad = pads[index];
+        binding = true;
+        try
+        {
+            editing.Text = StudioStrings.Format("Soundboard.EditPad", index + 1);
+            name.Text = pad.Name;
+            mode.SelectedIndex = (int)pad.Mode;
+            volume.Value = (decimal)pad.VolumeDb;
+            group.Value = pad.ExclusiveGroup ?? 0;
+        }
+        finally { binding = false; }
+        removeFile.Enabled = pad.FilePath is not null;
+    }
+
+    private void Edit()
+    {
+        if (binding) return;
+        string text = new string(name.Text.Where(character => !char.IsControl(character)).ToArray()).Trim();
+        var current = pads[selected];
+        var next = new SoundboardPadPreferences(text, current.Color, (SoundboardPlaybackMode)mode.SelectedIndex,
+            (double)volume.Value, group.Value == 0 ? null : (int)group.Value, current.FilePath);
+        // Não reescreve os campos: o texto que o usuário está digitando fica como está.
+        if (!next.SameAs(current)) Change(selected, next, rebind: false);
+    }
+
+    private void ChooseSound()
+    {
+        if (dialogs.ChooseFile() is not { } path || stopped) return;
+        var current = pads[selected];
+        string title = Path.GetFileNameWithoutExtension(path).Trim();
+        if (title.Length > SoundboardPadPreferences.MaximumNameLength)
+            title = title[..SoundboardPadPreferences.MaximumNameLength].Trim();
+        SoundboardPadPreferences next;
+        try { next = With(current, name: current.Name.Length == 0 ? title : null, path: path, keepPath: false); }
+        catch (InvalidDataException)
+        {
+            notice = StudioStrings.Get("Soundboard.PathRejected");
+            ShowState();
+            return;
+        }
+        notice = null;
+        // Escolher o mesmo arquivo lê o som de novo (arquivo alterado ou disco reconectado).
+        clips[selected] = null;
+        Change(selected, next);
+        _ = LoadSoundAsync(selected);
+    }
+
+    private void Change(int index, SoundboardPadPreferences next, bool rebind = true)
+    {
+        if (next.FilePath != pads[index].FilePath) { clips[index] = null; loads[index]++; padStates[index] = null; }
+        bool changed = !next.SameAs(pads[index]);
+        pads[index] = next;
+        ApplyToEngine(index);
+        if (rebind) Select(index);
+        ShowState();
+        if (changed) PreferencesChanged?.Invoke(CapturePreferences());
+    }
+
+    private void ApplyToEngine(int index)
+    {
+        var pad = clips[index] is { } clip ? pads[index].ToPad(clip) : null;
+        session.Edit(engine => engine.SetPad(index, pad));
+    }
+
+    private void LoadAllSounds()
+    {
+        for (int index = 0; index < pads.Length; index++) _ = LoadSoundAsync(index);
+    }
+
+    private async Task LoadSoundAsync(int index)
+    {
+        int load = ++loads[index];
+        var pad = pads[index];
+        padStates[index] = pad.FilePath is null ? null : "Soundboard.StateLoading";
+        if (pad.FilePath is null) return;
+        SoundboardClip? clip = null;
+        string? failure;
+        await reading.WaitAsync();
+        try
+        {
+            if (stopped || load != loads[index]) return;
+            var result = await Task.Run(() =>
+            {
+                var prepared = SoundboardBankLoad.Prepare(new SoundboardPreferences([pad]), session.Engine);
+                return (prepared.Statuses[0], prepared.GetPreparedPad(0)?.Clip);
+            });
+            clip = result.Clip;
+            failure = result.Item1 switch
+            {
+                SoundboardPadLoadStatus.Loaded => null,
+                SoundboardPadLoadStatus.Missing => "Soundboard.StateMissing",
+                SoundboardPadLoadStatus.Unreadable => "Soundboard.StateUnreadable",
+                SoundboardPadLoadStatus.Invalid => "Soundboard.StateInvalid",
+                _ => "Soundboard.StateUnsupported"
+            };
+        }
+        catch (Exception) { failure = "Soundboard.StateUnreadable"; }
+        finally { reading.Release(); }
+        if (stopped || IsDisposed || load != loads[index]) return;
+        if (clip is not null && clips.Sum(item => item is null ? 0L : (long)item.Frames * item.Channels) +
+            (long)clip.Frames * clip.Channels > MaximumBankSamples)
+        {
+            clip = null;
+            failure = "Soundboard.StateTooLarge";
+        }
+        clips[index] = clip;
+        padStates[index] = failure;
+        ApplyToEngine(index);
+        ShowState();
+    }
+
+    private void ShowState()
+    {
+        if (IsDisposed) return;
+        var snapshot = session.Snapshot();
+        foreach (var view in views)
+        {
+            int index = view.Index;
+            var pad = pads[index];
+            bool ready = clips[index] is not null;
+            string state = StudioStrings.Get(padStates[index] ?? (!ready ? pad.FilePath is null ? "Soundboard.StateEmpty" : "Soundboard.StateLoading"
+                : snapshot.Pads[index] == SoundboardPadState.Playing ? "Soundboard.StatePlaying" : "Soundboard.StateReady"));
+            string title = pad.Name.Length > 0 ? pad.Name : StudioStrings.Format("Soundboard.PadName", index + 1);
+            view.Show(title, state, ColorTranslator.FromHtml(pad.Color), ready && !stopped);
+        }
+        stopAll.Enabled = !stopped;
+        status.Text = snapshot.Error ?? notice ?? "";
+    }
+
+    private static SoundboardPadPreferences With(SoundboardPadPreferences pad, string? name = null, string? color = null,
+        string? path = null, bool keepPath = true) =>
+        new(name ?? pad.Name, color ?? pad.Color, pad.Mode, pad.VolumeDb, pad.ExclusiveGroup, keepPath ? pad.FilePath : path);
+
+    private string? ChooseWavFile()
+    {
+        using var dialog = new OpenFileDialog
+        {
+            Title = StudioStrings.Get("Soundboard.ChooseFile"), Filter = StudioStrings.Get("Soundboard.FileFilter"),
+            CheckFileExists = true, Multiselect = false, RestoreDirectory = true
+        };
+        return dialog.ShowDialog(this) == DialogResult.OK ? dialog.FileName : null;
+    }
+
+    private Color? ChooseColor(Color current)
+    {
+        using var dialog = new ColorDialog { Color = current, FullOpen = true };
+        return dialog.ShowDialog(this) == DialogResult.OK ? dialog.Color : null;
+    }
+
+    private static new Label Text(string id) => new() { Name = id, AutoSize = true, MaximumSize = new Size(430, 0) };
+    private static Label Hint(string key) => new() { AutoSize = true, MaximumSize = new Size(430, 0), Text = StudioStrings.Get(key),
+        Margin = new Padding(3, 3, 3, 8) };
+    private static Label Caption(string key) => new() { AutoSize = true, Text = StudioStrings.Get(key), Margin = new Padding(3, 7, 3, 3) };
+    private static Button Command(string id, string key) => new() { Name = id, AutoSize = true, Text = StudioStrings.Get(key) };
+    private static NumericUpDown Number(string id, string key, int minimum, int maximum, int value, int decimals = 0) => new()
+    {
+        Name = id, AccessibleName = StudioStrings.Get(key), Minimum = minimum, Maximum = maximum, Value = value,
+        DecimalPlaces = decimals, Width = 70
+    };
+    private static FlowLayoutPanel Row(params Control[] controls)
+    {
+        var row = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill };
+        row.Controls.AddRange(controls);
+        return row;
+    }
+
+    private sealed class PadView : Panel
+    {
+        public int Index { get; }
+        public Button Play { get; }
+        public RadioButton Edit { get; }
+        private (string, string, Color, bool)? shown;
+
+        public PadView(int index)
+        {
+            Index = index;
+            Size = new Size(102, 104);
+            Margin = new Padding(3);
+            Play = new Button { Name = $"Pad{index + 1}", Bounds = new Rectangle(0, 0, 102, 76), FlatStyle = FlatStyle.Flat,
+                AutoEllipsis = true, UseMnemonic = false };
+            Edit = new RadioButton { Name = $"Edit{index + 1}", Bounds = new Rectangle(2, 78, 98, 24), AutoCheck = true,
+                Text = StudioStrings.Get("Soundboard.Edit"), AccessibleName = StudioStrings.Format("Soundboard.EditPad", index + 1) };
+            Controls.AddRange([Play, Edit]);
+        }
+
+        public void Show(string title, string state, Color color, bool enabled)
+        {
+            if (shown == (title, state, color, enabled)) return;
+            shown = (title, state, color, enabled);
+            Play.Text = title + Environment.NewLine + state;
+            Play.AccessibleName = title + ", " + state;
+            Play.Enabled = enabled;
+            // Sem som, o pad fica neutro; a cor escolhida aparece quando ele pode tocar.
+            Play.BackColor = enabled ? color : SystemColors.Control;
+            Play.ForeColor = !enabled ? SystemColors.ControlText
+                : color.R * 299 + color.G * 587 + color.B * 114 > 140_000 ? Color.Black : Color.White;
+        }
+    }
+}

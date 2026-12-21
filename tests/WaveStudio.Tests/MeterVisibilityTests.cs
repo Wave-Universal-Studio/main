@@ -92,9 +92,9 @@ public sealed class MeterVisibilityTests
                 var microphone = controls.OfType<MicrophoneTestPanel>().Single();
                 foreach (var (page, minimized, enabled) in new[]
                 {
-                    ("Dispositivos", false, true), ("Testar microfone", false, true),
+                    ("Dispositivos", false, true), ("Microfone", false, true),
                     ("Mesa de som", false, true), ("Configurações", false, false),
-                    ("Testar microfone", true, false), ("Testar microfone", false, true)
+                    ("Microfone", true, false), ("Microfone", false, true)
                 })
                 {
                     tabs.SelectedTab = tabs.TabPages.Cast<TabPage>().Single(tab => tab.Text == page);
@@ -104,7 +104,7 @@ public sealed class MeterVisibilityTests
                     {
                         throw new TimeoutException($"Aba={page}; minimizar={minimized}; estado={form.WindowState}; selecionada={tabs.SelectedTab?.Text}; medindo={worker.MeteringEnabled}; esperado={enabled}.", error);
                     }
-                    Assert.Equal(page == "Testar microfone" && !minimized, microphone.InputMeter.MeteringEnabled);
+                    Assert.Equal(page == "Microfone" && !minimized, microphone.InputMeter.MeteringEnabled);
                     Assert.Equal(enabled && page != "Mesa de som", worker.CaptureMeteringEnabled);
                     if (!enabled)
                     {
