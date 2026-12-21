@@ -128,6 +128,17 @@ internal sealed class AdvancedPreviewPanel : UserControl
         (decimal)LoudnessNormalizerSettings.MinimumReleaseMs, (decimal)LoudnessNormalizerSettings.MaximumReleaseMs,
         (decimal)LoudnessNormalizerSettings.Off.ReleaseMs, decimalPlaces: 0, increment: 5);
     private readonly Label loudnessNote = new() { AutoSize = true, Dock = DockStyle.Top, Text = TextFor("LoudnessNote") };
+    // Limitador com antecipação (EFX-I19): desligado por padrão, com os limites de LookaheadCeilingSettings.
+    private readonly CheckBox lookahead = Toggle("EnableLookahead");
+    private readonly NumericUpDown lookaheadTime = Number("LookaheadTime",
+        (decimal)PlaybackLookaheadLimiter.MinimumLookaheadMs, (decimal)PlaybackLookaheadLimiter.MaximumLookaheadMs,
+        (decimal)LookaheadCeilingSettings.Off.LookaheadMs, increment: .5m);
+    private readonly NumericUpDown lookaheadCeiling = Number("LookaheadCeiling", -24, 0,
+        (decimal)LookaheadCeilingSettings.Off.CeilingDb);
+    private readonly NumericUpDown lookaheadRelease = Number("LookaheadRelease", 1, 500,
+        (decimal)LookaheadCeilingSettings.Off.ReleaseMs);
+    private readonly CheckBox lookaheadTruePeak = Toggle("LookaheadTruePeak");
+    private readonly Label lookaheadNote = new() { AutoSize = true, Dock = DockStyle.Top, Text = TextFor("LookaheadNote") };
     private readonly ParametricResponsePlot response = new();
     private readonly Label responseText = new() { AutoSize = true, Dock = DockStyle.Top };
     private readonly Label saveStatus = new() { AutoSize = true, Dock = DockStyle.Top };
@@ -166,6 +177,7 @@ internal sealed class AdvancedPreviewPanel : UserControl
             if (ambienceNote.MaximumSize != maximum) ambienceNote.MaximumSize = maximum;
             if (virtualBassNote.MaximumSize != maximum) virtualBassNote.MaximumSize = maximum;
             if (loudnessNote.MaximumSize != maximum) loudnessNote.MaximumSize = maximum;
+            if (lookaheadNote.MaximumSize != maximum) lookaheadNote.MaximumSize = maximum;
         };
         var eq = Section("Equalizer", Flow(equalizer, Field(preamp)), filters, Flow(add, remove, importPreset),
             importStatus, filterEditor, response, responseText);
@@ -178,7 +190,10 @@ internal sealed class AdvancedPreviewPanel : UserControl
             Flow(loudness, Field(loudnessTarget), Field(loudnessSpeed)),
             Flow(Field(loudnessMaxBoost), Field(loudnessMaxCut)),
             Flow(Field(loudnessCeiling), Field(loudnessRelease)),
-            Flow(limiter, Field(ceiling), Field(limiterRelease)), loudnessNote);
+            Flow(limiter, Field(ceiling), Field(limiterRelease)), loudnessNote,
+            // Última etapa da cadeia (EFX-I18), também em linhas curtas.
+            Flow(lookahead, Field(lookaheadTime)), Flow(Field(lookaheadCeiling), Field(lookaheadRelease)),
+            Flow(lookaheadTruePeak), lookaheadNote);
         // A imagem estéreo, a largura e os graves mono entram na cadeia depois do equalizador e antes da
         // dinâmica, nessa ordem (F10-I7/F10-I9); a seção segue a mesma ordem visual.
         var stereo = Section("StereoImage", Flow(swapChannels, mono),
@@ -212,14 +227,15 @@ internal sealed class AdvancedPreviewPanel : UserControl
         equalizer.CheckedChanged += (_, _) => NotifyEqualizerChanged();
         preamp.ValueChanged += (_, _) => NotifyEqualizerChanged();
         foreach (var toggle in new[] { compressor, limiter, swapChannels, mono, normalizeWidth, invertLeft, invertRight, bassMono,
-                     delay, delayDamping, delayPingPong, reverb, reverbDamping, virtualBass, virtualBassRemoveLows, loudness })
+                     delay, delayDamping, delayPingPong, reverb, reverbDamping, virtualBass, virtualBassRemoveLows, loudness,
+                     lookahead, lookaheadTruePeak })
             toggle.CheckedChanged += (_, _) => NotifySettingsChanged();
         foreach (var number in new[] { threshold, ratio, attack, compressorRelease, ceiling, limiterRelease,
                      crossfeedLevel, crossfeedCutoff, crossfeedDelay, stereoWidth, bassMonoCrossover,
                      delayTime, delayFeedback, delayMix, delayDampingFrequency,
                      reverbPreDelay, reverbRoomSize, reverbDecay, reverbDampingFrequency, reverbTailBalance, reverbMix,
                      virtualBassCutoff, virtualBassHarmonics, loudnessTarget, loudnessMaxBoost, loudnessMaxCut, loudnessSpeed,
-                     loudnessCeiling, loudnessRelease })
+                     loudnessCeiling, loudnessRelease, lookaheadTime, lookaheadCeiling, lookaheadRelease })
             number.ValueChanged += (_, _) => NotifySettingsChanged();
 
         LoadSelectedFilter();
@@ -242,7 +258,7 @@ internal sealed class AdvancedPreviewPanel : UserControl
     {
         var (equalizer, compressor, limiter) = Snapshot();
         return new(equalizer, compressor, limiter, SnapshotStereoImage(), SnapshotStereoWidth(), SnapshotStereoBassMono(),
-            SnapshotDelay(), SnapshotReverb(), SnapshotVirtualBass(), SnapshotLoudness());
+            SnapshotDelay(), SnapshotReverb(), SnapshotVirtualBass(), SnapshotLoudness(), SnapshotLookaheadCeiling());
     }
 
     internal void LoadPreferences(AdvancedEffectsPreferences preferences)
@@ -308,6 +324,12 @@ internal sealed class AdvancedPreviewPanel : UserControl
             loudnessSpeed.Value = (decimal)loudnessSettings.AdjustDbPerSecond;
             loudnessCeiling.Value = (decimal)loudnessSettings.CeilingDb;
             loudnessRelease.Value = (decimal)loudnessSettings.ReleaseMs;
+            var lookaheadSettings = preferences.LookaheadCeilingEffect;
+            lookahead.Checked = lookaheadSettings.Enabled;
+            lookaheadTime.Value = (decimal)lookaheadSettings.LookaheadMs;
+            lookaheadCeiling.Value = (decimal)lookaheadSettings.CeilingDb;
+            lookaheadRelease.Value = (decimal)lookaheadSettings.ReleaseMs;
+            lookaheadTruePeak.Checked = lookaheadSettings.TruePeakDetection;
             LoadSelectedFilter();
         }
         finally
@@ -352,6 +374,10 @@ internal sealed class AdvancedPreviewPanel : UserControl
         new(loudness.Checked, (double)loudnessTarget.Value, (double)loudnessMaxBoost.Value, (double)loudnessMaxCut.Value,
             (double)loudnessSpeed.Value, (double)loudnessCeiling.Value, (double)loudnessRelease.Value);
 
+    internal LookaheadCeilingPreferences SnapshotLookaheadCeiling() =>
+        new(lookahead.Checked, (double)lookaheadCeiling.Value, (double)lookaheadRelease.Value, (double)lookaheadTime.Value,
+            lookaheadTruePeak.Checked);
+
     private ParametricEqualizerSettings SnapshotEqualizer()
     {
         var selected = SelectedFilter;
@@ -390,7 +416,7 @@ internal sealed class AdvancedPreviewPanel : UserControl
     // Importa um preset do Equalizer APO/Peace ou do AutoEQ. Arquivo ilegível ou recusado e cancelamento não
     // mudam nada; ao confirmar, só os filtros e a pré-amplificação são substituídos. O liga/desliga do
     // equalizador, o compressor, o limitador, a imagem estéreo, a largura, os graves mono, o delay, o
-    // reverb, o virtual bass e a normalização continuam como estavam: importar não liga efeito algum.
+    // reverb, o virtual bass, a normalização e o limitador com antecipação continuam como estavam: importar não liga efeito algum.
     private void ImportPreset()
     {
         if (choosePresetFile() is not { } path) return;
@@ -425,7 +451,7 @@ internal sealed class AdvancedPreviewPanel : UserControl
         var (current, compressorSettings, limiterSettings) = Snapshot();
         LoadPreferences(new AdvancedEffectsPreferences(result.CreateSettings(current.Enabled), compressorSettings,
             limiterSettings, SnapshotStereoImage(), SnapshotStereoWidth(), SnapshotStereoBassMono(), SnapshotDelay(),
-            SnapshotReverb(), SnapshotVirtualBass(), SnapshotLoudness()));
+            SnapshotReverb(), SnapshotVirtualBass(), SnapshotLoudness(), SnapshotLookaheadCeiling()));
         importStatus.Text = StudioStrings.Format("AdvancedPreview.ImportDone", result.Filters.Count);
         NotifySettingsChanged();
     }

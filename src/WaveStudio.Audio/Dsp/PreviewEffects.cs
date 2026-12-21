@@ -15,8 +15,8 @@ internal sealed record PreviewEffectsSettings(ParametricEqualizerSettings Equali
         HasLookaheadCeiling;
 
     // O teto com lookahead ligado sempre atrasa a saída (o lookahead mínimo, 0,5 ms, ainda é mais de
-    // um quadro) e segura o pico, por isso basta o Enabled. Os caminhos de reprodução ainda o recusam:
-    // ver a limitação no comentário de `PreviewEffects`.
+    // um quadro) e segura o pico, por isso basta o Enabled. Quem reproduz compensa o atraso: ver o comentário de
+    // `PreviewEffects`.
     internal bool HasLookaheadCeiling => LookaheadCeiling is { Enabled: true };
 
     // O virtual bass ligado sempre soma harmônicos (a intensidade mínima, −24 dB, ainda é diferente de
@@ -66,11 +66,10 @@ internal sealed record PreviewEffectsSettings(ParametricEqualizerSettings Equali
 // Teto com lookahead (EFX-I18): última etapa, depois do nível e do limitador, para que o teto valha
 // sobre o que de fato sai, inclusive com o nível digital; ligado, toda amostra de saída fica dentro de
 // ±teto (garantia do `PlaybackLookaheadLimiter`). Ele atrasa a saída de `LatencyFrames` quadros (os
-// primeiros saem em silêncio) e, por isso, ainda não é ligado a nenhum caminho de reprodução: a prévia
-// (`BoundedTestAudio`) e a reprodução ao vivo (`LivePlaybackEffects`) recusam ajustes com ele ligado
-// até existir a compensação de latência — completar o fim do clipe na prévia e alinhar as duas
-// cadeias no fade ao vivo, que hoje somaria sinais com atrasos diferentes. Sem ele, `LatencyFrames`
-// é 0 e nada muda.
+// primeiros saem em silêncio), e cada caminho de reprodução cuida disso (EFX-I19): a prévia
+// (`BoundedTestAudio`) descarta esse início e completa o fim do clipe; a reprodução ao vivo
+// (`LivePlaybackEffects`) prepara a cadeia nova antes do fade e, com o teto ligado, sai atrasada desses
+// quadros. Sem ele, `LatencyFrames` é 0 e nada muda.
 internal sealed class PreviewEffects
 {
     private readonly ParametricEqualizer? equalizer;

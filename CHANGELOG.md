@@ -2,6 +2,12 @@
 
 ## Em desenvolvimento
 
+### Limitador com antecipação: latência compensada, controles e preferência (EFX-I19)
+
+- [PR #175](https://github.com/Wave-Universal-Studio/main/pull/175): O limitador com antecipação (teto com lookahead) sai do núcleo e chega ao app. Na prévia, os `LatencyFrames` quadros iniciais em silêncio são descartados e o fim é completado: a reprodução tem a duração do clipe, alinhada, e o último quadro é ouvido. Ao vivo, a cadeia nova recebe esses quadros antes do fade, enquanto só a antiga é ouvida; com o mesmo atraso nas duas, o fade soma sinais alinhados. Controles na seção Dinâmica em pt-BR, en-US e es-ES e campo opcional `advancedEffects.lookaheadCeiling` no esquema 8 e no perfil portátil 1. Os quadros atenuados por ele entram na contagem do limitador mostrada no teste.
+- 33 casos comuns a mais. Execução local no Windows do proprietário (SDK 10.0.404, sem dispositivo de áudio): Debug e Release 2.435/0, dez Explicit excluídos, 0 avisos. CI no SHA final: ver a PR.
+- Limitações: Ao vivo, o som sai atrasado pelo tempo de antecipação (0,5–20 ms, mais 24 quadros com pico real); ligar, desligar ou mudar esse tempo desloca o som por um instante, misturado pelo fade de 5 ms. Alinhar também essa troca exigiria atrasar sempre toda a reprodução. Sem escuta com fones.
+
 ### Documentação alinhada ao estado de 21/12/2026
 
 - README, CHAT_CONTINUITY, AGENTS, CLAUDE, AI_COLLABORATION, NEXT_TASK, PROJECT_STATUS, EQ_PREVIEW e IMPLEMENTATION_PLAN passam a refletir a `main` até a PR #173. Os guias de retomada ainda mandavam recuperar a PR #30, integrada em 04/12, e o README ainda mostrava a base de 07/12.

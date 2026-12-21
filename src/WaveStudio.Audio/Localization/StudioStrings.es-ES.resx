@@ -1682,6 +1682,24 @@ Salida: {2}{3}</value>
   <data name="AdvancedPreview.LoudnessNote" xml:space="preserve">
     <value>La normalización mide la loudness integrada (BS.1770) y solo empieza a ajustar tras unos 3 s de sonido; cada reproducción reinicia la medida, así que un clip corto puede terminar sin ajuste. Su propio techo queda siempre activo.</value>
   </data>
+  <data name="AdvancedPreview.EnableLookahead" xml:space="preserve">
+    <value>Limitador con anticipación</value>
+  </data>
+  <data name="AdvancedPreview.LookaheadTime" xml:space="preserve">
+    <value>Anticipación (ms)</value>
+  </data>
+  <data name="AdvancedPreview.LookaheadCeiling" xml:space="preserve">
+    <value>Techo con anticipación (dB)</value>
+  </data>
+  <data name="AdvancedPreview.LookaheadRelease" xml:space="preserve">
+    <value>Relajación con anticipación (ms)</value>
+  </data>
+  <data name="AdvancedPreview.LookaheadTruePeak" xml:space="preserve">
+    <value>Detectar picos reales entre muestras</value>
+  </data>
+  <data name="AdvancedPreview.LookaheadNote" xml:space="preserve">
+    <value>El limitador con anticipación empieza a bajar el volumen antes de que llegue el pico y, al final de la cadena, mantiene la salida dentro del techo. En la reproducción Personal, el sonido sale retrasado por el tiempo de anticipación; activarlo, desactivarlo o cambiar ese tiempo desplaza el sonido un instante. En la prueba grabada, el retraso se compensa.</value>
+  </data>
   <data name="AdvancedPreview.Peak" xml:space="preserve">
     <value>Campana</value>
   </data>

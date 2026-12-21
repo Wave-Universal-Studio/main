@@ -1,5 +1,18 @@
 # Wave Studio — revisão técnica
 
+## 21/12/2026 — latência do limitador com antecipação, controles e preferência (EFX-I19), [PR #175](https://github.com/Wave-Universal-Studio/main/pull/175) (Claude, sessão local)
+
+Revisão do próprio diff (mesmo agente que implementou; sem revisor independente). Escopo: `BoundedTestAudio.ClipProvider`, `LivePlaybackEffects`, `LookaheadCeilingPreferences`, validação do esquema 8 e do perfil portátil, painel avançado e testes.
+
+- **Sem o limitador ligado:** `LatencyFrames` é 0, não há bloco de preparo na prévia nem espera antes do fade ao vivo; os testes anteriores dos dois caminhos passam sem alteração.
+- **Prévia:** saída igual ao clipe, bit a bit, para sinal abaixo do teto, em float e PCM de 16 bits, mono e estéreo, com leituras de tamanhos diferentes e com clipe mais curto que o atraso; acima do teto, igual ao limitador sozinho deslocado, até o último quadro. A cadeia de voz continua antes dos efeitos e só recebe quadros do clipe. O bloco de preparo é alocado na criação.
+- **Ao vivo:** durante o preparo sai só a cadeia antiga; não há silêncio inicial. Uma edição nesse intervalo fica pendente e entra depois do fade. Trocar outro ajuste com o limitador ligado mantém o sinal alinhado (diferença até 1e-6). Nada novo é alocado no `Process`.
+- **Recusas retiradas:** os dois testes que exigiam a recusa da EFX-I18 foram substituídos pelos testes da compensação; a recusa era o comportamento provisório até esta entrega.
+- **Preferências:** omitidas no padrão, todos os campos obrigatórios quando presentes, faixas validadas mesmo desligadas; esquemas anteriores recusam o campo.
+- **Limites:** Ao vivo, o som sai atrasado pelo tempo de antecipação (0,5–20 ms, mais 24 quadros com pico real); ligar, desligar ou mudar esse tempo desloca o som por um instante, misturado pelo fade de 5 ms. Alinhar também essa troca exigiria atrasar sempre toda a reprodução. Sem escuta com fones.
+
+Execução local no Windows do proprietário (SDK 10.0.404, sem dispositivo de áudio): Debug e Release 2.435/0, dez Explicit excluídos, 0 avisos. CI no SHA final: ver a PR. Os testes novos foram vistos falhando antes do código.
+
 ## 13/12/2026, 07h50 UTC — teto com lookahead na cadeia de efeitos avançados (EFX-I18), [PR #172](https://github.com/Wave-Universal-Studio/main/pull/172) (Claude, nuvem)
 
 Revisão adversarial do próprio diff (mesmo agente que implementou; sem revisor independente nesta sessão). Escopo: `LookaheadCeilingSettings`, o parâmetro `LookaheadCeiling` de `PreviewEffectsSettings`, a etapa nova de `PreviewEffects`, as recusas em `BoundedTestAudio.ClipProvider` e `LivePlaybackEffects.Publish` e `PreviewLookaheadCeilingTests`. O `PlaybackLookaheadLimiter` não muda (só o comentário).

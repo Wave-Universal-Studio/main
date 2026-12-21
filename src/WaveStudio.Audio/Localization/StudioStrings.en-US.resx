@@ -1682,6 +1682,24 @@ Output: {2}{3}</value>
   <data name="AdvancedPreview.LoudnessNote" xml:space="preserve">
     <value>Normalization measures integrated loudness (BS.1770) and only starts adjusting after about 3 s of sound; each playback restarts the measurement, so a short clip may end without any adjustment. Its own ceiling is always on.</value>
   </data>
+  <data name="AdvancedPreview.EnableLookahead" xml:space="preserve">
+    <value>Look-ahead limiter</value>
+  </data>
+  <data name="AdvancedPreview.LookaheadTime" xml:space="preserve">
+    <value>Look-ahead (ms)</value>
+  </data>
+  <data name="AdvancedPreview.LookaheadCeiling" xml:space="preserve">
+    <value>Look-ahead ceiling (dB)</value>
+  </data>
+  <data name="AdvancedPreview.LookaheadRelease" xml:space="preserve">
+    <value>Look-ahead release (ms)</value>
+  </data>
+  <data name="AdvancedPreview.LookaheadTruePeak" xml:space="preserve">
+    <value>Detect true peaks between samples</value>
+  </data>
+  <data name="AdvancedPreview.LookaheadNote" xml:space="preserve">
+    <value>The look-ahead limiter starts lowering the volume before the peak arrives and, last in the chain, keeps the output within the ceiling. In Personal playback, sound comes out delayed by the look-ahead time; turning it on or off or changing that time briefly shifts the sound. In the recorded test, the delay is compensated.</value>
+  </data>
   <data name="AdvancedPreview.Peak" xml:space="preserve">
     <value>Bell</value>
   </data>

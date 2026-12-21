@@ -103,10 +103,16 @@ internal sealed class BoundedTestAudio : IDisposable
         private readonly PreviewEffects? effects;
         private readonly MicrophoneVoiceChain? voice;
         private readonly float[]? voiceBlock;
+        // Atraso dos efeitos (teto com lookahead, EFX-I19). Na primeira leitura, os quadros iniciais do clipe
+        // entram na cadeia e o silêncio que sai é descartado neste bloco; no fim, a entrada é completada com
+        // silêncio. A reprodução fica alinhada com o clipe, com a mesma duração, e o final é ouvido.
+        private readonly byte[] warmUp = [];
+        private bool warmedUp;
         private long limited;
         private int position;
         public long LimitedSamples => Volatile.Read(ref limited);
-        public long LimiterFrames => (effects?.LimiterFrames ?? 0) + (voice?.LimitedFrames ?? 0);
+        public long LimiterFrames => (effects?.LimiterFrames ?? 0) + (effects?.LookaheadCeilingFrames ?? 0) +
+            (voice?.LimitedFrames ?? 0);
         public long SanitizedSamples => (voice?.SanitizedSamples ?? 0) +
             (equalizer?.SanitizedSamples ?? effects?.SanitizedSamples ?? 0);
         public WaveFormat WaveFormat => clip.Format;
@@ -126,10 +132,8 @@ internal sealed class BoundedTestAudio : IDisposable
             if (advanced?.Enabled == true)
             {
                 if (equalizer is not null) throw new ArgumentException(StudioStrings.Get("AdvancedPreview.OneEqualizer"), nameof(advanced));
-                // O teto com lookahead (EFX-I18) atrasa a saída e o fim do clipe não seria ouvido; até existir
-                // a compensação de latência na prévia, a cadeia com ele ligado é recusada (nenhuma tela o liga).
-                if (advanced.HasLookaheadCeiling) throw new ArgumentException(null, nameof(advanced));
                 effects = new(clip.Format.SampleRate, clip.Format.Channels, advanced);
+                warmUp = new byte[effects.LatencyFrames * clip.Format.BlockAlign];
             }
         }
         public int Read(Span<byte> buffer)
@@ -138,8 +142,16 @@ internal sealed class BoundedTestAudio : IDisposable
             int size = Math.Min(buffer.Length, Math.Max(0, clip.Length - position));
             size -= size % WaveFormat.BlockAlign;
             var destination = buffer[..size];
-            clip.samples.AsSpan(position, size).CopyTo(destination);
-            if (voice is not null) ApplyVoiceChain(destination, voice, voiceBlock!);
+            if (!warmedUp && size > 0)
+            {
+                warmedUp = true;
+                if (warmUp.Length > 0)
+                {
+                    ReadClip(warmUp, 0);
+                    ApplyEffects(warmUp, effects!);
+                }
+            }
+            ReadClip(destination, position + warmUp.Length);
             if (effects is not null) ApplyEffects(destination, effects);
             else if (WaveFormat.Encoding == WaveFormatEncoding.IeeeFloat)
             {
@@ -168,6 +180,18 @@ internal sealed class BoundedTestAudio : IDisposable
             // A invalidação durante uma leitura também suprime o pacote já copiado.
             if (!isCurrent()) { destination.Clear(); return 0; }
             return size;
+        }
+
+        // Copia o clipe a partir de source, já com a cadeia de voz, e completa com silêncio depois do fim.
+        private void ReadClip(Span<byte> destination, int source)
+        {
+            int available = Math.Clamp(clip.Length - source, 0, destination.Length);
+            if (available > 0)
+            {
+                clip.samples.AsSpan(source, available).CopyTo(destination);
+                if (voice is not null) ApplyVoiceChain(destination[..available], voice, voiceBlock!);
+            }
+            destination[available..].Clear();
         }
 
         // Converte o pacote em blocos limitados e preparados na criação, sem alocação durante a leitura.

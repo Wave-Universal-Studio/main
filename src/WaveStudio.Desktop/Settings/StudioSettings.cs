@@ -88,8 +88,8 @@ internal static partial class SettingsJson
         CheckDuplicateProperties(root);
         // Desde a v5 os efeitos avançados são gravados completos; a v5 continua validada antes de migrar.
         // A imagem estéreo (F10-I8), a largura estéreo e os graves mono (F10-I10), o delay e o reverb
-        // (EFX-I15), o virtual bass e a normalização de loudness (EFX-I17) são campos opcionais só da versão
-        // atual: as anteriores nunca os gravaram.
+        // (EFX-I15), o virtual bass e a normalização de loudness (EFX-I17) e o limitador com antecipação
+        // (EFX-I19) são campos opcionais só da versão atual: as anteriores nunca os gravaram.
         if (number >= 5) ValidateAdvancedEffectsShape(root, allowOptionalFields: number == StudioSettings.CurrentVersion);
         if (number < StudioSettings.CurrentVersion)
         {
@@ -248,6 +248,10 @@ internal static partial class SettingsJson
         if (effects.TryGetProperty("loudness", out var loudness) && (!allowOptionalFields ||
                 !HasFields(loudness, "enabled", "targetLufs", "maxBoostDb", "maxCutDb", "adjustDbPerSecond", "ceilingDb",
                     "releaseMs")))
+            throw new InvalidDataException(StudioStrings.Get("StudioSettings.InvalidAdvancedEffects"));
+        // E para o limitador com antecipação (EFX-I19).
+        if (effects.TryGetProperty("lookaheadCeiling", out var lookaheadCeiling) && (!allowOptionalFields ||
+                !HasFields(lookaheadCeiling, "enabled", "ceilingDb", "releaseMs", "lookaheadMs", "truePeakDetection")))
             throw new InvalidDataException(StudioStrings.Get("StudioSettings.InvalidAdvancedEffects"));
 
         static bool HasFields(JsonElement element, params string[] fields) =>
