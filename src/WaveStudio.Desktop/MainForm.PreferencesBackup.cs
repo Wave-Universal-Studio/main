@@ -117,7 +117,7 @@ internal sealed partial class MainForm
     private static string RestoreSummary(string path, StudioSettings restored) =>
         StudioStrings.Format("SettingsBackup.RestoreConfirm", Path.GetFileName(path), Environment.NewLine,
             SelectionText(restored.Playback), SelectionText(restored.Capture), restored.Endpoints.Length,
-            restored.Soundboard.Pads.Length);
+            restored.Soundboard.Pads.Count(pad => pad.FilePath is not null));
 
     private PreferencesBackupDialogs DefaultBackupDialogs() => new(ChooseExportFile, ChooseRestoreFile, message =>
         MessageBox.Show(this, message, StudioStrings.Get("SettingsBackup.RestoreTitle"), MessageBoxButtons.YesNo,

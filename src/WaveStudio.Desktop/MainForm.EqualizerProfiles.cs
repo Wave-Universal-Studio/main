@@ -10,6 +10,7 @@ internal sealed partial class MainForm
     private void InitializeEqualizerProfiles()
     {
         microphoneTest.BeginEqualizerLoad();
+        soundboard.BeginLoad();
         microphoneTest.Equalizer.PreferencesChanged += (values, preview, saveNow) =>
         {
             if (stopping || !settingsLoaded || recoveringPreferences) return;
@@ -42,6 +43,13 @@ internal sealed partial class MainForm
             }
             ScheduleEqualizerSave(saveNow: false);
         };
+        soundboard.PreferencesChanged += bank =>
+        {
+            if (stopping || !settingsLoaded || recoveringPreferences) return;
+            settings = settings with { Soundboard = bank };
+            equalizerSavePending = true;
+            ScheduleEqualizerSave(saveNow: false);
+        };
         equalizerSaveTimer.Tick += (_, _) => FlushEqualizerPreferences();
     }
 
@@ -53,6 +61,7 @@ internal sealed partial class MainForm
             microphoneTest.Equalizer.SetSaveStatus(StudioStrings.Get("MainForm.EqualizerProfiles.ArquivoProtegidoEstesAjustesNao"));
             microphoneTest.SetAdvancedSaveStatus(StudioStrings.Get("EqualizerPreviewPanel.ArquivoProtegidoAjustesDestaAbertura"));
             microphoneTest.SetVoiceChainSaveStatus(StudioStrings.Get("EqualizerPreviewPanel.ArquivoProtegidoAjustesDestaAbertura"));
+            soundboard.SetSaveStatus(StudioStrings.Get("EqualizerPreviewPanel.ArquivoProtegidoAjustesDestaAbertura"));
             return;
         }
 
@@ -61,6 +70,7 @@ internal sealed partial class MainForm
         microphoneTest.Equalizer.SetSaveStatus(pending);
         microphoneTest.SetAdvancedSaveStatus(pending);
         microphoneTest.SetVoiceChainSaveStatus(pending);
+        soundboard.SetSaveStatus(pending);
         if (microphoneTest.Equalizer.IsAdjusting) return;
         if (saveNow) FlushEqualizerPreferences();
         else equalizerSaveTimer.Start();
@@ -71,6 +81,7 @@ internal sealed partial class MainForm
         microphoneTest.Equalizer.LoadPreferences(settings.Equalizer, store.CanSave, settings.EqualizerPreview);
         microphoneTest.LoadAdvancedPreferences(settings.AdvancedEffects, store.CanSave);
         microphoneTest.LoadVoiceChainPreferences(settings.MicrophoneVoiceChain, store.CanSave);
+        soundboard.LoadPreferences(settings.Soundboard, store.CanSave);
         ApplyPersonalPlaybackSettings();
     }
 
@@ -106,6 +117,7 @@ internal sealed partial class MainForm
             microphoneTest.Equalizer.SetSaveStatus(StudioStrings.Get("MainForm.EqualizerProfiles.NaoFoiPossivelSalvarO"));
             microphoneTest.SetAdvancedSaveStatus(StudioStrings.Get("EqualizerPreviewPanel.ArquivoProtegidoAjustesDestaAbertura"));
             microphoneTest.SetVoiceChainSaveStatus(StudioStrings.Get("EqualizerPreviewPanel.ArquivoProtegidoAjustesDestaAbertura"));
+            soundboard.SetSaveStatus(StudioStrings.Get("EqualizerPreviewPanel.ArquivoProtegidoAjustesDestaAbertura"));
             return;
         }
         equalizerSavePending = false;
@@ -121,6 +133,7 @@ internal sealed partial class MainForm
             microphoneTest.Equalizer.SetSaveStatus(failure);
             microphoneTest.SetAdvancedSaveStatus(failure);
             microphoneTest.SetVoiceChainSaveStatus(failure);
+            soundboard.SetSaveStatus(failure);
             return;
         }
 
@@ -132,5 +145,7 @@ internal sealed partial class MainForm
             ? "MainForm.EqualizerProfiles.AlteracoesAguardandoSalvamento" : "AdvancedPreview.SettingsSaved"));
         microphoneTest.SetVoiceChainSaveStatus(StudioStrings.Get(pending
             ? "MainForm.EqualizerProfiles.AlteracoesAguardandoSalvamento" : "MicrophoneVoiceChain.SettingsSaved"));
+        soundboard.SetSaveStatus(StudioStrings.Get(pending
+            ? "MainForm.EqualizerProfiles.AlteracoesAguardandoSalvamento" : "Soundboard.SettingsSaved"));
     }
 }

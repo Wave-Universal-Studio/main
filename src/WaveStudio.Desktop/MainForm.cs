@@ -11,6 +11,7 @@ internal sealed partial class MainForm : Form
     private readonly DeviceSelection selection = new();
     private readonly ApplicationMixerPanel mixer = new();
     private readonly MicrophoneTestPanel microphoneTest;
+    private readonly SoundboardPanel soundboard;
     private readonly ExternalRouteReadinessPanel routeReadiness;
     private readonly CancellationTokenSource lifetime = new();
     private readonly DevicePanel playback = new(StudioStrings.Get("MainForm.DispositivoDeReproducaoHeadset"));
@@ -39,7 +40,8 @@ internal sealed partial class MainForm : Form
         AudioWatchWorker? audioWatch = null, MicrophoneTestSession? microphoneSession = null,
         Func<WindowArea[]>? workAreas = null, TimeSpan? shutdownTimeout = null,
         SettingsLoadResult? initialSettings = null, System.Globalization.CultureInfo? windowsUiCulture = null,
-        PreferencesBackupDialogs? backupDialogs = null, PortableProfileDialogs? portableDialogs = null)
+        PreferencesBackupDialogs? backupDialogs = null, PortableProfileDialogs? portableDialogs = null,
+        WaveStudio.Audio.Soundboard.SoundboardSession? soundboardSession = null, SoundboardDialogs? soundboardDialogs = null)
     {
         this.initialSettings = initialSettings;
         this.backupDialogs = backupDialogs ?? DefaultBackupDialogs();
@@ -49,6 +51,7 @@ internal sealed partial class MainForm : Form
         if (closeTimeout <= TimeSpan.Zero || closeTimeout > TimeSpan.FromSeconds(30)) throw new ArgumentOutOfRangeException(nameof(shutdownTimeout));
         watch = audioWatch ?? new AudioWatchWorker();
         microphoneTest = new MicrophoneTestPanel(microphoneSession);
+        soundboard = new SoundboardPanel(soundboardSession, soundboardDialogs);
         routeReadiness = new ExternalRouteReadinessPanel(new ExternalRouteReadinessService());
         store = settingsStore ?? new SettingsStore(SettingsStore.DefaultPath);
         InitializeEqualizerProfiles();
@@ -105,7 +108,14 @@ internal sealed partial class MainForm : Form
         tabs.TabPages.Add(mixerPage);
         var microphoneTestPage = new TabPage(StudioStrings.Get("MainForm.TestarMicrofone"));
         microphoneTestPage.Controls.Add(microphoneTest);
-        tabs.TabPages.Add(microphoneTestPage);
+        // Soundboard fica em Microfone, como no mapa de navegação definido pelo proprietário.
+        var soundboardPage = new TabPage(StudioStrings.Get("Soundboard.Tab"));
+        soundboardPage.Controls.Add(soundboard);
+        var microphoneTabs = new TabControl { Dock = DockStyle.Fill };
+        microphoneTabs.TabPages.AddRange([microphoneTestPage, soundboardPage]);
+        var microphonePage = new TabPage(StudioStrings.Get("MainForm.MicrophoneTab"));
+        microphonePage.Controls.Add(microphoneTabs);
+        tabs.TabPages.Add(microphonePage);
         var routePage = new TabPage(ExternalRouteText.Tab) { AccessibleDescription = ExternalRouteText.Title };
         routePage.Controls.Add(routeReadiness);
         tabs.TabPages.Add(routePage);
@@ -125,7 +135,7 @@ internal sealed partial class MainForm : Form
         capture.DeviceSelected += device => SelectExplicit(device);
         followPlayback.CheckedChanged += (_, _) => ChangeFollowMode(EndpointDirection.Playback, followPlayback);
         followCapture.CheckedChanged += (_, _) => ChangeFollowMode(EndpointDirection.Capture, followCapture);
-        refresh.Click += (_, _) => { _ = microphoneTest.InvalidateAsync(); watch.Recover(); RequestRefresh(true); };
+        refresh.Click += (_, _) => { InvalidateAudioTests(); watch.Recover(); RequestRefresh(true); };
         playback.SavePreferenceRequested += () => RunPreferenceAction(() => SaveEndpointPreferenceAsync(EndpointDirection.Playback, playback));
         capture.SavePreferenceRequested += () => RunPreferenceAction(() => SaveEndpointPreferenceAsync(EndpointDirection.Capture, capture));
         playback.RestorePreferenceRequested += () => RunPreferenceAction(() => RestoreEndpointPreferenceAsync(EndpointDirection.Playback, playback));
@@ -153,9 +163,10 @@ internal sealed partial class MainForm : Form
         void UpdateMetering()
         {
             bool visible = !stopping && WindowState != FormWindowState.Minimized;
-            watch.EnableMetering(visible && (tabs.SelectedTab == devicesPage || tabs.SelectedTab == microphoneTestPage || tabs.SelectedTab == mixerPage),
+            bool testingMicrophone = tabs.SelectedTab == microphonePage && microphoneTabs.SelectedTab == microphoneTestPage;
+            watch.EnableMetering(visible && (tabs.SelectedTab == devicesPage || testingMicrophone || tabs.SelectedTab == mixerPage),
                 includeCapture: tabs.SelectedTab != mixerPage);
-            microphoneTest.EnableInputMeter(visible && tabs.SelectedTab == microphoneTestPage);
+            microphoneTest.EnableInputMeter(visible && testingMicrophone);
             if (!stopping && (!visible || tabs.SelectedTab != mixerPage)) mixer.RequestBalanceExit();
         }
         tabs.SelectedIndexChanged += (_, _) =>
@@ -165,10 +176,12 @@ internal sealed partial class MainForm : Form
             refresh.Visible = !showRoutes;
             UpdateMetering();
         };
+        microphoneTabs.SelectedIndexChanged += (_, _) => UpdateMetering();
         Resize += (_, _) => UpdateMetering();
         UpdateMetering();
         closeSteps = [
             new(StudioStrings.Get("MainForm.Microfone"), async () => await microphoneTest.StopAsync()),
+            new(StudioStrings.Get("Soundboard.Tab"), soundboard.StopAsync),
             new(StudioStrings.Get("MainForm.Inicializacao"), () => startupTask),
             new(StudioStrings.Get("MainForm.Preferencias"), async () => { await startupTask; await SaveWindowOnCloseAsync(); }),
             new(StudioStrings.Get("MainForm.Catalogo"), () => refreshTask),
@@ -219,15 +232,22 @@ internal sealed partial class MainForm : Form
         if (args.Mode is PowerModes.Suspend or PowerModes.Resume)
         {
             routeReadiness.RevokePersonalPlaybackOnDeviceChange();
-            _ = microphoneTest.InvalidateAsync();
+            InvalidateAudioTests();
         }
         if (args.Mode == PowerModes.Resume) watch.Recover();
+    }
+
+    // Interrompe o teste de microfone e o soundboard. Também chamado fora da thread da interface.
+    private void InvalidateAudioTests()
+    {
+        _ = microphoneTest.InvalidateAsync();
+        _ = soundboard.InvalidateAsync();
     }
 
     private void OnCatalogChanged(bool resetControls)
     {
         routeReadiness.RevokePersonalPlaybackOnDeviceChange();
-        if (resetControls) _ = microphoneTest.InvalidateAsync();
+        if (resetControls) InvalidateAudioTests();
         try
         {
             if (IsHandleCreated && !IsDisposed)
@@ -266,7 +286,7 @@ internal sealed partial class MainForm : Form
     private void ChangeFollowMode(EndpointDirection direction, CheckBox check)
     {
         if (!settingsLoaded || stopping || bindingFollow || recoveringPreferences) return;
-        _ = microphoneTest.InvalidateAsync();
+        InvalidateAudioTests();
         if (check.Checked) selection.FollowDefault(direction);
         else
         {
@@ -286,6 +306,7 @@ internal sealed partial class MainForm : Form
     private void UpdateWatchSelection(bool invalidateTest = false)
     {
         microphoneTest.SelectDevices(currentCapture, currentPlayback, invalidateTest);
+        soundboard.SelectOutput(currentPlayback, invalidateTest);
         watchSelection = watch.Select(currentPlayback?.State == EndpointState.Active ? currentPlayback.Id : null,
             currentCapture?.State == EndpointState.Active ? currentCapture.Id : null);
         microphoneTest.BindInputMeter(watchSelection);

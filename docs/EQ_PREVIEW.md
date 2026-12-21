@@ -2,7 +2,7 @@
 
 ## Equalizadores e dinâmica no teste de microfone
 
-1. Em **Testar microfone**, conclua a captura curta habitual. **Ouvir gravação** reproduz a amostra original no dispositivo de saída selecionado.
+1. Em **Microfone › Testar microfone**, conclua a captura curta habitual. **Ouvir gravação** reproduz a amostra original no dispositivo de saída selecionado.
 2. No equalizador, selecione **Básico (10 bandas)** ou **Avançado (31 bandas)**, ative o EQ e ajuste as bandas ou aplique **Neutro**, **Graves reforçados**, **Brilho** ou **Clareza vocal**. Use **Ouvir com EQ** para comparar. Cada modo guarda seus próprios ajustes, rascunho e perfis. Aplicar um preset altera o rascunho atual.
 3. Abra **Configurar efeitos avançados** e configure o EQ paramétrico com até 16 filtros e preamp, o compressor estéreo vinculado e/ou o limitador. **Ouvir com efeitos avançados** aplica esses ajustes ao mesmo trecho. A ação mantém o EQ gráfico fora da cadeia paramétrica e permite comparar com o original sem recapturar. Os efeitos avançados começam desligados na primeira abertura e recuperam os últimos ajustes nas seguintes.
 
@@ -55,7 +55,7 @@ Prévia local em 14/11/2026. Reutiliza captura curta, buffer, worker e reproduç
 
 ## Como comparar
 
-1. Com fones e volume baixo, selecione microfone/saída em Dispositivos. Em Testar microfone, grave uma frase e pare (limite de 10 s).
+1. Com fones e volume baixo, selecione microfone/saída em Dispositivos. Em Microfone › Testar microfone, grave uma frase e pare (limite de 10 s).
 2. Clique em Ouvir gravação: original sem EQ, com nível digital inicial de 20%.
 3. Pare, marque Ativar EQ e ajuste uma banda, por exemplo 1 kHz em −9 dB. Clique em Ouvir com EQ. Compare novamente com o original sem gravar outra vez.
 4. Use Zerar EQ e preamp para voltar às dez bandas em 0 dB/preamp 0. Desmarcar Ativar EQ faz bypass; o botão original continua disponível mesmo com ajustes de EQ.

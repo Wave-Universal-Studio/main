@@ -1,0 +1,208 @@
+using System.Globalization;
+using System.Runtime.InteropServices;
+using NAudio.Wave;
+using WaveStudio.Audio;
+using WaveStudio.Audio.Engine;
+using WaveStudio.Audio.Localization;
+using WaveStudio.Audio.Soundboard;
+using WaveStudio.Desktop;
+using WaveStudio.Desktop.Settings;
+using Xunit;
+
+namespace WaveStudio.Tests;
+
+// Primeira tela do soundboard (F8-I6). A saída é simulada e os sons são WAVs sintéticos temporários:
+// nenhum teste abre um dispositivo físico.
+[Collection("MainForm UI")]
+public sealed class SoundboardUiTests
+{
+    [Fact]
+    public Task ChosenSoundIsLoadedSavedAndPlaysOnlyOnClick() => OnPanel(async (panel, backend, dialogs, folder) =>
+    {
+        panel.SelectOutput(Output("saida"));
+        Assert.Equal(8, Pads(panel).Length);
+        Assert.All(Pads(panel), pad => Assert.False(pad.Enabled));
+        SoundboardPreferences? saved = null;
+        panel.PreferencesChanged += value => saved = value;
+
+        dialogs.File = WriteWav(folder, "Aplausos.wav");
+        Find<RadioButton>(panel, "Edit3").Checked = true;
+        Find<Button>(panel, "ChooseFile").PerformClick();
+        await PreferencesUiTests.PumpUntilAsync(() => Find<Button>(panel, "Pad3").Enabled);
+
+        Assert.Equal(3, saved!.Count); // Pads vazios depois do último usado não são gravados.
+        Assert.Equal("Aplausos", saved.Pads[2].Name);
+        Assert.Equal(dialogs.File, saved.Pads[2].FilePath);
+        Assert.Contains("Aplausos", Find<Button>(panel, "Pad3").Text);
+        Assert.Empty(backend.Opened);
+
+        Find<Button>(panel, "Pad3").PerformClick();
+        await PreferencesUiTests.PumpUntilAsync(() => backend.Opened.Count == 1 && backend.Opened[0].Started);
+        // -12 dB de volume geral sobre 0,5.
+        Assert.All(backend.Opened[0].Render(64), sample => Assert.Equal(.5 * Math.Pow(10, -12 / 20.0), sample, 4));
+        await PreferencesUiTests.PumpUntilAsync(() => Find<Button>(panel, "Pad3").Text.Contains(StudioStrings.Get("Soundboard.StatePlaying")));
+
+        Find<Button>(panel, "StopAll").PerformClick();
+        backend.Opened[0].Render(480);
+        Assert.All(backend.Opened[0].Render(64), sample => Assert.Equal(0, sample));
+
+        Find<Button>(panel, "RemoveFile").PerformClick();
+        Assert.False(Find<Button>(panel, "Pad3").Enabled);
+        Assert.Null(saved.Pads[2].FilePath);
+    });
+
+    [Fact]
+    public Task SavedBankLoadsWithoutNotifyingAndEditsReachThePreferences() => OnPanel(async (panel, backend, dialogs, folder) =>
+    {
+        int changes = 0;
+        panel.PreferencesChanged += _ => changes++;
+        var bank = new SoundboardPreferences([
+            new("Sirene", "#102030", SoundboardPlaybackMode.Loop, -6, 2, WriteWav(folder, "a.wav")),
+            new("Perdido", "#F0F0F0", SoundboardPlaybackMode.OneShot, 0, null, Path.Combine(folder, "nao-existe.wav"))]);
+        panel.LoadPreferences(bank, canSave: true);
+        await PreferencesUiTests.PumpUntilAsync(() => Find<Button>(panel, "Pad1").Enabled &&
+            Find<Button>(panel, "Pad2").Text.Contains(StudioStrings.Get("Soundboard.StateMissing")));
+        Assert.Equal(0, changes);
+        Assert.False(Find<Button>(panel, "Pad2").Enabled);
+        Assert.Empty(backend.Opened);
+        Assert.True(bank.SameAs(panel.CapturePreferences()));
+        Assert.Equal(Color.FromArgb(0x10, 0x20, 0x30).ToArgb(), Find<Button>(panel, "Pad1").BackColor.ToArgb());
+
+        Find<TextBox>(panel, "PadName").Text = "  Alarme ";
+        Find<ComboBox>(panel, "PadMode").SelectedIndex = (int)SoundboardPlaybackMode.Toggle;
+        Find<NumericUpDown>(panel, "PadVolume").Value = -9;
+        Find<NumericUpDown>(panel, "PadGroup").Value = 0;
+        // Apagar a última letra não pode comer o espaço que o usuário ainda vai completar.
+        Find<TextBox>(panel, "PadName").Text = "Alarme 1";
+        Find<TextBox>(panel, "PadName").Text = "Alarme ";
+        Assert.Equal("Alarme ", Find<TextBox>(panel, "PadName").Text);
+        dialogs.Color = Color.Red;
+        Find<Button>(panel, "PadColor").PerformClick();
+
+        var edited = panel.CapturePreferences().Pads[0];
+        Assert.True(new SoundboardPadPreferences("Alarme", "#FF0000", SoundboardPlaybackMode.Toggle, -9, null,
+            bank.Pads[0].FilePath).SameAs(edited));
+        Assert.True(bank.Pads[1].SameAs(panel.CapturePreferences().Pads[1]));
+        Assert.True(Find<Button>(panel, "Pad1").Enabled); // O som continua carregado.
+        Assert.Equal(7, changes);
+    });
+
+    [Fact]
+    public Task HoldPadPlaysOnlyWhileTheMouseButtonIsDown() => OnPanel(async (panel, backend, dialogs, folder) =>
+    {
+        panel.SelectOutput(Output("saida"));
+        panel.LoadPreferences(new([new("", "#102030", SoundboardPlaybackMode.Hold, 0, null, WriteWav(folder, "a.wav"))]), canSave: true);
+        var pad = Find<Button>(panel, "Pad1");
+        await PreferencesUiTests.PumpUntilAsync(() => pad.Enabled);
+
+        SendMessage(pad.Handle, 0x0201, 1, 0x00050005);
+        await PreferencesUiTests.PumpUntilAsync(() => backend.Opened.Count == 1 && backend.Opened[0].Started);
+        Assert.All(backend.Opened[0].Render(64), sample => Assert.NotEqual(0, sample));
+        SendMessage(pad.Handle, 0x0202, 0, 0x00050005);
+        await PreferencesUiTests.PumpUntilAsync(() => backend.Opened[0].Render(480)[^1] == 0);
+        Assert.Single(backend.Opened);
+    });
+
+    [Fact]
+    public Task RejectedPathKeepsThePadAndExplains() => OnPanel((panel, backend, dialogs, folder) =>
+    {
+        dialogs.File = @"\\servidor\sons\a.wav";
+        Find<Button>(panel, "ChooseFile").PerformClick();
+        Assert.Equal(0, panel.CapturePreferences().Count);
+        Assert.Equal(StudioStrings.Get("Soundboard.PathRejected"), Find<Label>(panel, "Status").Text);
+        return Task.CompletedTask;
+    });
+
+    [Theory]
+    [InlineData("pt-BR")]
+    [InlineData("en-US")]
+    [InlineData("es-ES")]
+    public Task ControlsFitTheMinimumWidth(string culture) => PreferencesUiTests.OnSta(async () =>
+    {
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture); // Vale só para a thread deste teste.
+        await using var session = new SoundboardSession(new FakeSoundboardBackend(), new TransportActivityGuard());
+        using var panel = new SoundboardPanel(session);
+        using var host = new Form { ClientSize = new Size(480, 900), ShowInTaskbar = false, Opacity = 0 };
+        host.Controls.Add(panel);
+        LayoutBatch.ShowWithSuspendedLayout(host, () => host.Show());
+        var area = panel.RectangleToScreen(panel.ClientRectangle);
+        area.Height = int.MaxValue / 2; // A altura rola; só a largura não pode transbordar.
+        foreach (var field in PreferencesUiTests.Descendants(panel).Where(item => item is ButtonBase or NumericUpDown or ComboBox or TextBox { Parent: not UpDownBase } or Label))
+        {
+            var bounds = field.RectangleToScreen(field.ClientRectangle);
+            Assert.True(area.Contains(bounds), LayoutOverflowDiagnostics.Message(field.Name + " " + field.Text, field, area, bounds));
+        }
+        await panel.StopAsync();
+    });
+
+    [Fact]
+    [Trait("Category", "WindowsIntegration")]
+    public Task MainWindowKeepsTheBankUnderMicrophoneAndSavesIt() => PreferencesUiTests.OnSta(async () =>
+    {
+        using var directory = new TemporarySettingsDirectory();
+        string sound = WriteWav(directory.Path, "Buzina.wav");
+        var backend = new FakeSoundboardBackend();
+        using (var form = new MainForm(new SettingsStore(directory.FilePath), _ => { },
+            microphoneSession: new MicrophoneTestSession(new MicrophoneTestTests.FakeBackend()),
+            soundboardSession: new SoundboardSession(backend, new TransportActivityGuard()),
+            soundboardDialogs: new(() => sound, _ => null)) { ShowInTaskbar = false, Opacity = 0 })
+        {
+            form.Show();
+            foreach (string key in new[] { "MainForm.MicrophoneTab", "Soundboard.Tab" })
+            {
+                var page = PreferencesUiTests.Descendants(form).OfType<TabPage>().Single(tab => tab.Text == StudioStrings.Get(key));
+                ((TabControl)page.Parent!).SelectedTab = page;
+            }
+            var panel = PreferencesUiTests.Descendants(form).OfType<SoundboardPanel>().Single();
+            // A tela fica bloqueada até as preferências serem carregadas.
+            await PreferencesUiTests.PumpUntilAsync(() => Find<Button>(panel, "ChooseFile").Enabled);
+            Find<Button>(panel, "ChooseFile").PerformClick();
+            await PreferencesUiTests.PumpUntilAsync(() => Find<Label>(panel, "SaveStatus").Text == StudioStrings.Get("Soundboard.SettingsSaved"));
+            form.Close();
+            await PreferencesUiTests.PumpUntilAsync(() => form.IsDisposed);
+        }
+        var loaded = await new SettingsStore(directory.FilePath).LoadAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(sound, Assert.Single(loaded.Settings.Soundboard.Pads).FilePath);
+        Assert.Empty(backend.Opened);
+    });
+
+    private sealed class Dialogs
+    {
+        public string? File;
+        public Color? Color;
+    }
+
+    private static Task OnPanel(Func<SoundboardPanel, FakeSoundboardBackend, Dialogs, string, Task> test) =>
+        PreferencesUiTests.OnSta(async () =>
+        {
+            using var directory = new TemporarySettingsDirectory();
+            var backend = new FakeSoundboardBackend();
+            var dialogs = new Dialogs();
+            using var panel = new SoundboardPanel(new SoundboardSession(backend, new TransportActivityGuard()),
+                new(() => dialogs.File, _ => dialogs.Color));
+            using var host = new Form { ClientSize = new Size(720, 800), ShowInTaskbar = false, Opacity = 0 };
+            host.Controls.Add(panel);
+            LayoutBatch.ShowWithSuspendedLayout(host, () => host.Show());
+            panel.LoadPreferences(new(), canSave: true);
+            try { await test(panel, backend, dialogs, directory.Path); }
+            finally { await panel.StopAsync(); }
+        });
+
+    private static Button[] Pads(Control panel) => PreferencesUiTests.Descendants(panel).OfType<Button>()
+        .Where(button => button.Name.Length > 3 && button.Name.StartsWith("Pad", StringComparison.Ordinal) && char.IsAsciiDigit(button.Name[3])).ToArray();
+    private static T Find<T>(Control panel, string name) where T : Control =>
+        PreferencesUiTests.Descendants(panel).OfType<T>().Single(control => control.Name == name);
+    private static DeviceSnapshot Output(string id) =>
+        new(id, "Fone", EndpointDirection.Playback, EndpointState.Active, true, false, null, null);
+
+    private static string WriteWav(string folder, string name)
+    {
+        string path = Path.Combine(folder, name);
+        using var writer = new WaveFileWriter(path, WaveFormat.CreateIeeeFloatWaveFormat(48000, 1));
+        for (int frame = 0; frame < 48000; frame++) writer.WriteSample(.5f);
+        return path;
+    }
+
+    [DllImport("user32.dll", EntryPoint = "SendMessageW")]
+    private static extern nint SendMessage(nint window, int message, nint wParam, nint lParam);
+}

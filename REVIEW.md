@@ -1,5 +1,20 @@
 # Wave Studio — revisão técnica
 
+## 21/12/2026 — primeira tela do soundboard (F8-I6), [PR #176](https://github.com/Wave-Universal-Studio/main/pull/176) (Claude, sessão local)
+
+Revisão do próprio diff (mesmo agente que implementou; sem revisor independente). Escopo: `SoundboardSession`, `SoundboardPanel`, integração em `MainForm` e testes.
+
+- **Threads:** o motor não é seguro entre threads; um lock curto serializa comandos e `Render`. Leitura e conversão de arquivos ficam fora dele. Só o worker MTA abre, inicia, para e descarta a saída. A troca de som passa por `SetPad`, com a rampa do motor.
+- **Destino:** cada disparo e cada fonte de áudio levam a revisão da saída; depois de uma troca, o provedor antigo entrega silêncio e os disparos na fila são descartados. Não há saída padrão nem substituta.
+- **Exclusão:** usa o mesmo controle do teste de microfone e do Personal. Com outro áudio ativo, o disparo é recusado com aviso; sem voz ativa por 2 s, a saída é liberada.
+- **Falhas:** erro ao abrir ou durante a reprodução é mostrado e permite nova tentativa. Liberação não confirmada em 3 s bloqueia novos disparos e retém os recursos.
+- **Memória:** um arquivo decodificado por vez e teto de 512 MB para o banco; o que passar disso fica sem som, com aviso no pad.
+- **Preferências:** esquema 8 sem mudança de formato. Pads vazios no fim não são gravados. O perfil portátil continua sem soundboard.
+- **Testes alterados:** três testes de navegação passam a abrir **Microfone** e a aba interna; as verificações não mudaram.
+- **Limites:** Só WAV e uma saída. Faltam MP3, atalhos de teclado, arrastar arquivos, pausa, corte/fades na tela, gravação rápida, outros destinos (chat, microfone, transmissão) e o acesso pelo Mixer. O volume geral não é gravado. Divide a saída com o teste de microfone e o monitor Personal: um de cada vez. Saída simulada nos testes; nenhum som foi ouvido em dispositivo real, e a latência do clique (buffer de 200 ms) não foi medida.
+
+Execução local no Windows do proprietário (SDK 10.0.404, sem dispositivo de áudio): Debug e Release 2.453/0, dez Explicit excluídos, 0 avisos. CI no SHA final: ver a PR. Os testes novos foram vistos falhando antes do código; a tela foi conferida em imagem em pt-BR (720 px) e es-ES (480 px).
+
 ## 21/12/2026 — latência do limitador com antecipação, controles e preferência (EFX-I19), [PR #175](https://github.com/Wave-Universal-Studio/main/pull/175) (Claude, sessão local)
 
 Revisão do próprio diff (mesmo agente que implementou; sem revisor independente). Escopo: `BoundedTestAudio.ClipProvider`, `LivePlaybackEffects`, `LookaheadCeilingPreferences`, validação do esquema 8 e do perfil portátil, painel avançado e testes.
