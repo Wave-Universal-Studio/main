@@ -2237,6 +2237,9 @@ Salida: {2}{3}</value>
   <data name="Soundboard.StatePaused" xml:space="preserve">
     <value>En pausa</value>
   </data>
+  <data name="Soundboard.KeysHint" xml:space="preserve">
+    <value>En esta pantalla: F1 a F12 reproducen los pads 1 a 12 y Esc detiene todo. Los pads "mientras se mantiene" solo con su botón.</value>
+  </data>
   <data name="Soundboard.StopAll" xml:space="preserve">
     <value>Detener todo</value>
   </data>

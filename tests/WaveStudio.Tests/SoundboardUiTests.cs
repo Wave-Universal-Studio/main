@@ -126,6 +126,33 @@ public sealed class SoundboardUiTests
     });
 
     [Fact]
+    public Task FunctionKeysPlayPadsAndEscapeStopsAll() => OnPanel(async (panel, backend, dialogs, folder) =>
+    {
+        panel.SelectOutput(Output("saida"));
+        panel.LoadPreferences(new([EmptyBankPad(),
+            new("", "#102030", SoundboardPlaybackMode.Loop, 0, null, WriteWav(folder, "a.wav"))]), canSave: true);
+        var pad = Find<Button>(panel, "Pad2");
+        await PreferencesUiTests.PumpUntilAsync(() => pad.Enabled);
+
+        Assert.True(Key(panel, Keys.F1)); // Pad vazio: a tecla é consumida e nada toca.
+        Assert.True(Key(panel, Keys.F2, repeated: true)); // Repetição automática não dispara.
+        Assert.Empty(backend.Opened);
+        Assert.True(Key(panel, Keys.F2));
+        await PreferencesUiTests.PumpUntilAsync(() => pad.Text.Contains(StudioStrings.Get("Soundboard.StatePlaying")));
+
+        Assert.True(Key(panel, Keys.Escape));
+        backend.Opened[0].Render(480);
+        Assert.All(backend.Opened[0].Render(64), sample => Assert.Equal(0, sample));
+
+        static bool Key(SoundboardPanel panel, Keys key, bool repeated = false)
+        {
+            var message = new Message { Msg = 0x0100, LParam = repeated ? 0x40000000 : 0 };
+            return (bool)typeof(SoundboardPanel).GetMethod("ProcessCmdKey",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(panel, [message, key])!;
+        }
+    });
+
+    [Fact]
     public Task RejectedPathKeepsThePadAndExplains() => OnPanel((panel, backend, dialogs, folder) =>
     {
         dialogs.File = @"\\servidor\sons\a.wav";
