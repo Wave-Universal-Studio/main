@@ -70,6 +70,7 @@ internal sealed class SoundboardPanel : UserControl
         mode.DropDownWidth = Math.Max(mode.Width, mode.Items.Cast<string>().Max(item => TextRenderer.MeasureText(item, Font).Width) + 24);
         void Add(Control control) => layout.Controls.Add(control, 0, layout.RowCount++);
         Add(Hint("Soundboard.Hint"));
+        Add(Hint("Soundboard.KeysHint"));
         Add(output);
         Add(Row(pause, stopAll, addPads));
         Add(Row(Caption("Soundboard.Master"), master));
@@ -115,6 +116,29 @@ internal sealed class SoundboardPanel : UserControl
             LoadAllSounds();
         };
         ShowState();
+    }
+
+    // Com o foco nesta tela, F1 a F12 disparam os pads 1 a 12 e Esc para tudo. Não são atalhos globais.
+    // Pads "enquanto segura" ficam de fora: aqui não chega a soltura da tecla.
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        bool repeated = (msg.LParam.ToInt64() & 0x40000000) != 0; // A tecla já estava pressionada.
+        if (!stopped && Enabled)
+        {
+            if (keyData == Keys.Escape && !mode.DroppedDown)
+            {
+                session.StopAll();
+                ShowState();
+                return true;
+            }
+            if (keyData is >= Keys.F1 and <= Keys.F12)
+            {
+                int index = keyData - Keys.F1;
+                if (!repeated && clips[index] is not null && pads[index].Mode != SoundboardPlaybackMode.Hold) Press(index);
+                return true;
+            }
+        }
+        return base.ProcessCmdKey(ref msg, keyData);
     }
 
     internal void BeginLoad() => Enabled = false;
