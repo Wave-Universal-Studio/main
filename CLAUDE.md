@@ -1,5 +1,7 @@
 # Wave Studio — instruções do Claude
 
+> **01/01/2027:** comece pelo "Guia rápido para outras IAs" em [CHAT_CONTINUITY.md](CHAT_CONTINUITY.md), seção 0. Ele tem o estado mais recente, o mapa do código e a fila de tarefas.
+
 Este arquivo é a entrada do Claude Code. As mesmas regras valem para ChatGPT, Codex e outros agentes quando delegados pelo proprietário. Repositório público oficial: Wave-Universal-Studio/main. Produto: central universal de áudio para Windows, não apenas jogos.
 
 ## Leitura obrigatória antes de qualquer mudança

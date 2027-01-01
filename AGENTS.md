@@ -1,5 +1,7 @@
 # Wave Studio — instruções para agentes de código
 
+> **01/01/2027:** comece pelo "Guia rápido para outras IAs" em [CHAT_CONTINUITY.md](CHAT_CONTINUITY.md), seção 0. Ele tem o estado mais recente, o mapa do código e a fila de tarefas.
+
 
 ## Retomada vigente — 21/12/2026
 

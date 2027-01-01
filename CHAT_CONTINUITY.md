@@ -6,6 +6,55 @@ Criado em 18/11/2026 na transição do WaveStudio P1. O histórico integral de c
 
 ## 0. Retomada obrigatória — passagem de 02/12/2026 após limite do Codex
 
+### Guia rápido para outras IAs — 01/01/2027 (comece aqui)
+
+**F8-I8, pausar e retomar no soundboard** ([PR #179](https://github.com/Wave-Universal-Studio/main/pull/179), 01/01/2027, Claude em sessão de chat, Linux sem .NET). O botão **Pausar/Retomar** age no pad escolhido em **Editar**; pads do modo "enquanto segura" não pausam. Um pad pausado mantém a saída aberta: o teste de microfone segue ocupado até retomar e o som terminar, ou até **Parar tudo**. [CI 53210149281](https://github.com/Wave-Universal-Studio/main/actions/runs/53210149281) do commit de código: Debug e Release 2.459/0, 10 Explicit excluídos, 0 avisos. Saída simulada; nada foi ouvido em dispositivo real. Este guia rápido prevalece sobre a tabela de 21/12 abaixo no que ela diz sobre pausa, último código e contagem de testes.
+
+**Primeiros 5 passos**
+1. Ler [AGENTS](AGENTS.md), este guia e [NEXT_TASK](NEXT_TASK.md).
+2. Conferir o estado real: HEAD da `main`, PRs abertas e runs do CI. Documentos podem estar atrasados.
+3. Há automação agendada do proprietário trabalhando neste repositório: não duplicar escopo de PR em rascunho nem de branch recente.
+4. Branch própria, PR pequena, CI verde em Debug **e** Release no SHA final, depois squash.
+5. Atualizar NEXT_TASK, PROJECT_STATUS, CHANGELOG, este guia e o README.
+
+**Mapa do código**
+
+| Onde | O que há |
+| --- | --- |
+| `src/WaveStudio.Audio` | Dispositivos, sessões, volume, teste de microfone, rotas |
+| `src/WaveStudio.Audio/Dsp` | Equalizadores, dinâmica, efeitos de reprodução, cadeia de microfone, efeitos de voz, surround |
+| `src/WaveStudio.Audio/Engine` | Motor WASAPI, barramentos, relógios e guarda de atividade |
+| `src/WaveStudio.Audio/Soundboard` | `SoundboardEngine` (mistura), `SoundboardSession` (saída), `SoundboardPad`, leitura de WAV, edição e reamostragem |
+| `src/WaveStudio.Audio/Localization` | `StudioStrings.resx` (pt-BR), `.en-US.resx`, `.es-ES.resx` |
+| `src/WaveStudio.Desktop` | Telas WinForms (`MainForm*`, painéis) |
+| `src/WaveStudio.Desktop/Settings` | Preferências (esquema 8), backup e perfil portátil (formato 1) |
+| `tests/WaveStudio.Tests` | xUnit v3; saídas simuladas e PCM sintético |
+
+**Validação**
+- SDK em `global.json` (10.0.404). Comandos completos em [AI_COLLABORATION](docs/AI_COLLABORATION.md).
+- Ambiente Linux na nuvem: sem .NET e, nesta sessão, sem acesso ao NuGet. A validação é o CI `Testes Windows x64` (roda em PR para `main` ou por `workflow_dispatch`).
+- GraphQL do GitHub não funcionou nesta sessão; usar REST: `gh api repos/Wave-Universal-Studio/main/actions/runs?branch=<branch>`.
+- Contagem de referência: 2.459 aprovados por configuração, 10 Explicit excluídos.
+
+**Cuidados que evitam CI vermelho**
+- Avisos são erros (`-warnaserror`).
+- Texto novo de tela entra nos três `.resx`.
+- Controle novo precisa caber na largura mínima nos três idiomas (há testes de UI para isso).
+- Testes de interface usam a coleção `MainForm UI` e `PreferencesUiTests.OnSta`/`PumpUntilAsync`.
+- Pacote novo altera `packages.lock.json`; o restore é `--locked-mode`.
+
+**Fila sugerida sem o PC do proprietário**
+
+| Prioridade | Item | Ponto de partida |
+| --- | --- | --- |
+| 1 | Atalhos de teclado do soundboard | `SoundboardPanel.cs`, `Settings/SoundboardPreferences.cs` (campo opcional, manter leitura do esquema 8) |
+| 2 | Acesso ao soundboard pelo Mixer | `ApplicationMixerPanel*.cs`, `MainForm.cs` |
+| 3 | Corte e fades na tela | `SoundboardClipEditing.cs` já existe |
+| 4 | MP3 | Escolher decodificador e conferir licença e lock file |
+| 5 | Telas dos efeitos de voz e surround | Núcleos em `Dsp/Voice*.cs`, `SurroundDownmixer.cs`, `SpeakerShifter.cs` |
+
+**Só no PC do proprietário:** escutar soundboard e efeitos com fones, conferir telas nos três idiomas e tratar o trabalho não commitado descrito abaixo.
+
 ### Estado vigente — 21/12/2026 (ler primeiro)
 
 | Item | Estado conferido no GitHub e no PC em 21/12/2026 |

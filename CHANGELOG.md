@@ -2,6 +2,12 @@
 
 ## Em desenvolvimento
 
+### Pausar e retomar no soundboard (F8-I8)
+
+- [PR #179](https://github.com/Wave-Universal-Studio/main/pull/179): botão **Pausar/Retomar** para o pad escolhido, com o estado "Pausado" no pad, em pt-BR, en-US e es-ES. Pads "enquanto segura" não pausam.
+- 2 casos comuns a mais. [CI 53210149281](https://github.com/Wave-Universal-Studio/main/actions/runs/53210149281): Debug e Release 2.459/0, 10 Explicit excluídos, 0 avisos.
+- Limitações: pausa mantém a saída ocupada; sem escuta em dispositivo real.
+
 ### Arrastar arquivos para o soundboard (F8-I7)
 
 - [PR #177](https://github.com/Wave-Universal-Studio/main/pull/177): Arrastar arquivos WAV para os pads do soundboard. O primeiro arquivo solto num pad troca o som dele; os seguintes ocupam, em ordem, os próximos pads vazios, sem substituir pads que já têm som, e a grade cresce até 64. Outros formatos são ignorados com aviso, e o que não couber é contado. Soltar arquivos nunca toca som. A célula inteira do pad aceita o arquivo, mesmo quando o botão está desabilitado por estar sem som.
