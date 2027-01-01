@@ -8,56 +8,107 @@ Criado em 18/11/2026 na transição do WaveStudio P1. O histórico integral de c
 
 ### Guia rápido para outras IAs — 01/01/2027 (comece aqui)
 
-**F8-I8, pausar e retomar no soundboard** ([PR #179](https://github.com/Wave-Universal-Studio/main/pull/179), 01/01/2027, Claude em sessão de chat, Linux sem .NET). O botão **Pausar/Retomar** age no pad escolhido em **Editar**; pads do modo "enquanto segura" não pausam. Um pad pausado mantém a saída aberta: o teste de microfone segue ocupado até retomar e o som terminar, ou até **Parar tudo**. [CI 53210149281](https://github.com/Wave-Universal-Studio/main/actions/runs/53210149281) do commit de código: Debug e Release 2.459/0, 10 Explicit excluídos, 0 avisos. Saída simulada; nada foi ouvido em dispositivo real. Este guia rápido prevalece sobre a tabela de 21/12 abaixo no que ela diz sobre pausa, último código e contagem de testes.
+Passagem escrita para uma IA que nunca viu o projeto. No que divergir de registros mais antigos deste arquivo, vale este guia; o HEAD e o CI reais valem mais que qualquer texto.
 
-**F8-I9, teclas no soundboard** ([PR #180](https://github.com/Wave-Universal-Studio/main/pull/180), 01/01/2027): com o foco na tela, F1 a F12 disparam os pads 1 a 12 e Esc para tudo. Não são atalhos globais nem configuráveis, e pads "enquanto segura" ficam de fora. Contagem e CI do SHA final: ver a PR.
+#### 1. O projeto em um minuto
 
-**Primeiros 5 passos**
-1. Ler [AGENTS](AGENTS.md), este guia e [NEXT_TASK](NEXT_TASK.md).
-2. Conferir o estado real: HEAD da `main`, PRs abertas e runs do CI. Documentos podem estar atrasados.
-3. Há automação agendada do proprietário trabalhando neste repositório: não duplicar escopo de PR em rascunho nem de branch recente.
-4. Branch própria, PR pequena, CI verde em Debug **e** Release no SHA final, depois squash.
-5. Atualizar NEXT_TASK, PROJECT_STATUS, CHANGELOG, este guia e o README.
+- **Wave Studio:** central de áudio para Windows (dispositivos, volume por aplicativo, microfone, equalizador, efeitos, soundboard), de qualquer marca de equipamento. Não é só para jogos.
+- **Estado:** Alpha, sem instalador. C# / .NET 10, WinForms, NAudio e WASAPI, xUnit v3, Windows x64.
+- **Tudo local:** sem telemetria, conta obrigatória ou envio de áudio para a nuvem.
+- **Comunicação com o proprietário:** português do Brasil, curta, clara e com emojis. Ele conhece o básico de Java e JavaScript e está aprendendo C#.
+- **Prioridade dele:** terminar a base funcional antes do redesign visual.
 
-**Mapa do código**
+#### 2. Antes de escrever qualquer linha
 
-| Onde | O que há |
+1. Ter acesso concedido pelo proprietário. Este arquivo público não autoriza ninguém a escrever no repositório.
+2. Ler [AGENTS](AGENTS.md), este guia, [NEXT_TASK](NEXT_TASK.md), [AI_COLLABORATION](docs/AI_COLLABORATION.md) e [REQUIREMENTS](docs/REQUIREMENTS.md).
+3. Conferir HEAD da `main`, PRs abertas, branches recentes e CI.
+4. **Há outra automação trabalhando aqui** (tarefa agendada do proprietário). Abra a PR cedo, em rascunho, dizendo o escopo; não mexa em branch ou rascunho alheio.
+
+#### 3. Ciclo de um incremento
+
+1. Branch própria a partir da `main` (`<agente>/<assunto>-<data>`).
+2. Mudança pequena, com testes.
+3. Push e PR para `main`. O CI `Testes Windows x64` compila Debug e Release sem avisos e roda a regressão comum.
+4. Atualizar NEXT_TASK, PROJECT_STATUS, CHANGELOG, este guia e o README quando o estado mudar.
+5. Merge por squash só com CI verde em Debug **e** Release no SHA final, e só se o proprietário delegou o merge. Nunca force push, reset ou clean.
+
+#### 4. Comandos
+
+```powershell
+dotnet restore WaveStudio.slnx --locked-mode
+dotnet build WaveStudio.slnx -c Debug --no-restore -warnaserror
+dotnet test --solution WaveStudio.slnx -c Debug --no-build -- --culture pt-BR --explicit off
+dotnet run --project src/WaveStudio.Desktop -c Debug
+```
+
+- Sem Windows (nuvem Linux): não há como compilar e testar a interface; use o CI. Nunca declare teste local que não rodou.
+- Pela API: `gh api "repos/Wave-Universal-Studio/main/actions/runs?branch=<branch>"`. Em sessões do Claude na nuvem o GraphQL é recusado; use REST.
+- Workflows: `windows-x64.yml` (testes), `seguranca-pr.yml` (segredos e arquivos proibidos), `pacote-portavel-windows.yml` (zip sob demanda).
+- Testes `Explicit` usam hardware real: **nunca** rodar sem consentimento específico.
+
+#### 5. Mapa do código
+
+| Área | Arquivos principais |
 | --- | --- |
-| `src/WaveStudio.Audio` | Dispositivos, sessões, volume, teste de microfone, rotas |
-| `src/WaveStudio.Audio/Dsp` | Equalizadores, dinâmica, efeitos de reprodução, cadeia de microfone, efeitos de voz, surround |
-| `src/WaveStudio.Audio/Engine` | Motor WASAPI, barramentos, relógios e guarda de atividade |
-| `src/WaveStudio.Audio/Soundboard` | `SoundboardEngine` (mistura), `SoundboardSession` (saída), `SoundboardPad`, leitura de WAV, edição e reamostragem |
-| `src/WaveStudio.Audio/Localization` | `StudioStrings.resx` (pt-BR), `.en-US.resx`, `.es-ES.resx` |
-| `src/WaveStudio.Desktop` | Telas WinForms (`MainForm*`, painéis) |
-| `src/WaveStudio.Desktop/Settings` | Preferências (esquema 8), backup e perfil portátil (formato 1) |
-| `tests/WaveStudio.Tests` | xUnit v3; saídas simuladas e PCM sintético |
+| Dispositivos e volume | `WaveStudio.Audio`: `CoreAudioDeviceService`, `EndpointVolume*`, `AudioWatch*`, `DeviceSelection` |
+| Aplicativos e Jogo/Comunicação | `ApplicationSessions`, `GameChatBalance`; telas `ApplicationMixerPanel*`, `MixerStrip`, `MixerFader` |
+| Teste de microfone | `MicrophoneTest*`, `BoundedTestAudio`; `Dsp/Microphone*`; telas `MicrophoneTestPanel`, `MicrophoneVoiceChainPanel` |
+| EQ e efeitos de reprodução | `Dsp/GraphicEqualizer`, `ParametricEqualizer`, `ParametricPresetImport`, `PreviewEffects`, `LivePlaybackEffects`, `Playback*`; tela `AdvancedPreviewPanel` |
+| Efeitos de voz (sem tela) | `Dsp/Voice*` |
+| Surround e estéreo | `Dsp/SurroundDownmixer`, `SpeakerShifter` (sem tela), `Stereo*` |
+| Motor e barramentos | `Engine/`: `BusMixSession`, `BoundedBusPcmTransport`, `OwnedBus*`, `Wasapi*`, `SpscFrameBuffer` |
+| Roteamento | `ExternalRouteReadinessService`, `PersonalAggregateRouteService`; telas `ExternalRouteReadinessPanel*` |
+| Soundboard | `Soundboard/`: `Engine` (mistura), `Session` (saída), `Pad`, `WavReader`, `ClipEditing`, `ClipResampling`; tela `SoundboardPanel` |
+| Preferências | `WaveStudio.Desktop/Settings/`: `SettingsStore*` (esquema 8, em `LocalApplicationData`), `PortableProfile` (formato 1) |
+| Textos | `Audio/Localization/StudioStrings*.resx` (pt-BR, en-US, es-ES) |
+| Testes | `tests/WaveStudio.Tests` (saídas simuladas e PCM sintético) |
 
-**Validação**
-- SDK em `global.json` (10.0.404). Comandos completos em [AI_COLLABORATION](docs/AI_COLLABORATION.md).
-- Ambiente Linux na nuvem: sem .NET e, nesta sessão, sem acesso ao NuGet. A validação é o CI `Testes Windows x64` (roda em PR para `main` ou por `workflow_dispatch`).
-- GraphQL do GitHub não funcionou nesta sessão; usar REST: `gh api repos/Wave-Universal-Studio/main/actions/runs?branch=<branch>`.
-- Contagem de referência: 2.459 aprovados por configuração, 10 Explicit excluídos.
+#### 6. O que funciona e o que falta
 
-**Cuidados que evitam CI vermelho**
-- Avisos são erros (`-warnaserror`).
-- Texto novo de tela entra nos três `.resx`.
-- Controle novo precisa caber na largura mínima nos três idiomas (há testes de UI para isso).
-- Testes de interface usam a coleção `MainForm UI` e `PreferencesUiTests.OnSta`/`PumpUntilAsync`.
-- Pacote novo altera `packages.lock.json`; o restore é `--locked-mode`.
-
-**Fila sugerida sem o PC do proprietário**
-
-| Prioridade | Item | Ponto de partida |
+| Área | Pronto | Falta |
 | --- | --- | --- |
-| 1 | Atalhos configuráveis e globais do soundboard (F1–F12 fixas já existem) | `SoundboardPanel.cs`, `Settings/SoundboardPreferences.cs` (campo opcional, manter leitura do esquema 8) |
-| 2 | Acesso ao soundboard pelo Mixer | `ApplicationMixerPanel*.cs`, `MainForm.cs` |
-| 3 | Corte e fades na tela | `SoundboardClipEditing.cs` já existe |
-| 4 | MP3 | Escolher decodificador e conferir licença e lock file |
-| 5 | Telas dos efeitos de voz e surround | Núcleos em `Dsp/Voice*.cs`, `SurroundDownmixer.cs`, `SpeakerShifter.cs` |
+| Dispositivos e mixer do Windows | Volume, mute, balanço, sessões, Jogo/Comunicação | Aceite contínuo no PC |
+| Microfone | Gravação curta, cadeia de voz, EQ e efeitos na prévia | Voz ao vivo nas saídas reais, cancelamento de eco |
+| Efeitos de reprodução | EQ 10/31 e paramétrico, dinâmica, delay, reverb, grave virtual, loudness, limitador | Escuta com fones, áudio global |
+| Soundboard | Pads WAV, modos, grupos, arrastar, pausar (F8-I8), F1–F12 e Esc (F8-I9) | MP3, atalhos configuráveis e globais, acesso pelo Mixer, corte/fades na tela, gravação rápida, outros destinos |
+| Voz e surround | Núcleos em PCM sintético | Telas e ligação ao áudio |
+| Gravação, Hub, Reparos, instalador | Planejados | F11, F12 e redesign |
 
-**Só no PC do proprietário:** escutar soundboard e efeitos com fones, conferir telas nos três idiomas e tratar o trabalho não commitado descrito abaixo.
+Último código: [PR #180](https://github.com/Wave-Universal-Studio/main/pull/180). [CI 53211471791](https://github.com/Wave-Universal-Studio/main/actions/runs/53211471791): Debug e Release **2.460** aprovados, 0 falhas, 10 Explicit excluídos, 0 avisos. Nada do soundboard foi ouvido em dispositivo real.
 
-### Estado vigente — 21/12/2026 (ler primeiro)
+Detalhes das duas últimas entregas: um pad pausado mantém a saída aberta (o teste de microfone segue ocupado até **Parar tudo** ou o som terminar); pads "enquanto segura" não pausam nem respondem a F1–F12; as teclas só valem com o foco na tela do soundboard.
+
+#### 7. Fila sugerida sem o PC do proprietário
+
+| Ordem | Tarefa | Ponto de partida | Pronto quando |
+| --- | --- | --- | --- |
+| 1 | Acesso ao soundboard pelo Mixer | `ApplicationMixerPanel*`, `MainForm.cs` | Atalho leva à mesma tela, sem duplicar estado |
+| 2 | Corte e fades na tela | `SoundboardClipEditing` já existe | Controles salvos, arquivo original intocado |
+| 3 | Atalhos configuráveis | `SoundboardPanel`, `SoundboardPreferences` | Campo opcional; preferências antigas continuam abrindo |
+| 4 | MP3 | `SoundboardWavReader`, `SoundboardBankLoad` | Licença conferida e lock files atualizados |
+| 5 | Telas de voz e surround | `Dsp/Voice*`, `SurroundDownmixer`, `SpeakerShifter` | Desligado por padrão, nos três idiomas |
+
+#### 8. Armadilhas conhecidas
+
+- Avisos são erros; uma análise do xUnit também derruba o build.
+- Texto novo entra nos três `.resx`; controle novo precisa caber na largura mínima nos três idiomas.
+- Testes de interface: coleção `MainForm UI`, `PreferencesUiTests.OnSta` e `PumpUntilAsync`.
+- `SoundboardEngine` não é seguro entre threads: use `SoundboardSession.Edit` ou a fila da sessão.
+- Dispositivos: só a thread MTA dona abre e libera; se a liberação não for confirmada, bloquear (fail-closed).
+- Intermitências já vistas: largura mínima do painel avançado (ler a mensagem da CI-T17) e testes WASAPI de tempo real sob carga (itens 114 a 128 do diário). Não mude prazos ou asserções para esconder falha.
+
+#### 9. Pendências que não são da IA na nuvem
+
+- **Só no PC:** escutar soundboard e efeitos com fones, conferir as telas nos três idiomas e o trabalho F7/F5 não commitado (ver "Trabalho local no PC" abaixo). Não apagar worktrees.
+- **Decisão do proprietário:** PRs abertas antigas [#15](https://github.com/Wave-Universal-Studio/main/pull/15) (instalador), [#16](https://github.com/Wave-Universal-Studio/main/pull/16), [#17](https://github.com/Wave-Universal-Studio/main/pull/17); atualizações do Dependabot [#79](https://github.com/Wave-Universal-Studio/main/pull/79) (xunit) e [#178](https://github.com/Wave-Universal-Studio/main/pull/178) (NAudio, CI falhando) pedem revisão antes de integrar.
+- Instalar programas ou drivers, mudar o Windows, capturar ou tocar áudio real e gastar dinheiro exigem autorização específica.
+
+#### 10. Prompt para colar na nova IA
+
+> Assuma o projeto Wave Studio (GitHub: Wave-Universal-Studio/main). Leia CHAT_CONTINUITY.md, começando pelo "Guia rápido para outras IAs", depois AGENTS.md e NEXT_TASK.md. Confira HEAD, PRs abertas e CI antes de mexer. Há outra automação no repositório: não duplique trabalho. Faça uma tarefa da fila em branch própria, com testes, e abra uma PR. Só faça merge se eu autorizar e o CI estiver verde em Debug e Release. Responda em português do Brasil, curto, claro e com emojis.
+
+### Estado de 21/12/2026 (anterior ao guia rápido)
 
 | Item | Estado conferido no GitHub e no PC em 21/12/2026 |
 | --- | --- |
