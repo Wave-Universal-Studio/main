@@ -33,6 +33,7 @@ internal sealed class SoundboardPanel : UserControl
     private readonly Label saveStatus = Text("SaveStatus");
     private readonly Label editing = Text("Editing");
     private readonly Button stopAll = Command("StopAll", "Soundboard.StopAll");
+    private readonly Button pause = Command("PausePad", "Soundboard.Pause");
     private readonly Button addPads = Command("AddPads", "Soundboard.AddPads");
     private readonly Button chooseFile = Command("ChooseFile", "Soundboard.ChooseFile");
     private readonly Button removeFile = Command("RemoveFile", "Soundboard.RemoveFile");
@@ -70,7 +71,7 @@ internal sealed class SoundboardPanel : UserControl
         void Add(Control control) => layout.Controls.Add(control, 0, layout.RowCount++);
         Add(Hint("Soundboard.Hint"));
         Add(output);
-        Add(Row(stopAll, addPads));
+        Add(Row(pause, stopAll, addPads));
         Add(Row(Caption("Soundboard.Master"), master));
         Add(Hint("Soundboard.MasterHint"));
         Add(status);
@@ -91,6 +92,7 @@ internal sealed class SoundboardPanel : UserControl
         ResumeLayout(true);
 
         stopAll.Click += (_, _) => { this.session.StopAll(); ShowState(); };
+        pause.Click += (_, _) => _ = this.session.PauseOrResumeAsync(selected);
         addPads.Click += (_, _) => { ShowPads(views.Count + 4); ShowState(); };
         master.ValueChanged += (_, _) => this.session.Edit(engine => engine.SetMasterVolume((double)master.Value));
         chooseFile.Click += (_, _) => ChooseSound();
@@ -282,6 +284,15 @@ internal sealed class SoundboardPanel : UserControl
         }
         finally { binding = false; }
         removeFile.Enabled = pad.FilePath is not null;
+        ShowPause(session.Snapshot().Pads[index]);
+    }
+
+    // Pads do modo "enquanto segura" não pausam: soltar o botão já interrompe o som.
+    private void ShowPause(SoundboardPadState state)
+    {
+        pause.Text = StudioStrings.Get(state == SoundboardPadState.Paused ? "Soundboard.Resume" : "Soundboard.Pause");
+        pause.Enabled = !stopped && pads[selected].Mode != SoundboardPlaybackMode.Hold &&
+            state is SoundboardPadState.Playing or SoundboardPadState.Paused;
     }
 
     private void Edit()
@@ -393,11 +404,17 @@ internal sealed class SoundboardPanel : UserControl
             var pad = pads[index];
             bool ready = clips[index] is not null;
             string state = StudioStrings.Get(padStates[index] ?? (!ready ? pad.FilePath is null ? "Soundboard.StateEmpty" : "Soundboard.StateLoading"
-                : snapshot.Pads[index] == SoundboardPadState.Playing ? "Soundboard.StatePlaying" : "Soundboard.StateReady"));
+                : snapshot.Pads[index] switch
+                {
+                    SoundboardPadState.Playing => "Soundboard.StatePlaying",
+                    SoundboardPadState.Paused => "Soundboard.StatePaused",
+                    _ => "Soundboard.StateReady"
+                }));
             string title = pad.Name.Length > 0 ? pad.Name : StudioStrings.Format("Soundboard.PadName", index + 1);
             view.Show(title, state, ColorTranslator.FromHtml(pad.Color), ready && !stopped);
         }
         stopAll.Enabled = !stopped;
+        ShowPause(snapshot.Pads[selected]);
         status.Text = snapshot.Error ?? notice ?? "";
     }
 

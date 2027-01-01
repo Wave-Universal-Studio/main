@@ -110,6 +110,23 @@ public sealed class SoundboardSession : IAsyncDisposable
             return stopping ? Task.CompletedTask : Enqueue(() => { lock (engineGate) engine.Release(index); });
     }
 
+    // Alterna entre pausa e retomada do som de um pad; sem saída aberta não há o que pausar.
+    public Task PauseOrResumeAsync(int index)
+    {
+        lock (sync) return stopping ? Task.CompletedTask : Enqueue(() => PauseOrResume(index));
+    }
+
+    private void PauseOrResume(int index)
+    {
+        if (playback is null) return;
+        lock (engineGate)
+        {
+            if (engine.GetState(index) == SoundboardPadState.Paused) engine.Resume(index);
+            else engine.Pause(index);
+        }
+        lastSound = Environment.TickCount64;
+    }
+
     public void StopAll()
     {
         Interlocked.Increment(ref cancellation); // Descarta também os disparos ainda na fila.
