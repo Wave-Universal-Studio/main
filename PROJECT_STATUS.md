@@ -2,7 +2,7 @@
 
 ## Passagem após interrupção Codex — 02/12/2026
 
-Atualização 01/01/2027 — **F8-I9, teclas no soundboard** ([PR #180](https://github.com/Wave-Universal-Studio/main/pull/180), 01/01/2027): com o foco na tela, F1 a F12 disparam os pads 1 a 12 e Esc para tudo. Não são atalhos globais nem configuráveis, e pads "enquanto segura" ficam de fora. Contagem e CI do SHA final: ver a PR.
+Atualização 01/01/2027 — **F8-I9, teclas no soundboard** ([PR #180](https://github.com/Wave-Universal-Studio/main/pull/180), 01/01/2027): com o foco na tela, F1 a F12 disparam os pads 1 a 12 e Esc para tudo. Não são atalhos globais nem configuráveis, e pads "enquanto segura" ficam de fora. Debug e Release 2.460/0, 10 Explicit excluídos ([CI 53211471791](https://github.com/Wave-Universal-Studio/main/actions/runs/53211471791)).
 
 Atualização 01/01/2027 — **F8-I8, pausar e retomar no soundboard** ([PR #179](https://github.com/Wave-Universal-Studio/main/pull/179), 01/01/2027, Claude em sessão de chat, Linux sem .NET). O botão **Pausar/Retomar** age no pad escolhido em **Editar**; pads do modo "enquanto segura" não pausam. Um pad pausado mantém a saída aberta: o teste de microfone segue ocupado até retomar e o som terminar, ou até **Parar tudo**. [CI 53210149281](https://github.com/Wave-Universal-Studio/main/actions/runs/53210149281) do commit de código: Debug e Release 2.459/0, 10 Explicit excluídos, 0 avisos. Saída simulada; nada foi ouvido em dispositivo real.
 
