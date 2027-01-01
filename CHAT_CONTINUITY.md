@@ -10,6 +10,8 @@ Criado em 18/11/2026 na transição do WaveStudio P1. O histórico integral de c
 
 **F8-I8, pausar e retomar no soundboard** ([PR #179](https://github.com/Wave-Universal-Studio/main/pull/179), 01/01/2027, Claude em sessão de chat, Linux sem .NET). O botão **Pausar/Retomar** age no pad escolhido em **Editar**; pads do modo "enquanto segura" não pausam. Um pad pausado mantém a saída aberta: o teste de microfone segue ocupado até retomar e o som terminar, ou até **Parar tudo**. [CI 53210149281](https://github.com/Wave-Universal-Studio/main/actions/runs/53210149281) do commit de código: Debug e Release 2.459/0, 10 Explicit excluídos, 0 avisos. Saída simulada; nada foi ouvido em dispositivo real. Este guia rápido prevalece sobre a tabela de 21/12 abaixo no que ela diz sobre pausa, último código e contagem de testes.
 
+**F8-I9, teclas no soundboard** ([PR #180](https://github.com/Wave-Universal-Studio/main/pull/180), 01/01/2027): com o foco na tela, F1 a F12 disparam os pads 1 a 12 e Esc para tudo. Não são atalhos globais nem configuráveis, e pads "enquanto segura" ficam de fora. Contagem e CI do SHA final: ver a PR.
+
 **Primeiros 5 passos**
 1. Ler [AGENTS](AGENTS.md), este guia e [NEXT_TASK](NEXT_TASK.md).
 2. Conferir o estado real: HEAD da `main`, PRs abertas e runs do CI. Documentos podem estar atrasados.
@@ -47,7 +49,7 @@ Criado em 18/11/2026 na transição do WaveStudio P1. O histórico integral de c
 
 | Prioridade | Item | Ponto de partida |
 | --- | --- | --- |
-| 1 | Atalhos de teclado do soundboard | `SoundboardPanel.cs`, `Settings/SoundboardPreferences.cs` (campo opcional, manter leitura do esquema 8) |
+| 1 | Atalhos configuráveis e globais do soundboard (F1–F12 fixas já existem) | `SoundboardPanel.cs`, `Settings/SoundboardPreferences.cs` (campo opcional, manter leitura do esquema 8) |
 | 2 | Acesso ao soundboard pelo Mixer | `ApplicationMixerPanel*.cs`, `MainForm.cs` |
 | 3 | Corte e fades na tela | `SoundboardClipEditing.cs` já existe |
 | 4 | MP3 | Escolher decodificador e conferir licença e lock file |

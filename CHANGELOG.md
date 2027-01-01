@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### Teclas no soundboard (F8-I9)
+
+- **F8-I9, teclas no soundboard** ([PR #180](https://github.com/Wave-Universal-Studio/main/pull/180), 01/01/2027): com o foco na tela, F1 a F12 disparam os pads 1 a 12 e Esc para tudo. Não são atalhos globais nem configuráveis, e pads "enquanto segura" ficam de fora. Contagem e CI do SHA final: ver a PR.
+
 ### Pausar e retomar no soundboard (F8-I8)
 
 - [PR #179](https://github.com/Wave-Universal-Studio/main/pull/179): botão **Pausar/Retomar** para o pad escolhido, com o estado "Pausado" no pad, em pt-BR, en-US e es-ES. Pads "enquanto segura" não pausam.
