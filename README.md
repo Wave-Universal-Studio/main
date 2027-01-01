@@ -29,7 +29,7 @@ Tudo roda localmente no seu PC, sem enviar gravações para a internet e sem mud
 | **Mesa de som** | Faders de 0–100%, mute e pico das sessões reais de aplicativos; master da saída do Windows; grupos e filtros temporários. |
 | **Jogo / Comunicação** | Balanço que atenua o grupo oposto sem elevar o volume original, com restauração condicional e avisos de conflitos. |
 | **Microfone** | Teste de gravação curta (até 10 s) e reprodução explícita, com indicação de captação e cadeia de voz opcional (redução de ruído com perfil gravado sem fala, de-esser, AGC, gate, compressor, saturação e limitador), em bypass por padrão. O perfil de ruído fica só em memória. |
-| **Soundboard** | Em Microfone: pads com sons WAV, nome, cor, volume, quatro modos de disparo, grupos exclusivos e **Parar tudo**. Aceita arrastar arquivos WAV para os pads. Toca só por clique e somente na sua saída de reprodução; nada vai para o chat ou para o microfone. Ainda sem MP3, atalhos e outros destinos; escuta em dispositivo real pendente. |
+| **Soundboard** | Em Microfone: pads com sons WAV, nome, cor, volume, quatro modos de disparo, grupos exclusivos e **Parar tudo**. Aceita arrastar arquivos WAV para os pads. Pausa e retoma o pad escolhido. Toca só por clique e somente na sua saída de reprodução; nada vai para o chat ou para o microfone. Ainda sem MP3, atalhos de teclado e outros destinos; escuta em dispositivo real pendente. |
 | **Equalizador e dinâmica** | Prévia local com EQ gráfico de 10 ou 31 bandas, quatro presets, perfis, EQ paramétrico com importação de presets do Equalizer APO/Peace e do AutoEQ, compressor, limitador e comparação com o original. |
 | **Efeitos avançados** | No teste de microfone e no monitor Personal: imagem estéreo (troca L/R, mono, crossfeed, largura, polaridade e graves em mono), delay, reverb, grave virtual, normalização de loudness e limitador com antecipação. Desligados por padrão; escuta com fones ainda pendente. |
 | **Roteamento externo** | Diagnóstico de dispositivos, preparo de rota, verificação real da fonte WASAPI por processo e monitoramento experimental de cabo dedicado em Personal. |
@@ -113,6 +113,8 @@ Para validar, consulte o [plano de testes](docs/TEST_PLAN.md): a suíte Windows 
 | [Requisitos](docs/REQUIREMENTS.md) · [Plano mestre](docs/PRODUCT_MASTER_PLAN.md) · [Hub](docs/PRODUCT_HUB_PLAN.md) | [Arquitetura](docs/ARCHITECTURE.md) · [Motor de áudio](docs/AUDIO_ENGINE_PLAN.md) · [WASAPI](docs/WASAPI_BACKEND_PLAN.md) |
 | [Progresso](PROJECT_STATUS.md) · [Histórico](CHANGELOG.md) · [Roadmap imediato](NEXT_TASK.md) | [Testes](docs/TEST_PLAN.md) · [Revisões](REVIEW.md) · [Instruções para agentes](AGENTS.md) |
 | [Identidade visual](assets/branding/README.md) · [Licenças](docs/THIRD_PARTY_NOTICES.md) | [Guia de continuidade](CHAT_CONTINUITY.md) · [Prova externa](docs/EXTERNAL_ROUTE_PROOF.md) · [Claude](CLAUDE.md) · [Colaboração entre IAs](docs/AI_COLLABORATION.md) |
+
+**Vai continuar o projeto com uma IA?** Comece pelo [guia rápido para outras IAs](CHAT_CONTINUITY.md#guia-rápido-para-outras-ias--01012027-comece-aqui).
 
 > O repositório é uma **Alpha técnica**: o README destaca recursos verificáveis, enquanto `docs/` preserva decisões, limitações e evidências completas.
 

@@ -104,6 +104,28 @@ public sealed class SoundboardUiTests
     });
 
     [Fact]
+    public Task PauseButtonPausesAndResumesTheSelectedPad() => OnPanel(async (panel, backend, dialogs, folder) =>
+    {
+        panel.SelectOutput(Output("saida"));
+        panel.LoadPreferences(new([new("", "#102030", SoundboardPlaybackMode.Loop, 0, null, WriteWav(folder, "a.wav"))]), canSave: true);
+        var pad = Find<Button>(panel, "Pad1");
+        var pause = Find<Button>(panel, "PausePad");
+        await PreferencesUiTests.PumpUntilAsync(() => pad.Enabled);
+        Assert.False(pause.Enabled);
+
+        pad.PerformClick();
+        await PreferencesUiTests.PumpUntilAsync(() => pause.Enabled);
+        pause.PerformClick();
+        await PreferencesUiTests.PumpUntilAsync(() => pause.Text == StudioStrings.Get("Soundboard.Resume"));
+        Assert.Contains(StudioStrings.Get("Soundboard.StatePaused"), pad.Text);
+
+        backend.Opened[0].Render(480); // Conclui a rampa de pausa antes de retomar.
+        pause.PerformClick();
+        await PreferencesUiTests.PumpUntilAsync(() => pause.Text == StudioStrings.Get("Soundboard.Pause"));
+        Assert.Contains(StudioStrings.Get("Soundboard.StatePlaying"), pad.Text);
+    });
+
+    [Fact]
     public Task RejectedPathKeepsThePadAndExplains() => OnPanel((panel, backend, dialogs, folder) =>
     {
         dialogs.File = @"\\servidor\sons\a.wav";

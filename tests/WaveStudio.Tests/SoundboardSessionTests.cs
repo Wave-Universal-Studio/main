@@ -68,6 +68,29 @@ public sealed class SoundboardSessionTests
     }
 
     [Fact]
+    public async Task PauseSilencesAndResumeContinuesInTheSameOutput()
+    {
+        var backend = new FakeSoundboardBackend();
+        await using var session = Create(backend);
+        await session.PauseOrResumeAsync(0); // Sem saída aberta, nada acontece.
+        Assert.Empty(backend.Opened);
+        await session.SelectOutputAsync("saida");
+        await session.PressAsync(0);
+        backend.Opened[0].Render(64);
+
+        await session.PauseOrResumeAsync(0);
+        backend.Opened[0].Render(480); // Rampa de saída.
+        Assert.All(backend.Opened[0].Render(64), sample => Assert.Equal(0, sample));
+        Assert.Equal(SoundboardPadState.Paused, session.Snapshot().Pads[0]);
+
+        await session.PauseOrResumeAsync(0);
+        backend.Opened[0].Render(480); // Rampa de entrada.
+        Assert.All(backend.Opened[0].Render(64), sample => Assert.Equal(.5f, sample));
+        Assert.Equal(SoundboardPadState.Playing, session.Snapshot().Pads[0]);
+        Assert.Single(backend.Opened);
+    }
+
+    [Fact]
     public async Task HoldStopsWhenThePadIsReleased()
     {
         var backend = new FakeSoundboardBackend();

@@ -2228,6 +2228,15 @@ Salida: {2}{3}</value>
   <data name="Soundboard.ReleaseUnconfirmed" xml:space="preserve">
     <value>No se confirmó la liberación de la salida. Reinicia Wave Studio antes de reproducir otro pad.</value>
   </data>
+  <data name="Soundboard.Pause" xml:space="preserve">
+    <value>Pausar</value>
+  </data>
+  <data name="Soundboard.Resume" xml:space="preserve">
+    <value>Reanudar</value>
+  </data>
+  <data name="Soundboard.StatePaused" xml:space="preserve">
+    <value>En pausa</value>
+  </data>
   <data name="Soundboard.StopAll" xml:space="preserve">
     <value>Detener todo</value>
   </data>
