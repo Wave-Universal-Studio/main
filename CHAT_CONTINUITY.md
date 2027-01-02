@@ -72,10 +72,12 @@ dotnet run --project src/WaveStudio.Desktop -c Debug
 | Microfone | Gravação curta, cadeia de voz, EQ e efeitos na prévia | Voz ao vivo nas saídas reais, cancelamento de eco |
 | Efeitos de reprodução | EQ 10/31 e paramétrico, dinâmica, delay, reverb, grave virtual, loudness, limitador | Escuta com fones, áudio global |
 | Soundboard | Pads WAV, modos, grupos, arrastar, pausar (F8-I8), F1–F12 e Esc (F8-I9), atalho na mesa de som (F8-I10), corte e fades na tela (F8-I11), tecla por pad (F8-I12), MP3 (F8-I13) | Atalhos globais, gravação rápida, outros destinos |
-| Voz e surround | Presets robô, rádio, telefone e megafone (F9-I8) e tom de −12 a +12 semitons (F9-I9) na prévia do microfone; aba Surround com teste de canais 5.1/7.1 (F10-I11); chorus, flanger e phaser por mistura (F9-I10) | Surround em áudio real; voz ao vivo |
+| Voz e surround | Presets robô, rádio, telefone e megafone (F9-I8) e tom de −12 a +12 semitons (F9-I9) na prévia do microfone; aba Surround com teste de canais 5.1/7.1 (F10-I11) e ajustes gravados (F10-I12); chorus, flanger e phaser por mistura (F9-I10) | Surround em áudio real; voz ao vivo |
 | Gravação, Hub, Reparos, instalador | Planejados | F11, F12 e redesign |
 
-Estado mais recente, 02/01/2027: a [PR #191](https://github.com/Wave-Universal-Studio/main/pull/191) (F9-I10) põe chorus, flanger e phaser na cadeia de voz. No CI do commit de código 79e69cd ([53273442743](https://github.com/Wave-Universal-Studio/main/actions/runs/53273442743), base 5103f0e): Debug e Release 2.545/0, 10 Explicit excluídos, 0 avisos; o CI do SHA final fica na PR.
+Estado mais recente, 02/01/2027: a [PR #192](https://github.com/Wave-Universal-Studio/main/pull/192) (F10-I12) grava os ajustes da aba Surround. No CI do commit de código a0d8f1f ([53280099098](https://github.com/Wave-Universal-Studio/main/actions/runs/53280099098)): Debug e Release 2.552/0, 10 Explicit excluídos, 0 avisos; o CI do SHA final fica na PR.
+
+Antes, 02/01/2027: a [PR #191](https://github.com/Wave-Universal-Studio/main/pull/191) (F9-I10) põe chorus, flanger e phaser na cadeia de voz. No CI do commit de código 79e69cd ([53273442743](https://github.com/Wave-Universal-Studio/main/actions/runs/53273442743), base 5103f0e): Debug e Release 2.545/0, 10 Explicit excluídos, 0 avisos; o CI do SHA final fica na PR.
 
 Antes, 02/01/2027: a [PR #189](https://github.com/Wave-Universal-Studio/main/pull/189) (F10-I11) acrescenta a aba Surround; contagem esperada de 2.528 por configuração, com o CI do SHA final na PR. Antes dela: a [PR #187](https://github.com/Wave-Universal-Studio/main/pull/187) (F9-I9) põe o tom de voz na cadeia de voz, com 2.517 por configuração no CI do commit de código ([53261284373](https://github.com/Wave-Universal-Studio/main/actions/runs/53261284373)) e o CI do SHA final na PR. Antes dela: a [PR #186](https://github.com/Wave-Universal-Studio/main/pull/186) (F9-I8) põe os presets de voz na cadeia de voz; contagem esperada de 2.505 por configuração, com o CI do SHA final na PR. Antes dela: a [PR #185](https://github.com/Wave-Universal-Studio/main/pull/185) (F8-I13) acrescenta sons MP3 pelo decodificador do Windows; contagem esperada de 2.490 por configuração, com o CI do SHA final na PR. Antes dela: a [PR #184](https://github.com/Wave-Universal-Studio/main/pull/184) (F8-I12) acrescenta a tecla configurável por pad, só com o foco na tela; contagem esperada de 2.483 por configuração, com o CI do SHA final na PR. Antes dela: [PR #183](https://github.com/Wave-Universal-Studio/main/pull/183). [CI 53237362259](https://github.com/Wave-Universal-Studio/main/actions/runs/53237362259): Debug e Release **2.475** aprovados, 0 falhas, 10 Explicit excluídos, 0 avisos. Nada do soundboard foi ouvido em dispositivo real.
 
@@ -85,7 +87,7 @@ Detalhes das duas últimas entregas: um pad pausado mantém a saída aberta (o t
 
 | Ordem | Tarefa | Ponto de partida | Pronto quando |
 | --- | --- | --- | --- |
-| 1 | Gravar os ajustes da aba Surround | `SurroundPanel`, `StudioSettings`, `SettingsStore` | Ajustes voltam ao reabrir; arquivos antigos continuam abrindo |
+| 1 | Normalizar o volume de um pad do soundboard pela tela | `SoundboardClipEditing.NormalizePeak`, `SoundboardPanel`, `SoundboardPreferences` | Opção por pad, gravada; arquivos antigos continuam abrindo; testada com saída simulada |
 
 #### 8. Armadilhas conhecidas
 
