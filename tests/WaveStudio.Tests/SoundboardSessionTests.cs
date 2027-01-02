@@ -220,14 +220,16 @@ public sealed class SoundboardSessionTests
 
 internal sealed class FakeSoundboardBackend : ISoundboardBackend
 {
-    internal List<Playback> Opened { get; } = [];
+    private readonly List<Playback> opened = [];
+    // A thread de áudio acrescenta e a do teste lê: cada leitura recebe uma cópia feita sob trava (CI-T20).
+    internal IReadOnlyList<Playback> Opened { get { lock (opened) return [.. opened]; } }
     internal Exception? OpenError { get; set; }
 
     public ITestPlayback OpenPlayback(string deviceId, IWaveProvider source)
     {
         if (OpenError is not null) throw OpenError;
         var playback = new Playback(deviceId, source);
-        Opened.Add(playback);
+        lock (opened) opened.Add(playback);
         return playback;
     }
 
