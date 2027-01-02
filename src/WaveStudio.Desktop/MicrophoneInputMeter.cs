@@ -7,8 +7,7 @@ internal sealed class MicrophoneInputMeter : GroupBox
 {
     private readonly ProgressBar bar = new() { Minimum = 0, Maximum = 100, Height = 24, Dock = DockStyle.Fill,
         AccessibleName = StudioStrings.Get("MicrophoneInputMeter.NivelDeEntradaDoMicrofone") };
-    private readonly Label reading = new() { AutoSize = true, Dock = DockStyle.Fill,
-        MaximumSize = new Size(700, 0), AccessibleName = StudioStrings.Get("MicrophoneInputMeter.LeituraDoNivelDeEntrada") };
+    private readonly Label reading = new() { AutoSize = true, Dock = DockStyle.Fill, AccessibleName = StudioStrings.Get("MicrophoneInputMeter.LeituraDoNivelDeEntrada") };
     private AudioWatchSelection? selection;
     private string? inputId;
     private int invalidated = 1;
@@ -18,8 +17,10 @@ internal sealed class MicrophoneInputMeter : GroupBox
     internal string ReadingText => reading.Text;
     internal bool MeteringEnabled => measuring && !stopped;
 
-    public MicrophoneInputMeter()
+    // textWidth: largura em que os textos quebram; telas estreitas pedem menos que a do teste de microfone.
+    public MicrophoneInputMeter(int textWidth = 700)
     {
+        reading.MaximumSize = new Size(textWidth, 0);
         Text = StudioStrings.Get("MicrophoneInputMeter.NivelDeEntradaDoMicrofone2");
         AccessibleName = Text;
         Dock = DockStyle.Fill;
@@ -29,7 +30,7 @@ internal sealed class MicrophoneInputMeter : GroupBox
         var layout = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 3 };
         layout.Controls.Add(bar, 0, 0);
         layout.Controls.Add(reading, 0, 1);
-        layout.Controls.Add(new Label { AutoSize = true, MaximumSize = new Size(700, 0), Dock = DockStyle.Fill,
+        layout.Controls.Add(new Label { AutoSize = true, MaximumSize = new Size(textWidth, 0), Dock = DockStyle.Fill,
             Text = StudioStrings.Get("MicrophoneInputMeter.PicoDeAmplitudeDe0") }, 0, 2);
         Controls.Add(layout);
         ShowSnapshot(null, 0);

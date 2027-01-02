@@ -21,7 +21,7 @@ internal sealed class RecordingPanel : UserControl
     private readonly Button start = Command("RecordingStart", "Recording.Start");
     private readonly Button pause = Command("RecordingPause", "Recording.Pause");
     private readonly Button stop = Command("RecordingStop", "Recording.Stop");
-    private readonly MicrophoneInputMeter inputMeter = new() { MaximumSize = new Size(TextWidth, 0) };
+    private readonly MicrophoneInputMeter inputMeter = new(textWidth: TextWidth - 40) { MaximumSize = new Size(TextWidth, 0) };
     private string? inputId;
     private MixFormatSnapshot? inputFormat;
     private int invalidated;
