@@ -45,6 +45,8 @@ internal sealed record StudioSettings
     [JsonRequired] public MicrophoneVoiceChainPreferences MicrophoneVoiceChain { get; init; } = new();
     // Esquema 8: banco de pads do soundboard (só configuração e caminho do arquivo, nunca o PCM), vazio por padrão.
     [JsonRequired] public SoundboardPreferences Soundboard { get; init; } = new();
+    // Aba Surround (F10-I12): campo opcional do esquema 8, ausente quando tudo está no padrão.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public SurroundPreferences? Surround { get; init; }
 
     public StudioSettings WithEndpoint(EndpointPreference preference) => this with
     {
@@ -117,6 +119,9 @@ internal static partial class SettingsJson
             // O banco de pads só existe desde a v8; um arquivo anterior que já o traga não é aceito.
             if (root.TryGetProperty("soundboard", out _))
                 throw new InvalidDataException(StudioStrings.Get("StudioSettings.InvalidSoundboard"));
+            // Os ajustes do surround são um campo opcional só da versão atual: as anteriores nunca os gravaram.
+            if (root.TryGetProperty("surround", out _))
+                throw new InvalidDataException(StudioStrings.Get("StudioSettings.InvalidSurround"));
             // Migra em memória. SettingsStore conserva o arquivo original até a primeira gravação válida.
             using var migrated = new MemoryStream();
             using (var writer = new Utf8JsonWriter(migrated))
@@ -215,6 +220,7 @@ internal static partial class SettingsJson
                 throw new InvalidDataException(StudioStrings.Get("StudioSettings.PreferenciasDuplicadasParaOMesmo"));
             endpoint.Values.Validate();
         }
+        settings.Surround?.Validate();
         settings.Window?.Validate();
     }
 

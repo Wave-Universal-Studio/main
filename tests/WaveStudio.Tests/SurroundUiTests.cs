@@ -73,8 +73,43 @@ public sealed class SurroundUiTests
         return Task.CompletedTask;
     });
 
+    [Fact]
+    public Task EachFormatKeepsItsAdjustmentsAndTheyLoadBack() => OnPanel((panel, backend) =>
+    {
+        var changes = new List<SurroundPreferences?>();
+        panel.PreferencesChanged += changes.Add;
+        Find<NumericUpDown>(panel, "AngleCenter").Value = 5; // Antes de carregar, nada é informado.
+        Assert.False(panel.TryCapturePreferences(out _));
+        panel.LoadPreferences(null, writable: true);
+        Assert.Equal(0, Find<NumericUpDown>(panel, "AngleCenter").Value);
+        Assert.Empty(changes);
+
+        Find<NumericUpDown>(panel, "AngleCenter").Value = 20;
+        Find<ComboBox>(panel, "SurroundLayout").SelectedIndex = 1;
+        Find<CheckBox>(panel, "MuteCenter").Checked = true;
+        Find<ComboBox>(panel, "SurroundLayout").SelectedIndex = 0;
+        Assert.Equal(20, Find<NumericUpDown>(panel, "AngleCenter").Value);
+        Assert.False(Find<CheckBox>(panel, "MuteCenter").Checked);
+        var saved = changes[^1];
+
+        Find<Button>(panel, "SurroundReset").PerformClick(); // Só o 5.1 volta ao padrão.
+        Assert.Equal(0, Find<NumericUpDown>(panel, "AngleCenter").Value);
+        Assert.True(changes[^1]!.Surround71[2].Muted);
+
+        int count = changes.Count;
+        panel.LoadPreferences(saved, writable: true);
+        Assert.Equal(20, Find<NumericUpDown>(panel, "AngleCenter").Value);
+        Assert.Equal(count, changes.Count);
+        Assert.True(panel.TryCapturePreferences(out var captured));
+        Assert.True(SurroundPreferences.SameAs(saved, captured));
+        Assert.Empty(backend.Opened);
+        return Task.CompletedTask;
+    });
+
     [Theory]
     [InlineData("pt-BR")]
+    [InlineData("en-US")]
+    [InlineData("es-ES")]
     [InlineData("en-US")]
     [InlineData("es-ES")]
     public Task ControlsFitTheMinimumWidth(string culture) => PreferencesUiTests.OnSta(async () =>
@@ -112,9 +147,11 @@ public sealed class SurroundUiTests
         Assert.Equal(StudioStrings.Get("Surround.Tab"), page.Text);
         ((TabControl)page.Parent!).SelectedTab = page;
         await PreferencesUiTests.PumpUntilAsync(() => panel.Enabled); // Liberada quando as preferências carregam.
+        Find<NumericUpDown>(panel, "SurroundRotation").Value = 45;
         form.Close();
         await PreferencesUiTests.PumpUntilAsync(() => form.IsDisposed);
         Assert.Empty(backend.Opened);
+        Assert.Equal(45, SettingsJson.Decode(File.ReadAllBytes(directory.FilePath)).Surround!.RotationDegrees);
     });
 
     private static Task OnPanel(Func<SurroundPanel, FakeSoundboardBackend, Task> test) =>

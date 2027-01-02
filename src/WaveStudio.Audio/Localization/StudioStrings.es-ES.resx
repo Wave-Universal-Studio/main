@@ -2414,11 +2414,17 @@ Salida: {2}{3}</value>
   <data name="Soundboard.SettingsLoaded" xml:space="preserve">
     <value>Los cambios de los pads se guardan automáticamente.</value>
   </data>
+  <data name="Surround.SettingsSaved" xml:space="preserve">
+    <value>Ajustes de surround guardados en este equipo.</value>
+  </data>
+  <data name="StudioSettings.InvalidSurround" xml:space="preserve">
+    <value>Los ajustes de surround faltan o son incompatibles.</value>
+  </data>
   <data name="Surround.Tab" xml:space="preserve">
     <value>Surround</value>
   </data>
   <data name="Surround.Hint" xml:space="preserve">
-    <value>Pruebe los canales de un surround virtual 5.1 o 7.1 en auriculares o altavoces estéreo. Solo suena al hacer clic en Probar. No cambia el audio de otras aplicaciones, no crea canales físicos y no es audio 3D (HRTF): delante y detrás suenan igual. Estos ajustes no se guardan.</value>
+    <value>Pruebe los canales de un surround virtual 5.1 o 7.1 en auriculares o altavoces estéreo. Solo suena al hacer clic en Probar. No cambia el audio de otras aplicaciones, no crea canales físicos y no es audio 3D (HRTF): delante y detrás suenan igual. Los ajustes se guardan en este equipo, por separado para cada formato.</value>
   </data>
   <data name="Surround.Layout" xml:space="preserve">
     <value>Formato</value>

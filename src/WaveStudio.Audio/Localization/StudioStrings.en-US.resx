@@ -2414,11 +2414,17 @@ Output: {2}{3}</value>
   <data name="Soundboard.SettingsLoaded" xml:space="preserve">
     <value>Pad changes are saved automatically.</value>
   </data>
+  <data name="Surround.SettingsSaved" xml:space="preserve">
+    <value>Surround settings saved on this computer.</value>
+  </data>
+  <data name="StudioSettings.InvalidSurround" xml:space="preserve">
+    <value>Missing or incompatible surround settings.</value>
+  </data>
   <data name="Surround.Tab" xml:space="preserve">
     <value>Surround</value>
   </data>
   <data name="Surround.Hint" xml:space="preserve">
-    <value>Test the channels of a virtual 5.1 or 7.1 surround on stereo headphones or speakers. Sound plays only when you click Test. It does not change audio from other apps, does not create physical channels and is not 3D audio (HRTF): front and back sound the same. These settings are not saved.</value>
+    <value>Test the channels of a virtual 5.1 or 7.1 surround on stereo headphones or speakers. Sound plays only when you click Test. It does not change audio from other apps, does not create physical channels and is not 3D audio (HRTF): front and back sound the same. Settings are saved on this computer, separately for each format.</value>
   </data>
   <data name="Surround.Layout" xml:space="preserve">
     <value>Format</value>
