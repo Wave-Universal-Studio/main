@@ -18,6 +18,9 @@ internal sealed partial class ApplicationMixerPanel : UserControl
     private readonly Label message = new() { AutoSize = true, Dock = DockStyle.Fill };
     private readonly Label endpointName = new() { AutoSize = true, Dock = DockStyle.Fill };
     private readonly Button refresh = new() { Text = StudioStrings.Get("ApplicationMixerPanel.AtualizarMixer"), AutoSize = true };
+    // Só pede a troca de tela: o soundboard continua único, dentro de Microfone.
+    private readonly Button openSoundboard = new() { Name = "OpenSoundboard", Text = StudioStrings.Get("Mixer.OpenSoundboard"), AutoSize = true };
+    internal event EventHandler? SoundboardRequested;
     private EndpointSelection target = new(null, 0);
     private bool reading;
     private bool readRequested;
@@ -50,7 +53,11 @@ internal sealed partial class ApplicationMixerPanel : UserControl
         grid.Columns.Add(new DataGridViewButtonColumn { Name = "Mute", HeaderText = StudioStrings.Get("ApplicationMixerPanel.Mute"), MinimumWidth = 110, FillWeight = 65 });
         grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Instance", HeaderText = StudioStrings.Get("ApplicationMixerPanel.InstanciaDaSessao"), ReadOnly = true, MinimumWidth = 150 });
         layout.Controls.Add(endpointName, 0, 0);
-        layout.Controls.Add(refresh, 0, 1);
+        var commands = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = Padding.Empty };
+        commands.Controls.Add(refresh);
+        commands.Controls.Add(openSoundboard);
+        layout.Controls.Add(commands, 0, 1);
+        openSoundboard.Click += (_, _) => SoundboardRequested?.Invoke(this, EventArgs.Empty);
         layout.Controls.Add(CreateViews(), 0, 2);
         layout.Controls.Add(message, 0, 3);
         Controls.Add(layout);

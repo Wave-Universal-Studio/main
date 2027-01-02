@@ -177,6 +177,13 @@ internal sealed partial class MainForm : Form
             UpdateMetering();
         };
         microphoneTabs.SelectedIndexChanged += (_, _) => UpdateMetering();
+        mixer.SoundboardRequested += (_, _) =>
+        {
+            // A aba interna muda primeiro para o medidor do microfone não ligar de passagem.
+            microphoneTabs.SelectedTab = soundboardPage;
+            tabs.SelectedTab = microphonePage;
+            soundboard.FocusKeys();
+        };
         Resize += (_, _) => UpdateMetering();
         UpdateMetering();
         closeSteps = [

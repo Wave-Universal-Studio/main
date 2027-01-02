@@ -293,6 +293,55 @@ public sealed class SoundboardUiTests
         Assert.Empty(backend.Opened);
     });
 
+    [Fact]
+    [Trait("Category", "WindowsIntegration")]
+    public Task MixerShortcutOpensTheSameSoundboardAndFocusesStopAll() => PreferencesUiTests.OnSta(async () =>
+    {
+        using var directory = new TemporarySettingsDirectory();
+        var backend = new FakeSoundboardBackend();
+        using var form = new MainForm(new SettingsStore(directory.FilePath), _ => { },
+            microphoneSession: new MicrophoneTestSession(new MicrophoneTestTests.FakeBackend()),
+            soundboardSession: new SoundboardSession(backend, new TransportActivityGuard())) { ShowInTaskbar = false, Opacity = 0 };
+        form.Show();
+        await form.StartupTask;
+        var panel = Assert.Single(PreferencesUiTests.Descendants(form).OfType<SoundboardPanel>());
+        var mixerPage = PreferencesUiTests.Descendants(form).OfType<TabPage>().Single(tab => tab.Text == StudioStrings.Get("Mixer.Tab"));
+        ((TabControl)mixerPage.Parent!).SelectedTab = mixerPage;
+        await PreferencesUiTests.PumpUntilAsync(() => Find<Button>(panel, "ChooseFile").Enabled);
+
+        Find<Button>(form, "OpenSoundboard").PerformClick();
+
+        var soundboardPage = (TabPage)panel.Parent!;
+        var microphoneTabs = (TabControl)soundboardPage.Parent!;
+        var microphonePage = (TabPage)microphoneTabs.Parent!;
+        Assert.Same(soundboardPage, microphoneTabs.SelectedTab);
+        Assert.Same(microphonePage, ((TabControl)microphonePage.Parent!).SelectedTab);
+        Assert.Same(panel, Assert.Single(PreferencesUiTests.Descendants(form).OfType<SoundboardPanel>()));
+        Assert.Same(Find<Button>(panel, "StopAll"), panel.ActiveControl);
+        Assert.Empty(backend.Opened); // Abrir pelo Mixer nunca toca som.
+        form.Close();
+        await PreferencesUiTests.PumpUntilAsync(() => form.IsDisposed);
+    });
+
+    [Theory]
+    [InlineData("pt-BR")]
+    [InlineData("en-US")]
+    [InlineData("es-ES")]
+    public Task MixerShortcutFitsTheMinimumWidth(string culture) => PreferencesUiTests.OnSta(async () =>
+    {
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture); // Vale só para a thread deste teste.
+        using var panel = new ApplicationMixerPanel();
+        using var host = new Form { ClientSize = new Size(480, 700), ShowInTaskbar = false, Opacity = 0 };
+        host.Controls.Add(panel);
+        host.Show();
+        var button = Find<Button>(panel, "OpenSoundboard");
+        Assert.Equal(StudioStrings.Get("Mixer.OpenSoundboard"), button.Text);
+        var area = panel.RectangleToScreen(panel.ClientRectangle);
+        var bounds = button.RectangleToScreen(button.ClientRectangle);
+        Assert.True(area.Contains(bounds), LayoutOverflowDiagnostics.Message(button.Name, button, area, bounds));
+        await panel.StopAsync();
+    });
+
     private sealed class Dialogs
     {
         public string? File;
