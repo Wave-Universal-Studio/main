@@ -2559,7 +2559,7 @@ Output: {2}{3}</value>
     <value>Recording</value>
   </data>
   <data name="Recording.Hint" xml:space="preserve">
-    <value>Records the microphone chosen in Devices straight to a WAV file, without effects. While paused, the microphone stays open but nothing is recorded. Changing microphones, suspending the computer or closing the app ends and saves the recording. Limit: 60 minutes or 1 GB.</value>
+    <value>Records the microphone chosen in Devices straight to a WAV file, without effects when the option below is unchecked. While paused, the microphone stays open but nothing is recorded. Changing microphones, suspending the computer or closing the app ends and saves the recording. Limit: 60 minutes or 1 GB.</value>
   </data>
   <data name="Recording.Microphone" xml:space="preserve">
     <value>Microphone: {0}</value>
@@ -2587,6 +2587,21 @@ Output: {2}{3}</value>
   </data>
   <data name="Recording.WindowTitle" xml:space="preserve">
     <value>● Recording — {0}</value>
+  </data>
+  <data name="Recording.ApplyVoice" xml:space="preserve">
+    <value>Apply voice effects</value>
+  </data>
+  <data name="Recording.VoiceHint" xml:space="preserve">
+    <value>Uses the voice chain from Microphone test as it is when you click Record. Noise reduction is not applied to the recording.</value>
+  </data>
+  <data name="Recording.VoiceInactive" xml:space="preserve">
+    <value>No voice effect is active. In Microphone test, set up the voice chain, clear bypass and turn on a stage (other than noise reduction).</value>
+  </data>
+  <data name="Recording.VoiceUnsupportedRate" xml:space="preserve">
+    <value>Voice effects require a 44.1 or 48 kHz microphone.</value>
+  </data>
+  <data name="Recording.RecordingWithVoice" xml:space="preserve">
+    <value>● RECORDING with voice effects to {0}</value>
   </data>
   <data name="Recording.Ready" xml:space="preserve">
     <value>Nothing is recorded until you click Record to file.</value>

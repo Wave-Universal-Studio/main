@@ -1,4 +1,5 @@
 using WaveStudio.Audio;
+using WaveStudio.Audio.Dsp;
 using WaveStudio.Audio.Recording;
 
 namespace WaveStudio.Desktop;
@@ -7,13 +8,17 @@ namespace WaveStudio.Desktop;
 internal sealed record RecordingDialogs(Func<IWin32Window, string, string?> ChooseFile);
 
 // Tela de gravação do microfone em arquivo (F11-I1). A captura só começa depois do clique em Gravar e da
-// escolha do arquivo. Grava o microfone selecionado em Dispositivos, sem efeitos; o caminho não é guardado
-// nas preferências.
+// escolha do arquivo. Grava o microfone selecionado em Dispositivos, sem efeitos ou, se marcado, com a cadeia
+// de voz do teste de microfone como está no clique (F11-I2). O caminho e a opção não são guardados nas
+// preferências.
 internal sealed class RecordingPanel : UserControl
 {
     private const int TextWidth = 430;
     private readonly MicrophoneRecordingSession session;
     private readonly RecordingDialogs dialogs;
+    private readonly Func<MicrophoneVoiceChainSettings> voiceChain;
+    private readonly CheckBox applyVoice = new() { Name = "RecordingApplyVoice", AutoSize = true,
+        Text = StudioStrings.Get("Recording.ApplyVoice") };
     private readonly System.Windows.Forms.Timer timer = new() { Interval = 100 };
     private readonly Label device = Line("RecordingDevice");
     private readonly Label time = Line("RecordingTime");
@@ -36,8 +41,10 @@ internal sealed class RecordingPanel : UserControl
     // Avisa a janela principal quando a gravação começa ou termina, para o indicador visível em qualquer aba.
     internal event Action<bool>? ActiveChanged;
 
-    public RecordingPanel(MicrophoneRecordingSession? session = null, RecordingDialogs? dialogs = null)
+    internal RecordingPanel(MicrophoneRecordingSession? session = null, RecordingDialogs? dialogs = null,
+        Func<MicrophoneVoiceChainSettings>? voiceChain = null)
     {
+        this.voiceChain = voiceChain ?? (static () => MicrophoneVoiceChainSettings.Off);
         this.session = session ?? new MicrophoneRecordingSession();
         this.dialogs = dialogs ?? new RecordingDialogs(AskFile);
         Dock = DockStyle.Fill;
@@ -51,6 +58,10 @@ internal sealed class RecordingPanel : UserControl
         Add(hint);
         Add(device);
         Add(inputMeter);
+        Add(applyVoice);
+        var voiceHint = Line("RecordingVoiceHint");
+        voiceHint.Text = StudioStrings.Get("Recording.VoiceHint");
+        Add(voiceHint);
         var buttons = new FlowLayoutPanel { AutoSize = true, MaximumSize = new Size(TextWidth, 0) };
         buttons.Controls.AddRange([start, pause, stop]);
         Add(buttons);
@@ -60,6 +71,7 @@ internal sealed class RecordingPanel : UserControl
         content.ResumeLayout(false);
         ResumeLayout(true);
 
+        applyVoice.CheckedChanged += (_, _) => { notice = null; ShowState(); }; // O aviso anterior deixa de valer.
         start.Click += async (_, _) => await StartAsync();
         pause.Click += async (_, _) => await RunAsync(this.session.Latest.State == RecordingState.Paused
             ? this.session.ResumeAsync : this.session.PauseAsync);
@@ -102,6 +114,18 @@ internal sealed class RecordingPanel : UserControl
     {
         if (stopped || choosing || inputId is null) return;
         string chosenInput = inputId;
+        MicrophoneVoiceChainSettings? effects = null;
+        if (applyVoice.Checked)
+        {
+            effects = voiceChain().WithoutNoiseSuppression();
+            if (!effects.IsActive)
+            {
+                // Não pede arquivo nem abre o microfone para depois gravar sem o que foi pedido.
+                notice = StudioStrings.Get("Recording.VoiceInactive");
+                ShowState();
+                return;
+            }
+        }
         string? path;
         choosing = true;
         ShowState();
@@ -122,7 +146,7 @@ internal sealed class RecordingPanel : UserControl
         {
             if (inputId != chosenInput || Volatile.Read(ref invalidated) != 0)
                 notice = StudioStrings.Get("Recording.SelectionChanged");
-            else await RunAsync(() => session.StartAsync(path));
+            else await RunAsync(() => session.StartAsync(path, effects));
         }
         ShowState();
     }
@@ -163,6 +187,7 @@ internal sealed class RecordingPanel : UserControl
         var value = session.Latest;
         bool idle = !stopped && pending == 0 && !choosing;
         start.Enabled = idle && inputId is not null && value.CanStart;
+        applyVoice.Enabled = start.Enabled; // Só há o que escolher quando dá para começar a gravar.
         pause.Enabled = idle && value.State is RecordingState.Recording or RecordingState.Paused;
         stop.Enabled = idle && value.State is RecordingState.Recording or RecordingState.Paused;
         pause.Text = StudioStrings.Get(value.State == RecordingState.Paused ? "Recording.Resume" : "Recording.Pause");
@@ -186,7 +211,7 @@ internal sealed class RecordingPanel : UserControl
         stopped = true;
         timer.Stop();
         inputMeter.Stop();
-        start.Enabled = pause.Enabled = stop.Enabled = false;
+        start.Enabled = pause.Enabled = stop.Enabled = applyVoice.Enabled = false;
         await session.DisposeAsync();
         timer.Dispose();
     }

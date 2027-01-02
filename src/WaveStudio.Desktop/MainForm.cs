@@ -58,7 +58,7 @@ internal sealed partial class MainForm : Form
         soundboard = new SoundboardPanel(soundboardSession, soundboardDialogs,
             recording: new(() => microphoneTest.Snapshot.CanExport, microphoneTest.ExportRecordingAsync));
         surround = new SurroundPanel(surroundSession);
-        recording = new RecordingPanel(recordingSession, recordingDialogs);
+        recording = new RecordingPanel(recordingSession, recordingDialogs, () => microphoneTest.VoiceChainSettings);
         routeReadiness = new ExternalRouteReadinessPanel(new ExternalRouteReadinessService());
         store = settingsStore ?? new SettingsStore(SettingsStore.DefaultPath);
         InitializeEqualizerProfiles();

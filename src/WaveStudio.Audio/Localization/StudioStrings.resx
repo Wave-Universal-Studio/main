@@ -2557,7 +2557,7 @@ Saída: {2}{3}</value>
     <value>Gravação</value>
   </data>
   <data name="Recording.Hint" xml:space="preserve">
-    <value>Grava o microfone escolhido em Dispositivos direto em um arquivo WAV, sem efeitos. Na pausa, o microfone continua aberto, mas nada é gravado. Trocar de microfone, suspender o computador ou fechar o programa encerra e salva. Limite: 60 minutos ou 1 GB.</value>
+    <value>Grava o microfone escolhido em Dispositivos direto em um arquivo WAV, sem efeitos se a opção abaixo estiver desmarcada. Na pausa, o microfone continua aberto, mas nada é gravado. Trocar de microfone, suspender o computador ou fechar o programa encerra e salva. Limite: 60 minutos ou 1 GB.</value>
   </data>
   <data name="Recording.Microphone" xml:space="preserve">
     <value>Microfone: {0}</value>
@@ -2585,6 +2585,21 @@ Saída: {2}{3}</value>
   </data>
   <data name="Recording.WindowTitle" xml:space="preserve">
     <value>● Gravando — {0}</value>
+  </data>
+  <data name="Recording.ApplyVoice" xml:space="preserve">
+    <value>Aplicar os efeitos de voz</value>
+  </data>
+  <data name="Recording.VoiceHint" xml:space="preserve">
+    <value>Usa a cadeia de voz de Teste de microfone como está ao clicar em Gravar. A redução de ruído não entra na gravação.</value>
+  </data>
+  <data name="Recording.VoiceInactive" xml:space="preserve">
+    <value>Nenhum efeito de voz ativo. Em Teste de microfone, configure a cadeia de voz, desmarque o bypass e ligue uma etapa (além da redução de ruído).</value>
+  </data>
+  <data name="Recording.VoiceUnsupportedRate" xml:space="preserve">
+    <value>Os efeitos de voz exigem microfone em 44,1 ou 48 kHz.</value>
+  </data>
+  <data name="Recording.RecordingWithVoice" xml:space="preserve">
+    <value>● GRAVANDO com efeitos de voz em {0}</value>
   </data>
   <data name="Recording.Ready" xml:space="preserve">
     <value>Nada é gravado até você clicar em Gravar em arquivo.</value>

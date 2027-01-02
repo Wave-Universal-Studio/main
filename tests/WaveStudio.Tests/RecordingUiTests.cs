@@ -1,5 +1,6 @@
 using System.Globalization;
 using WaveStudio.Audio;
+using WaveStudio.Audio.Dsp;
 using WaveStudio.Audio.Engine;
 using WaveStudio.Audio.Localization;
 using WaveStudio.Audio.Recording;
@@ -81,6 +82,37 @@ public sealed class RecordingUiTests
         await PreferencesUiTests.PumpUntilAsync(() => start.Enabled);
         Assert.Equal(StudioStrings.Get("Recording.SelectionChanged"), Find<Label>(panel, "RecordingStatus").Text);
         Assert.Empty(backend.Calls);
+        await panel.StopAsync();
+    });
+
+    [Fact]
+    public Task VoiceEffectsAreOptionalAndAskForNoFileWhenNoneIsActive() => PreferencesUiTests.OnSta(async () =>
+    {
+        using var directory = new TemporarySettingsDirectory();
+        int asked = 0;
+        var settings = MicrophoneVoiceChainSettings.Off;
+        var backend = new MicrophoneTestTests.FakeBackend();
+        using var panel = new RecordingPanel(new MicrophoneRecordingSession(backend, new TransportActivityGuard()),
+            new((_, _) => { asked++; return Path.Combine(directory.Path, "voz.wav"); }), () => settings);
+        using var host = Host(panel, 700);
+        var start = Find<Button>(panel, "RecordingStart");
+        var apply = Find<CheckBox>(panel, "RecordingApplyVoice");
+        var status = Find<Label>(panel, "RecordingStatus");
+        panel.SelectDevice(Input("mic"));
+        await PreferencesUiTests.PumpUntilAsync(() => start.Enabled);
+        Assert.False(apply.Checked);
+
+        apply.Checked = true;
+        start.PerformClick();
+        Assert.Equal(StudioStrings.Get("Recording.VoiceInactive"), status.Text);
+        Assert.Equal(0, asked);
+        Assert.Empty(backend.Calls);
+
+        settings = new MicrophoneVoiceChainSettings(bypass: false, effect: VoiceEffectPreset.Robot);
+        start.PerformClick();
+        await PreferencesUiTests.PumpUntilAsync(() => Find<Button>(panel, "RecordingStop").Enabled);
+        Assert.Equal(StudioStrings.Format("Recording.RecordingWithVoice", "voz.wav"), status.Text);
+        Assert.False(apply.Enabled); // Não muda no meio da gravação.
         await panel.StopAsync();
     });
 
