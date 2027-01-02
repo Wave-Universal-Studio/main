@@ -6,22 +6,18 @@ using Xunit;
 namespace WaveStudio.Tests;
 
 // TEMPORÁRIO (diagnóstico, não integrar): reproduz o layout desatualizado do AdvancedPreviewPanel.
-public sealed class TempLayoutStressTests
+internal static class TempLayoutStressTests
 {
-    [Theory]
-    [InlineData("pt-BR")]
-    [InlineData("en-US")]
-    [InlineData("es-ES")]
-    public Task Stress(string culture) => PreferencesUiTests.OnSta(() =>
+    internal static Task Run(string culture, bool settle) => PreferencesUiTests.OnSta(() =>
     {
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
         var report = new StringBuilder();
         var counts = new SortedDictionary<string, int>(StringComparer.Ordinal);
         void Count(string key) => counts[key] = counts.GetValueOrDefault(key) + 1;
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        for (int round = 0; round < 40 && clock.Elapsed < TimeSpan.FromSeconds(15); round++)
+        for (int round = 0; round < 40 && clock.Elapsed < TimeSpan.FromSeconds(11); round++)
         {
-            using var panel = new AdvancedPreviewPanel();
+            using var panel = new AdvancedPreviewPanel { SettleEnabled = settle };
             using var host = new Form { ClientSize = new Size(720, 560), ShowInTaskbar = false, Opacity = 0 };
             host.Controls.Add(panel);
             if (round % 2 == 0) LayoutBatch.ShowWithSuspendedLayout(host, () => host.Show());
@@ -39,6 +35,7 @@ public sealed class TempLayoutStressTests
                 host.ClientSize = new Size(width, 620);
                 Check(width);
             }
+            counts["settle"] = counts.GetValueOrDefault("settle") + panel.SettleCount;
 
             void Check(int width)
             {
@@ -72,7 +69,7 @@ public sealed class TempLayoutStressTests
             }
         }
 
-        Assert.Fail(culture + ": " + string.Join("; ", counts.Select(p => p.Key + "=" + p.Value)) + report);
+        Assert.Fail(culture + " settle=" + settle + ": " + string.Join("; ", counts.Select(p => p.Key + "=" + p.Value)) + report);
         return Task.CompletedTask;
     });
 
@@ -89,3 +86,16 @@ public sealed class TempLayoutStressTests
         return bad.Length == 0 ? null : bad.ToString();
     }
 }
+
+public sealed class TempStress0Tests { [Fact] public Task Run() => TempLayoutStressTests.Run("pt-BR", false); }
+public sealed class TempStress1Tests { [Fact] public Task Run() => TempLayoutStressTests.Run("pt-BR", false); }
+public sealed class TempStress2Tests { [Fact] public Task Run() => TempLayoutStressTests.Run("en-US", false); }
+public sealed class TempStress3Tests { [Fact] public Task Run() => TempLayoutStressTests.Run("en-US", false); }
+public sealed class TempStress4Tests { [Fact] public Task Run() => TempLayoutStressTests.Run("es-ES", false); }
+public sealed class TempStress5Tests { [Fact] public Task Run() => TempLayoutStressTests.Run("es-ES", false); }
+public sealed class TempStress6Tests { [Fact] public Task Run() => TempLayoutStressTests.Run("pt-BR", true); }
+public sealed class TempStress7Tests { [Fact] public Task Run() => TempLayoutStressTests.Run("pt-BR", true); }
+public sealed class TempStress8Tests { [Fact] public Task Run() => TempLayoutStressTests.Run("en-US", true); }
+public sealed class TempStress9Tests { [Fact] public Task Run() => TempLayoutStressTests.Run("en-US", true); }
+public sealed class TempStress10Tests { [Fact] public Task Run() => TempLayoutStressTests.Run("es-ES", true); }
+public sealed class TempStress11Tests { [Fact] public Task Run() => TempLayoutStressTests.Run("es-ES", true); }

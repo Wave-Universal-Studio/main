@@ -243,6 +243,35 @@ internal sealed class AdvancedPreviewPanel : UserControl
         ResumeLayout(true);
     }
 
+    internal bool SettleEnabled = true; // TEMPORÁRIO do diagnóstico
+    internal int SettleCount;
+    private bool settling;
+
+    protected override void OnLayout(LayoutEventArgs e)
+    {
+        base.OnLayout(e);
+        if (!SettleEnabled || settling || !HasStaleTable(this)) return;
+        SettleCount++;
+        settling = true;
+        try { LayoutInnermostFirst(this); }
+        finally { settling = false; }
+    }
+
+    private static bool HasStaleTable(Control parent)
+    {
+        foreach (Control child in parent.Controls)
+            if (child is TableLayoutPanel table && table.GetRowHeights().Sum() > table.ClientSize.Height || HasStaleTable(child))
+                return true;
+        return false;
+    }
+
+    private static void LayoutInnermostFirst(Control parent)
+    {
+        foreach (Control child in parent.Controls)
+            if (child.Controls.Count > 0) LayoutInnermostFirst(child);
+        parent.PerformLayout();
+    }
+
     internal event EventHandler? SettingsChanged;
 
     internal void SetRecordedSampleRate(int? rate)
