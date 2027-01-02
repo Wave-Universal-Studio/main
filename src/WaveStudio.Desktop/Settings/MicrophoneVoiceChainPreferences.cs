@@ -25,6 +25,13 @@ internal sealed class MicrophoneVoiceChainPreferences
     // Tom em semitons (F9-I9). Também opcional no esquema 8: em zero, nada é gravado.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? PitchSemitones => settings.Pitch.Semitones == 0 ? null : settings.Pitch.Semitones;
+    // Mistura de chorus, flanger e phaser (F9-I10), de 0 a 1. Opcionais no esquema 8: em zero, nada é gravado.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? ChorusMix => settings.Chorus.Mix == 0 ? null : settings.Chorus.Mix;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? FlangerMix => settings.Flanger.Mix == 0 ? null : settings.Flanger.Mix;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? PhaserMix => settings.Phaser.Mix == 0 ? null : settings.Phaser.Mix;
     internal bool IsActive => settings.IsActive;
 
     internal MicrophoneVoiceChainPreferences() : this(true, new(), new(), new(), new()) { }
@@ -33,7 +40,7 @@ internal sealed class MicrophoneVoiceChainPreferences
     public MicrophoneVoiceChainPreferences(bool bypass, MicrophoneDeEsserPreferences deEsser,
         MicrophoneAutomaticGainPreferences automaticGain, MicrophoneDynamicsPreferences dynamics,
         MicrophoneNoiseSuppressionPreferences noiseSuppression, VoiceEffectPreset? effectPreset = null,
-        double? pitchSemitones = null)
+        double? pitchSemitones = null, double? chorusMix = null, double? flangerMix = null, double? phaserMix = null)
     {
         ArgumentNullException.ThrowIfNull(deEsser);
         ArgumentNullException.ThrowIfNull(automaticGain);
@@ -44,7 +51,8 @@ internal sealed class MicrophoneVoiceChainPreferences
         Dynamics = dynamics;
         NoiseSuppression = noiseSuppression;
         settings = new(deEsser.ToDsp(), automaticGain.ToDsp(), dynamics.ToDsp(), bypass, noiseSuppression.ToDsp(),
-            effectPreset ?? VoiceEffectPreset.Off, pitchSemitones ?? 0);
+            effectPreset ?? VoiceEffectPreset.Off, pitchSemitones ?? 0,
+            chorusMix ?? 0, flangerMix ?? 0, phaserMix ?? 0);
     }
 
     internal MicrophoneVoiceChainSettings ToDsp() => settings;
@@ -52,7 +60,8 @@ internal sealed class MicrophoneVoiceChainPreferences
     internal bool SameAs(MicrophoneVoiceChainPreferences other) =>
         Bypass == other.Bypass && DeEsser.SameAs(other.DeEsser) && AutomaticGain.SameAs(other.AutomaticGain) &&
         Dynamics.SameAs(other.Dynamics) && NoiseSuppression.SameAs(other.NoiseSuppression) &&
-        EffectPreset == other.EffectPreset && PitchSemitones == other.PitchSemitones;
+        EffectPreset == other.EffectPreset && PitchSemitones == other.PitchSemitones &&
+        ChorusMix == other.ChorusMix && FlangerMix == other.FlangerMix && PhaserMix == other.PhaserMix;
 }
 
 // Redução de ruído estacionário da cadeia de voz (esquema 7): desligada e com 12 dB de redução máxima

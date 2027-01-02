@@ -212,6 +212,79 @@ public sealed class MicrophoneVoiceChainTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new MicrophoneVoiceChainSettings(pitchSemitones: -13));
     }
 
+    [Theory]
+    [InlineData("chorus", 1)]
+    [InlineData("chorus", 2)]
+    [InlineData("flanger", 1)]
+    [InlineData("flanger", 2)]
+    [InlineData("phaser", 1)]
+    [InlineData("phaser", 2)]
+    public void EachModulationAloneMakesTheChainActiveOnlyOutOfBypass(string modulation, int channels)
+    {
+        MicrophoneVoiceChainSettings Settings(bool bypass) => new(bypass: bypass,
+            chorusMix: modulation == "chorus" ? .5 : 0, flangerMix: modulation == "flanger" ? .5 : 0,
+            phaserMix: modulation == "phaser" ? .5 : 0);
+        Assert.False(Settings(true).IsActive);
+        Assert.True(Settings(false).IsActive);
+
+        var input = Tone(4800 * channels, .3, 440);
+        var expected = input.ToArray();
+        if (modulation == "chorus") new VoiceChorus(48000, channels, new ChorusSettings(true, mix: .5)).Process(expected);
+        else if (modulation == "flanger")
+            new VoiceFlanger(48000, channels, new FlangerSettings(true, mix: .5)).Process(expected);
+        else new VoicePhaser(48000, channels, new PhaserSettings(true, mix: .5)).Process(expected);
+
+        var chain = new MicrophoneVoiceChain(48000, channels, Settings(false));
+        var actual = input.ToArray();
+        chain.Process(actual);
+        Assert.Equal(expected, actual);
+        Assert.NotEqual(input, actual);
+
+        chain.Reset();
+        var again = input.ToArray();
+        chain.Process(again);
+        Assert.Equal(expected, again);
+    }
+
+    [Fact]
+    public void ModulationsFollowTheEffectInAFixedOrderAndSurviveDroppingTheNoiseReduction()
+    {
+        var input = Tone(9600, .4, 500);
+        var expected = input.ToArray();
+        new VoicePresetChain(48000, 1, VoiceEffectPreset.Telephone).Process(expected);
+        new VoiceChorus(48000, 1, new ChorusSettings(true, mix: .4)).Process(expected);
+        new VoiceFlanger(48000, 1, new FlangerSettings(true, mix: .3)).Process(expected);
+        new VoicePhaser(48000, 1, new PhaserSettings(true, mix: .2)).Process(expected);
+        for (int i = 0; i < expected.Length; i++) expected[i] = Math.Clamp(expected[i], -1f, 1f);
+        var actual = input.ToArray();
+        new MicrophoneVoiceChain(48000, 1, new MicrophoneVoiceChainSettings(bypass: false,
+            effect: VoiceEffectPreset.Telephone, chorusMix: .4, flangerMix: .3, phaserMix: .2)).Process(actual);
+        Assert.Equal(expected, actual);
+
+        var withoutNoise = new MicrophoneVoiceChainSettings(bypass: false, noiseSuppression: new(true),
+            chorusMix: .4, flangerMix: .3, phaserMix: .2).WithoutNoiseSuppression();
+        Assert.Equal(.4, withoutNoise.Chorus.Mix);
+        Assert.Equal(.3, withoutNoise.Flanger.Mix);
+        Assert.Equal(.2, withoutNoise.Phaser.Mix);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new MicrophoneVoiceChainSettings(chorusMix: 1.5));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new MicrophoneVoiceChainSettings(flangerMix: -.1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new MicrophoneVoiceChainSettings(phaserMix: 2));
+    }
+
+    [Fact]
+    public void PhaserWithoutDynamicsKeepsTheDigitalCeiling()
+    {
+        var random = new Random(7);
+        var input = Enumerable.Range(0, 9600).Select(_ => random.Next(2) == 0 ? -1f : 1f).ToArray();
+        var raw = input.ToArray();
+        new VoicePhaser(48000, 1, new PhaserSettings(true, mix: 1)).Process(raw);
+        Assert.Contains(raw, sample => MathF.Abs(sample) > 1); // premissa: sozinho, o phaser passa do teto
+
+        var actual = input.ToArray();
+        new MicrophoneVoiceChain(48000, 1, new MicrophoneVoiceChainSettings(bypass: false, phaserMix: 1)).Process(actual);
+        Assert.Equal(raw.Select(sample => Math.Clamp(sample, -1f, 1f)).ToArray(), actual);
+    }
+
     [Fact]
     public void ProviderBlocksMatchOneContinuousChainAcrossIrregularReads()
     {

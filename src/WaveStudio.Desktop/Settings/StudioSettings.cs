@@ -107,10 +107,12 @@ internal static partial class SettingsJson
             if (number == 6 && root.TryGetProperty("microphoneVoiceChain", out var voiceChain) &&
                 voiceChain.ValueKind == JsonValueKind.Object && voiceChain.TryGetProperty("noiseSuppression", out _))
                 throw new InvalidDataException(StudioStrings.Get("StudioSettings.InvalidMicrophoneVoiceChain"));
-            // O efeito e o tom de voz são campos opcionais só da versão atual: as anteriores nunca os gravaram.
+            // O efeito, o tom e as modulações de voz são campos opcionais só da versão atual: as anteriores nunca os gravaram.
             if (root.TryGetProperty("microphoneVoiceChain", out var olderChain) &&
                 olderChain.ValueKind == JsonValueKind.Object &&
-                (olderChain.TryGetProperty("effectPreset", out _) || olderChain.TryGetProperty("pitchSemitones", out _)))
+                (olderChain.TryGetProperty("effectPreset", out _) || olderChain.TryGetProperty("pitchSemitones", out _) ||
+                 olderChain.TryGetProperty("chorusMix", out _) || olderChain.TryGetProperty("flangerMix", out _) ||
+                 olderChain.TryGetProperty("phaserMix", out _)))
                 throw new InvalidDataException(StudioStrings.Get("StudioSettings.InvalidMicrophoneVoiceChain"));
             // O banco de pads só existe desde a v8; um arquivo anterior que já o traga não é aceito.
             if (root.TryGetProperty("soundboard", out _))
