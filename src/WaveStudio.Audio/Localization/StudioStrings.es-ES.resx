@@ -2682,7 +2682,7 @@ Salida: {2}{3}</value>
     <value>Reproducción detenida.</value>
   </data>
   <data name="Recording.PlayOutputChanged" xml:space="preserve">
-    <value>La salida cambió; la reproducción se detuvo.</value>
+    <value>La reproducción se detuvo porque los dispositivos cambiaron o se actualizaron.</value>
   </data>
   <data name="Recording.PlayInterrupted" xml:space="preserve">
     <value>El dispositivo interrumpió la reproducción.</value>

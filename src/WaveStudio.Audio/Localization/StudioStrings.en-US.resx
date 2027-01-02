@@ -2682,7 +2682,7 @@ Output: {2}{3}</value>
     <value>Playback stopped.</value>
   </data>
   <data name="Recording.PlayOutputChanged" xml:space="preserve">
-    <value>The output changed; playback stopped.</value>
+    <value>Playback stopped because the devices changed or were refreshed.</value>
   </data>
   <data name="Recording.PlayInterrupted" xml:space="preserve">
     <value>Playback was interrupted by the device.</value>

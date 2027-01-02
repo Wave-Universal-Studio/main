@@ -2680,7 +2680,7 @@ Saída: {2}{3}</value>
     <value>Reprodução parada.</value>
   </data>
   <data name="Recording.PlayOutputChanged" xml:space="preserve">
-    <value>A saída mudou; a reprodução parou.</value>
+    <value>A reprodução parou porque os dispositivos mudaram ou foram atualizados.</value>
   </data>
   <data name="Recording.PlayInterrupted" xml:space="preserve">
     <value>A reprodução foi interrompida pelo dispositivo.</value>

@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### Lista e reprodução das gravações (F11-I3)
+
+- **F11-I3, lista das gravações e reprodução dentro do app** ([PR #209](https://github.com/Wave-Universal-Studio/main/pull/209), 02/01/2027, Claude, sessão agendada, Linux sem .NET): em **Microfone › Gravação** há uma lista com o que foi gravado desde a abertura, com **Ouvir**, **Parar reprodução** e **Adicionar arquivo…** (para um WAV de antes), nos três idiomas. Só toca por clique, na saída escolhida em Dispositivos; o arquivo é lido aos poucos, então gravações longas não são carregadas na memória. Atualizar ou trocar dispositivos e suspender o computador param o som; não se grava enquanto toca, nem o contrário. Aceita WAV mono ou estéreo, de 16 bits ou ponto flutuante de 32, de 8 a 96 kHz. A lista não é guardada e o esquema das preferências não mudou. No CI do commit de código d952301 ([53355314219](https://github.com/Wave-Universal-Studio/main/actions/runs/53355314219), base 8ea263d): Debug e Release 2.604/0 (12 casos a mais), 10 Explicit excluídos, 0 avisos; o commit seguinte só muda um texto nos três idiomas e traz a documentação, e o CI do SHA final fica na PR. Saída e captura simuladas; nada tocado em dispositivo real. **Limitações:** sem pausa, sem avançar no tempo, sem controle de volume próprio (vale o do Windows) e sem histórico entre aberturas. **No PC:** gravar, ouvir com fones e volume baixo, parar no meio, ouvir uma gravação longa até o fim (conferir se o final não é cortado), adicionar um WAV antigo, desconectar os fones durante a reprodução e conferir a largura mínima nos três idiomas. **Próximo, sem o PC:** decidir o que falta da F11 para a base (pausar a reprodução é pequeno; guardar o histórico exige mudar o esquema das preferências; gravar a saída e multifaixa dependem do roteamento e do PC).
+
 ### Estabilidade dos testes (CI-T20 e CI-T21)
 
 - Só testes: a lista do dublê de áudio do soundboard passou a ser protegida entre threads, e os testes do painel avançado e da cadeia de voz saíram da fase paralela ([PR #207](https://github.com/Wave-Universal-Studio/main/pull/207), 02/01/2027). O programa não mudou.
