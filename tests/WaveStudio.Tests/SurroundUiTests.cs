@@ -110,8 +110,6 @@ public sealed class SurroundUiTests
     [InlineData("pt-BR")]
     [InlineData("en-US")]
     [InlineData("es-ES")]
-    [InlineData("en-US")]
-    [InlineData("es-ES")]
     public Task ControlsFitTheMinimumWidth(string culture) => PreferencesUiTests.OnSta(async () =>
     {
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture); // Vale só para a thread deste teste.
