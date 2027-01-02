@@ -35,7 +35,7 @@ internal static class TempLayoutStressTests
                 host.ClientSize = new Size(width, 620);
                 Check(width);
             }
-            counts["settle"] = counts.GetValueOrDefault("settle") + panel.SettleCount;
+            counts["settle"] = counts.GetValueOrDefault("settle") + panel.SettleCount; counts["settle_cheios"] = counts.GetValueOrDefault("settle_cheios") + panel.SettleFull; counts["settle_ms"] = counts.GetValueOrDefault("settle_ms") + (int)System.Diagnostics.Stopwatch.GetElapsedTime(0, panel.SettleTicks).TotalMilliseconds; counts["total_ms"] = (int)clock.ElapsedMilliseconds;
 
             void Check(int width)
             {

@@ -254,13 +254,31 @@ internal sealed class AdvancedPreviewPanel : UserControl
         SettleStaleLayout();
     }
 
+    internal long SettleTicks;
+    internal int SettleFull;
+
     private void SettleStaleLayout()
     {
-        if (!SettleEnabled || settling || !HasStaleTable(this)) return;
+        if (!SettleEnabled || settling) return;
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (StaleTable(this) is not { } stale) { SettleTicks += System.Diagnostics.Stopwatch.GetTimestamp() - start; return; }
         SettleCount++;
         settling = true;
-        try { LayoutInnermostFirst(this); }
-        finally { settling = false; }
+        try
+        {
+            for (Control child = stale; child != this && child.Parent is { } parent; child = parent)
+                parent.PerformLayout(child, "PreferredSize");
+            if (StaleTable(this) is not null)
+            {
+                SettleFull++;
+                LayoutInnermostFirst(this);
+            }
+        }
+        finally
+        {
+            settling = false;
+            SettleTicks += System.Diagnostics.Stopwatch.GetTimestamp() - start;
+        }
     }
 
     private void WatchTables(Control parent)
@@ -272,12 +290,14 @@ internal sealed class AdvancedPreviewPanel : UserControl
         }
     }
 
-    private static bool HasStaleTable(Control parent)
+    private static TableLayoutPanel? StaleTable(Control parent)
     {
         foreach (Control child in parent.Controls)
-            if (child is TableLayoutPanel table && table.GetRowHeights().Sum() > table.ClientSize.Height || HasStaleTable(child))
-                return true;
-        return false;
+        {
+            if (StaleTable(child) is { } inner) return inner;
+            if (child is TableLayoutPanel table && table.GetRowHeights().Sum() > table.ClientSize.Height) return table;
+        }
+        return null;
     }
 
     private static void LayoutInnermostFirst(Control parent)
