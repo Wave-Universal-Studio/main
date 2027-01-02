@@ -22,6 +22,9 @@ internal sealed class MicrophoneVoiceChainPreferences
     // anteriores continuam abrindo como estavam.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public VoiceEffectPreset? EffectPreset => settings.Effect == VoiceEffectPreset.Off ? null : settings.Effect;
+    // Tom em semitons (F9-I9). Também opcional no esquema 8: em zero, nada é gravado.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? PitchSemitones => settings.Pitch.Semitones == 0 ? null : settings.Pitch.Semitones;
     internal bool IsActive => settings.IsActive;
 
     internal MicrophoneVoiceChainPreferences() : this(true, new(), new(), new(), new()) { }
@@ -29,7 +32,8 @@ internal sealed class MicrophoneVoiceChainPreferences
     [JsonConstructor]
     public MicrophoneVoiceChainPreferences(bool bypass, MicrophoneDeEsserPreferences deEsser,
         MicrophoneAutomaticGainPreferences automaticGain, MicrophoneDynamicsPreferences dynamics,
-        MicrophoneNoiseSuppressionPreferences noiseSuppression, VoiceEffectPreset? effectPreset = null)
+        MicrophoneNoiseSuppressionPreferences noiseSuppression, VoiceEffectPreset? effectPreset = null,
+        double? pitchSemitones = null)
     {
         ArgumentNullException.ThrowIfNull(deEsser);
         ArgumentNullException.ThrowIfNull(automaticGain);
@@ -40,7 +44,7 @@ internal sealed class MicrophoneVoiceChainPreferences
         Dynamics = dynamics;
         NoiseSuppression = noiseSuppression;
         settings = new(deEsser.ToDsp(), automaticGain.ToDsp(), dynamics.ToDsp(), bypass, noiseSuppression.ToDsp(),
-            effectPreset ?? VoiceEffectPreset.Off);
+            effectPreset ?? VoiceEffectPreset.Off, pitchSemitones ?? 0);
     }
 
     internal MicrophoneVoiceChainSettings ToDsp() => settings;
@@ -48,7 +52,7 @@ internal sealed class MicrophoneVoiceChainPreferences
     internal bool SameAs(MicrophoneVoiceChainPreferences other) =>
         Bypass == other.Bypass && DeEsser.SameAs(other.DeEsser) && AutomaticGain.SameAs(other.AutomaticGain) &&
         Dynamics.SameAs(other.Dynamics) && NoiseSuppression.SameAs(other.NoiseSuppression) &&
-        EffectPreset == other.EffectPreset;
+        EffectPreset == other.EffectPreset && PitchSemitones == other.PitchSemitones;
 }
 
 // Redução de ruído estacionário da cadeia de voz (esquema 7): desligada e com 12 dB de redução máxima

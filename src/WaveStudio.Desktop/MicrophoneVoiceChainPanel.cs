@@ -33,6 +33,8 @@ internal sealed class MicrophoneVoiceChainPanel : UserControl
     {
         DropDownStyle = ComboBoxStyle.DropDownList, Width = 200, AccessibleName = TextFor("EffectPreset")
     };
+    // Zero mantém o tom original.
+    private readonly NumericUpDown pitch = Number("PitchSemitones", -12, 12, 0, 1, 1);
     private readonly CheckBox gate = Toggle("EnableGate");
     private readonly NumericUpDown gateThreshold = Number("GateThreshold", -80, 0, -45);
     private readonly NumericUpDown boost = Number("Boost", 0, 30, 0);
@@ -72,7 +74,7 @@ internal sealed class MicrophoneVoiceChainPanel : UserControl
         {
             Text = TextFor("EffectHint"), AutoSize = true, MaximumSize = new Size(440, 0), Dock = DockStyle.Top
         };
-        var effectSection = Section("VoiceEffect", Flow(Field(effect)), effectHint);
+        var effectSection = Section("VoiceEffect", Flow(Field(pitch), Field(effect)), effectHint);
         var dynamicsSection = Section("Dynamics",
             Flow(gate, Field(gateThreshold), Field(boost)),
             Flow(compressor, Field(compressorThreshold), Field(compressorRatio)),
@@ -85,7 +87,7 @@ internal sealed class MicrophoneVoiceChainPanel : UserControl
         foreach (var number in new[]
                  {
                      noiseReductionMaximum, deEsserFrequency, deEsserThreshold, deEsserReduction, automaticGainTarget,
-                     automaticGainBoost, gateThreshold, boost, compressorThreshold, compressorRatio, saturationDrive, ceiling
+                     automaticGainBoost, pitch, gateThreshold, boost, compressorThreshold, compressorRatio, saturationDrive, ceiling
                  })
             number.ValueChanged += (_, _) => NotifySettingsChanged();
         effect.SelectedIndexChanged += (_, _) => NotifySettingsChanged();
@@ -148,6 +150,7 @@ internal sealed class MicrophoneVoiceChainPanel : UserControl
             automaticGainBoost.Value = (decimal)gain.MaximumBoostDb;
 
             effect.SelectedIndex = (int)(preferences.EffectPreset ?? VoiceEffectPreset.Off);
+            pitch.Value = (decimal)(preferences.PitchSemitones ?? 0);
 
             var dynamics = preferences.Dynamics;
             gate.Checked = dynamics.Gate.Enabled;
@@ -193,7 +196,7 @@ internal sealed class MicrophoneVoiceChainPanel : UserControl
         return new(bypass.Checked, new MicrophoneDeEsserPreferences(newDeEsser),
             new MicrophoneAutomaticGainPreferences(newGain), new MicrophoneDynamicsPreferences(newDynamics),
             new MicrophoneNoiseSuppressionPreferences(noiseReduction.Checked, (double)noiseReductionMaximum.Value),
-            (VoiceEffectPreset)effect.SelectedIndex);
+            (VoiceEffectPreset)effect.SelectedIndex, (double)pitch.Value);
     }
 
     internal void SetSaveStatus(string message) => saveStatus.Text = message;

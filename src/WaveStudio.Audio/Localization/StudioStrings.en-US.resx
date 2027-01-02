@@ -1791,7 +1791,7 @@ Output: {2}{3}</value>
     <value>Chain bypassed (no processing)</value>
   </data>
   <data name="MicrophoneVoiceChain.Order" xml:space="preserve">
-    <value>Fixed order: noise reduction (with a profile), de-esser, AGC, voice effect and dynamics (gate, boost, compressor, saturation and limiter). Attacks, releases and other saved settings are kept.</value>
+    <value>Fixed order: noise reduction (with a profile), de-esser, AGC, pitch, voice effect and dynamics (gate, boost, compressor, saturation and limiter). Attacks, releases and other saved settings are kept.</value>
   </data>
   <data name="MicrophoneVoiceChain.DeEsser" xml:space="preserve">
     <value>De-esser</value>
@@ -1823,6 +1823,9 @@ Output: {2}{3}</value>
   <data name="MicrophoneVoiceChain.VoiceEffect" xml:space="preserve">
     <value>Voice effect</value>
   </data>
+  <data name="MicrophoneVoiceChain.PitchSemitones" xml:space="preserve">
+    <value>Pitch (semitones)</value>
+  </data>
   <data name="MicrophoneVoiceChain.EffectPreset" xml:space="preserve">
     <value>Effect</value>
   </data>
@@ -1842,7 +1845,7 @@ Output: {2}{3}</value>
     <value>Megaphone</value>
   </data>
   <data name="MicrophoneVoiceChain.EffectHint" xml:space="preserve">
-    <value>Applies only to Play with voice chain, with the chain out of bypass. It does not change the microphone in other apps.</value>
+    <value>Applies only to Play with voice chain, with the chain out of bypass. Pitch 0 keeps the original voice. It does not change the microphone in other apps.</value>
   </data>
   <data name="MicrophoneVoiceChain.Dynamics" xml:space="preserve">
     <value>Voice dynamics</value>

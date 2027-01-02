@@ -165,6 +165,53 @@ public sealed class MicrophoneVoiceChainTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new MicrophoneVoiceChainSettings(effect: (VoiceEffectPreset)99));
     }
 
+    [Theory]
+    [InlineData(-12, 1)]
+    [InlineData(-.5, 2)]
+    [InlineData(5, 1)]
+    [InlineData(12, 2)]
+    public void PitchAloneMakesTheChainActiveOnlyOutOfBypass(double semitones, int channels)
+    {
+        Assert.False(new MicrophoneVoiceChainSettings(pitchSemitones: semitones).IsActive);
+        var settings = new MicrophoneVoiceChainSettings(bypass: false, pitchSemitones: semitones);
+        Assert.True(settings.IsActive);
+
+        var input = Tone(4800 * channels, .3, 440);
+        var expected = input.ToArray();
+        new VoicePitchShifter(48000, channels, new PitchShiftSettings(true, semitones)).Process(expected);
+        var chain = new MicrophoneVoiceChain(48000, channels, settings);
+        var actual = input.ToArray();
+        chain.Process(actual);
+        Assert.Equal(expected, actual);
+        Assert.NotEqual(input, actual);
+
+        chain.Reset();
+        var again = input.ToArray();
+        chain.Process(again);
+        Assert.Equal(expected, again);
+    }
+
+    [Fact]
+    public void PitchComesBeforeTheVoiceEffectAndSurvivesDroppingTheNoiseReduction()
+    {
+        var input = Tone(9600, .4, 500);
+        var expected = input.ToArray();
+        new VoicePitchShifter(48000, 1, new PitchShiftSettings(true, 4)).Process(expected);
+        new VoicePresetChain(48000, 1, VoiceEffectPreset.Telephone).Process(expected);
+        var actual = input.ToArray();
+        new MicrophoneVoiceChain(48000, 1, new MicrophoneVoiceChainSettings(bypass: false,
+            effect: VoiceEffectPreset.Telephone, pitchSemitones: 4)).Process(actual);
+        Assert.Equal(expected, actual);
+
+        var withoutNoise = new MicrophoneVoiceChainSettings(bypass: false, noiseSuppression: new(true),
+            pitchSemitones: -3).WithoutNoiseSuppression();
+        Assert.Equal(-3, withoutNoise.Pitch.Semitones);
+        Assert.True(withoutNoise.IsActive);
+        Assert.False(new MicrophoneVoiceChainSettings(bypass: false).IsActive);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new MicrophoneVoiceChainSettings(pitchSemitones: 12.5));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new MicrophoneVoiceChainSettings(pitchSemitones: -13));
+    }
+
     [Fact]
     public void ProviderBlocksMatchOneContinuousChainAcrossIrregularReads()
     {
