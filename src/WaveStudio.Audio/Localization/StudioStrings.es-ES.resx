@@ -1034,7 +1034,7 @@ https://vb-audio.com/Cable/VBCABLE_ReferenceManual.pdf</value>
     <value>20%</value>
   </data>
   <data name="MicrophoneTestPanel.AudioSomenteEmMemoriaApagado" xml:space="preserve">
-    <value>El audio solo se conserva en memoria. Se borra al pulsar Borrar prueba, cambiar o actualizar dispositivos, suspender el equipo o cerrar la aplicación. No se guarda en un archivo, no se envía ni se reproduce automáticamente. La prueba carece de monitorización en directo.</value>
+    <value>El audio solo se conserva en memoria. Se borra al pulsar Borrar prueba, cambiar o actualizar dispositivos, suspender el equipo o cerrar la aplicación. No se envía ni se reproduce automáticamente, y solo se guarda en un archivo si usted lo guarda en un pad del soundboard. La prueba carece de monitorización en directo.</value>
   </data>
   <data name="MicrophoneTestPanel.EscolhaEntradaESaidaNa" xml:space="preserve">
     <value>Elija la entrada y la salida en la pestaña Dispositivos. Antes de grabar o escuchar, compruebe el volumen en Windows y si el sonido está silenciado.</value>
@@ -2500,5 +2500,23 @@ Salida: {2}{3}</value>
   </data>
   <data name="Surround.ChannelSideRight" xml:space="preserve">
     <value>Lateral derecho</value>
+  </data>
+  <data name="Soundboard.SaveRecording" xml:space="preserve">
+    <value>Guardar la grabación de prueba en este pad…</value>
+  </data>
+  <data name="Soundboard.SaveRecordingHint" xml:space="preserve">
+    <value>Grabe antes en la prueba de micrófono. Usted elige el archivo WAV; conserva la grabación original, sin cadena de voz, EQ ni efectos.</value>
+  </data>
+  <data name="Soundboard.SaveFilter" xml:space="preserve">
+    <value>Sonido WAV (*.wav)|*.wav</value>
+  </data>
+  <data name="Soundboard.SaveNeedsWav" xml:space="preserve">
+    <value>No se guardó nada: elija un nombre terminado en .wav.</value>
+  </data>
+  <data name="Soundboard.NoRecording" xml:space="preserve">
+    <value>No se guardó nada: la grabación de prueba ya no está disponible.</value>
+  </data>
+  <data name="Soundboard.SaveFailed" xml:space="preserve">
+    <value>No se pudo guardar la grabación en esa ubicación.</value>
   </data>
 </root>

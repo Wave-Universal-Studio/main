@@ -41,8 +41,14 @@ internal sealed class MicrophoneTestEngine(IMicrophoneTestBackend backend, Func<
         LimiterFrames = playbackSource?.LimiterFrames ?? limiterFrames,
         NoiseProfileDuration = noiseProfile?.Duration,
         CanLearnNoiseProfile = !Busy && cleanupError is null && clip is { Length: > 0 } &&
-            State != MicrophoneTestState.Disposed && PreviewDsp.SupportsRate(clip.Format.SampleRate)
+            State != MicrophoneTestState.Disposed && PreviewDsp.SupportsRate(clip.Format.SampleRate),
+        CanExport = !Busy && cleanupError is null && clip is { Length: > 0 } && State != MicrophoneTestState.Disposed
     };
+
+    // Copia a gravação parada para uma imagem WAV (F8-I16). O clipe continua em memória, como antes.
+    internal byte[]? ExportRecording(long revision, Func<bool>? requested = null) =>
+        Busy || !Valid(revision) || !(requested?.Invoke() ?? true) || cleanupError is not null ||
+            clip?.Length is not > 0 ? null : clip.ToWav();
 
     internal void Select(string? input, string? output, long revision)
     {

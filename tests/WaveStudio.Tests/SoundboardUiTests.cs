@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using NAudio.Wave;
@@ -474,6 +475,65 @@ public sealed class SoundboardUiTests
         second.Dispose();
         Assert.True(first.Register(3, modifiers, Keys.F11)); // Descartar libera a combinação.
         return Task.CompletedTask;
+    });
+
+    // A gravação vem de um teste de microfone com captura simulada.
+    [Fact]
+    public Task TestRecordingIsSavedToThePadOnlyOnClick() => PreferencesUiTests.OnSta(async () =>
+    {
+        using var directory = new TemporarySettingsDirectory();
+        var capture = new MicrophoneTestTests.FakeBackend();
+        await using var microphone = new MicrophoneTestSession(capture);
+        var backend = new FakeSoundboardBackend();
+        string? target = null;
+        int asked = 0;
+        using var panel = new SoundboardPanel(new SoundboardSession(backend, new TransportActivityGuard()),
+            new(() => null, _ => null, () => { asked++; return target; }), new FakeHotkeys(),
+            new(() => microphone.Latest.CanExport, microphone.ExportRecordingAsync));
+        using var host = new Form { ClientSize = new Size(720, 800), ShowInTaskbar = false, Opacity = 0 };
+        host.Controls.Add(panel);
+        LayoutBatch.ShowWithSuspendedLayout(host, () => host.Show());
+        panel.LoadPreferences(new(), canSave: true);
+        SoundboardPreferences? saved = null;
+        panel.PreferencesChanged += value => saved = value;
+        var save = Find<Button>(panel, "SaveRecording");
+        var status = Find<Label>(panel, "Status");
+        Assert.False(save.Enabled); // Sem gravação não há o que salvar.
+
+        await microphone.SelectAsync("entrada", "saida");
+        await microphone.RecordAsync();
+        var bytes = new byte[4800 * sizeof(float)];
+        for (int frame = 0; frame < 4800; frame++)
+            BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(frame * sizeof(float)), .25f);
+        capture.Capture.Receive!(bytes);
+        await microphone.StopAsync();
+        await PreferencesUiTests.PumpUntilAsync(() => save.Enabled);
+
+        save.PerformClick(); // Escolha cancelada: nada é gravado.
+        target = Path.Combine(directory.Path, "Voz.mp3");
+        save.PerformClick();
+        await PreferencesUiTests.PumpUntilAsync(() => status.Text == StudioStrings.Get("Soundboard.SaveNeedsWav"));
+        Assert.False(File.Exists(target));
+        Assert.Null(saved);
+
+        target = Path.Combine(directory.Path, "Voz.wav");
+        File.WriteAllText(target, "antigo"); // A confirmação de substituir é do diálogo do Windows.
+        Find<RadioButton>(panel, "Edit2").Checked = true;
+        save.PerformClick();
+        await PreferencesUiTests.PumpUntilAsync(() => Find<Button>(panel, "Pad2").Enabled);
+
+        Assert.Equal(3, asked);
+        Assert.Equal(target, saved!.Pads[1].FilePath);
+        Assert.Equal("Voz", saved.Pads[1].Name);
+        var clip = SoundboardWavReader.ReadFile(target);
+        Assert.Equal((4800, 1, 48000), (clip.Frames, clip.Channels, clip.SampleRate));
+        Assert.Equal(target, Assert.Single(Directory.GetFiles(directory.Path, "Voz*"))); // Sem temporário esquecido.
+        Assert.Empty(backend.Opened); // Salvar nunca toca som.
+
+        await microphone.ClearAsync();
+        await PreferencesUiTests.PumpUntilAsync(() => !save.Enabled);
+        Assert.Null(await microphone.ExportRecordingAsync());
+        await panel.StopAsync();
     });
 
     private static SoundboardPadPreferences EmptyBankPad() => new("", "#2F6FDB", SoundboardPlaybackMode.OneShot, 0, null, null);

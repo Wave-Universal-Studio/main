@@ -14,6 +14,8 @@ public sealed record MicrophoneTestSnapshot(MicrophoneTestState State, TimeSpan 
     // Duração do perfil de ruído em memória (null sem perfil) e se a gravação atual pode virar perfil.
     public TimeSpan? NoiseProfileDuration { get; init; }
     public bool CanLearnNoiseProfile { get; init; }
+    // Há uma gravação parada em memória que pode virar um arquivo WAV por pedido explícito (F8-I16).
+    public bool CanExport { get; init; }
 }
 
 internal delegate void TestAudioData(ReadOnlySpan<byte> data);
