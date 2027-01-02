@@ -113,12 +113,14 @@ public sealed class AdvancedPreviewUiTests
     });
 
     [Fact]
-    public Task ControlsFitTheMinimumPreviewWidth() => PreferencesUiTests.OnSta(() =>
+    public Task ControlsFitTheMinimumPreviewWidth() => PreferencesUiTests.OnSta(async () =>
     {
         using var panel = new AdvancedPreviewPanel();
         using var host = Show(panel);
         host.ClientSize = new Size(480, 620);
         ControlByName<Button>(panel, "AddFilter").PerformClick();
+        // O painel confere o próprio layout pelo laço de mensagens depois do redimensionamento (CI-T17).
+        await Task.Yield();
 
         var area = panel.RectangleToScreen(panel.ClientRectangle);
         var fields = PreferencesUiTests.Descendants(panel).Where(control =>
@@ -131,7 +133,6 @@ public sealed class AdvancedPreviewUiTests
             Assert.True(area.Contains(bounds),
                 LayoutOverflowDiagnostics.Message(field.AccessibleName, field, area, bounds));
         });
-        return Task.CompletedTask;
     });
 
     private static T ControlByName<T>(Control root, string key) where T : Control =>
