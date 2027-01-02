@@ -212,6 +212,7 @@ internal sealed class AdvancedPreviewPanel : UserControl
         var bass = Section("VirtualBass", Flow(virtualBass, virtualBassRemoveLows),
             Flow(Field(virtualBassCutoff), Field(virtualBassHarmonics)), virtualBassNote);
         Controls.Add(Stack(eq, bass, ambience, stereo, dynamics, saveStatus));
+        WatchTables(this);
 
         add.Click += (_, _) => AddFilter();
         remove.Click += (_, _) => RemoveFilter();
@@ -250,11 +251,25 @@ internal sealed class AdvancedPreviewPanel : UserControl
     protected override void OnLayout(LayoutEventArgs e)
     {
         base.OnLayout(e);
+        SettleStaleLayout();
+    }
+
+    private void SettleStaleLayout()
+    {
         if (!SettleEnabled || settling || !HasStaleTable(this)) return;
         SettleCount++;
         settling = true;
         try { LayoutInnermostFirst(this); }
         finally { settling = false; }
+    }
+
+    private void WatchTables(Control parent)
+    {
+        foreach (Control child in parent.Controls)
+        {
+            if (child is TableLayoutPanel) child.Layout += (_, _) => SettleStaleLayout();
+            WatchTables(child);
+        }
     }
 
     private static bool HasStaleTable(Control parent)

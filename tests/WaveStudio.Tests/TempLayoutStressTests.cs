@@ -8,14 +8,14 @@ namespace WaveStudio.Tests;
 // TEMPORÁRIO (diagnóstico, não integrar): reproduz o layout desatualizado do AdvancedPreviewPanel.
 internal static class TempLayoutStressTests
 {
-    internal static Task Run(string culture, bool settle) => PreferencesUiTests.OnSta(() =>
+    internal static Task Run(string culture, bool settle) => Sta(() =>
     {
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
         var report = new StringBuilder();
         var counts = new SortedDictionary<string, int>(StringComparer.Ordinal);
         void Count(string key) => counts[key] = counts.GetValueOrDefault(key) + 1;
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        for (int round = 0; round < 40 && clock.Elapsed < TimeSpan.FromSeconds(11); round++)
+        for (int round = 0; round < 200 && clock.Elapsed < TimeSpan.FromSeconds(150); round++)
         {
             using var panel = new AdvancedPreviewPanel { SettleEnabled = settle };
             using var host = new Form { ClientSize = new Size(720, 560), ShowInTaskbar = false, Opacity = 0 };
@@ -73,6 +73,29 @@ internal static class TempLayoutStressTests
         return Task.CompletedTask;
     });
 
+    private static Task Sta(Func<Task> body)
+    {
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            Exception? failure = null;
+            using var context = new ApplicationContext();
+            using var dispatch = new Control();
+            _ = dispatch.Handle;
+            dispatch.BeginInvoke((Action)(async () =>
+            {
+                try { await body(); }
+                catch (Exception error) { failure = error; }
+                finally { context.ExitThread(); }
+            }));
+            Application.Run(context);
+            if (failure is null) done.TrySetResult(); else done.TrySetException(failure);
+        }) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        return done.Task.WaitAsync(TimeSpan.FromSeconds(200));
+    }
+
     private static string? Stale(Control root)
     {
         var bad = new StringBuilder();
@@ -88,14 +111,8 @@ internal static class TempLayoutStressTests
 }
 
 public sealed class TempStress0Tests { [Fact] public Task Run() => TempLayoutStressTests.Run("pt-BR", false); }
-public sealed class TempStress1Tests { [Fact] public Task Run() => TempLayoutStressTests.Run("pt-BR", false); }
-public sealed class TempStress2Tests { [Fact] public Task Run() => TempLayoutStressTests.Run("en-US", false); }
-public sealed class TempStress3Tests { [Fact] public Task Run() => TempLayoutStressTests.Run("en-US", false); }
-public sealed class TempStress4Tests { [Fact] public Task Run() => TempLayoutStressTests.Run("es-ES", false); }
-public sealed class TempStress5Tests { [Fact] public Task Run() => TempLayoutStressTests.Run("es-ES", false); }
-public sealed class TempStress6Tests { [Fact] public Task Run() => TempLayoutStressTests.Run("pt-BR", true); }
-public sealed class TempStress7Tests { [Fact] public Task Run() => TempLayoutStressTests.Run("pt-BR", true); }
-public sealed class TempStress8Tests { [Fact] public Task Run() => TempLayoutStressTests.Run("en-US", true); }
-public sealed class TempStress9Tests { [Fact] public Task Run() => TempLayoutStressTests.Run("en-US", true); }
-public sealed class TempStress10Tests { [Fact] public Task Run() => TempLayoutStressTests.Run("es-ES", true); }
-public sealed class TempStress11Tests { [Fact] public Task Run() => TempLayoutStressTests.Run("es-ES", true); }
+public sealed class TempStress1Tests { [Fact] public Task Run() => TempLayoutStressTests.Run("en-US", false); }
+public sealed class TempStress2Tests { [Fact] public Task Run() => TempLayoutStressTests.Run("es-ES", false); }
+public sealed class TempStress3Tests { [Fact] public Task Run() => TempLayoutStressTests.Run("pt-BR", true); }
+public sealed class TempStress4Tests { [Fact] public Task Run() => TempLayoutStressTests.Run("en-US", true); }
+public sealed class TempStress5Tests { [Fact] public Task Run() => TempLayoutStressTests.Run("es-ES", true); }
