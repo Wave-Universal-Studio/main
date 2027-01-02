@@ -71,6 +71,7 @@ internal sealed class RecordingPanel : UserControl
         content.ResumeLayout(false);
         ResumeLayout(true);
 
+        applyVoice.CheckedChanged += (_, _) => { notice = null; ShowState(); }; // O aviso anterior deixa de valer.
         start.Click += async (_, _) => await StartAsync();
         pause.Click += async (_, _) => await RunAsync(this.session.Latest.State == RecordingState.Paused
             ? this.session.ResumeAsync : this.session.PauseAsync);
