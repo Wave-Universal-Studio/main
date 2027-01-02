@@ -45,6 +45,10 @@ internal sealed class SoundboardPanel : UserControl
         AccessibleName = StudioStrings.Get("Soundboard.Mode") };
     private readonly NumericUpDown volume = Number("PadVolume", "Soundboard.Volume", -60, 0, 0, decimals: 1);
     private readonly NumericUpDown group = Number("PadGroup", "Soundboard.Group", 0, SoundboardPad.MaximumExclusiveGroup, 0);
+    private readonly NumericUpDown trimStart = Seconds("PadTrimStart", "Soundboard.TrimStart", SoundboardPadCut.MaximumTrimMs);
+    private readonly NumericUpDown trimEnd = Seconds("PadTrimEnd", "Soundboard.TrimEnd", SoundboardPadCut.MaximumTrimMs);
+    private readonly NumericUpDown fadeIn = Seconds("PadFadeIn", "Soundboard.FadeIn", SoundboardPadCut.MaximumFadeMs);
+    private readonly NumericUpDown fadeOut = Seconds("PadFadeOut", "Soundboard.FadeOut", SoundboardPadCut.MaximumFadeMs);
     private int selected;
     private bool binding;
     private bool opened;
@@ -85,6 +89,11 @@ internal sealed class SoundboardPanel : UserControl
         Add(Row(Caption("Soundboard.Volume"), volume));
         Add(Row(Caption("Soundboard.Group"), group));
         Add(Hint("Soundboard.GroupHint"));
+        Add(Row(Caption("Soundboard.TrimStart"), trimStart));
+        Add(Row(Caption("Soundboard.TrimEnd"), trimEnd));
+        Add(Row(Caption("Soundboard.FadeIn"), fadeIn));
+        Add(Row(Caption("Soundboard.FadeOut"), fadeOut));
+        Add(Hint("Soundboard.CutHint"));
         Add(saveStatus);
         Controls.Add(layout);
         ShowPads(MinimumVisiblePads);
@@ -107,6 +116,7 @@ internal sealed class SoundboardPanel : UserControl
         mode.SelectedIndexChanged += (_, _) => Edit();
         volume.ValueChanged += (_, _) => Edit();
         group.ValueChanged += (_, _) => Edit();
+        foreach (var field in new[] { trimStart, trimEnd, fadeIn, fadeOut }) field.ValueChanged += (_, _) => Edit();
         timer.Tick += (_, _) => ShowState();
         VisibleChanged += (_, _) =>
         {
@@ -308,9 +318,14 @@ internal sealed class SoundboardPanel : UserControl
             mode.SelectedIndex = (int)pad.Mode;
             volume.Value = (decimal)pad.VolumeDb;
             group.Value = pad.ExclusiveGroup ?? 0;
+            trimStart.Value = (pad.Cut?.TrimStartMs ?? 0) / 1000m;
+            trimEnd.Value = (pad.Cut?.TrimEndMs ?? 0) / 1000m;
+            fadeIn.Value = (pad.Cut?.FadeInMs ?? 0) / 1000m;
+            fadeOut.Value = (pad.Cut?.FadeOutMs ?? 0) / 1000m;
         }
         finally { binding = false; }
         removeFile.Enabled = pad.FilePath is not null;
+        trimStart.Enabled = trimEnd.Enabled = fadeIn.Enabled = fadeOut.Enabled = pad.FilePath is not null;
         ShowPause(session.Snapshot().Pads[index]);
     }
 
@@ -327,10 +342,16 @@ internal sealed class SoundboardPanel : UserControl
         if (binding) return;
         string text = new string(name.Text.Where(character => !char.IsControl(character)).ToArray()).Trim();
         var current = pads[selected];
+        var cut = new SoundboardPadCut(Milliseconds(trimStart), Milliseconds(trimEnd), Milliseconds(fadeIn), Milliseconds(fadeOut));
         var next = new SoundboardPadPreferences(text, current.Color, (SoundboardPlaybackMode)mode.SelectedIndex,
-            (double)volume.Value, group.Value == 0 ? null : (int)group.Value, current.FilePath);
+            (double)volume.Value, group.Value == 0 ? null : (int)group.Value, current.FilePath, cut);
         // Não reescreve os campos: o texto que o usuário está digitando fica como está.
-        if (!next.SameAs(current)) Change(selected, next, rebind: false);
+        if (next.SameAs(current)) return;
+        Change(selected, next, rebind: false);
+        // Outro corte exige ler o som de novo: só o trecho editado fica na memória.
+        if (!Equals(next.Cut, current.Cut)) _ = LoadSoundAsync(selected);
+
+        static int Milliseconds(NumericUpDown field) => (int)Math.Round(field.Value * 1000);
     }
 
     private void ChooseSound()
@@ -359,7 +380,12 @@ internal sealed class SoundboardPanel : UserControl
 
     private void Change(int index, SoundboardPadPreferences next, bool rebind = true)
     {
-        if (next.FilePath != pads[index].FilePath) { clips[index] = null; loads[index]++; padStates[index] = null; }
+        if (next.FilePath != pads[index].FilePath || !Equals(next.Cut, pads[index].Cut))
+        {
+            clips[index] = null;
+            loads[index]++;
+            padStates[index] = null;
+        }
         bool changed = !next.SameAs(pads[index]);
         pads[index] = next;
         ApplyToEngine(index);
@@ -403,6 +429,7 @@ internal sealed class SoundboardPanel : UserControl
                 SoundboardPadLoadStatus.Missing => "Soundboard.StateMissing",
                 SoundboardPadLoadStatus.Unreadable => "Soundboard.StateUnreadable",
                 SoundboardPadLoadStatus.Invalid => "Soundboard.StateInvalid",
+                SoundboardPadLoadStatus.TrimTooLong => "Soundboard.StateTrimTooLong",
                 _ => "Soundboard.StateUnsupported"
             };
         }
@@ -447,7 +474,9 @@ internal sealed class SoundboardPanel : UserControl
 
     private static SoundboardPadPreferences With(SoundboardPadPreferences pad, string? name = null, string? color = null,
         string? path = null, bool keepPath = true) =>
-        new(name ?? pad.Name, color ?? pad.Color, pad.Mode, pad.VolumeDb, pad.ExclusiveGroup, keepPath ? pad.FilePath : path);
+        new(name ?? pad.Name, color ?? pad.Color, pad.Mode, pad.VolumeDb, pad.ExclusiveGroup, keepPath ? pad.FilePath : path,
+            // O corte pertence ao arquivo: trocar ou remover o som volta ao som inteiro.
+            keepPath || string.Equals(path, pad.FilePath, StringComparison.Ordinal) ? pad.Cut : null);
 
     private string? ChooseWavFile()
     {
@@ -474,6 +503,12 @@ internal sealed class SoundboardPanel : UserControl
     {
         Name = id, AccessibleName = StudioStrings.Get(key), Minimum = minimum, Maximum = maximum, Value = value,
         DecimalPlaces = decimals, Width = 70
+    };
+    // Três casas decimais: todo valor salvo em milissegundos aparece exato.
+    private static NumericUpDown Seconds(string id, string key, int maximumMs) => new()
+    {
+        Name = id, AccessibleName = StudioStrings.Get(key), Maximum = maximumMs / 1000, DecimalPlaces = 3, Increment = .1m,
+        Width = 80
     };
     private static FlowLayoutPanel Row(params Control[] controls)
     {

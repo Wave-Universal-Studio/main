@@ -46,10 +46,14 @@ internal sealed class SoundboardPadPreferences
     public int? ExclusiveGroup { get; }
     // Caminho absoluto local do som escolhido pelo usuário; nulo significa pad vazio.
     public string? FilePath { get; }
+    // Corte e fades (F8-I11). Nulo significa o som inteiro, e então o campo nem é gravado: bancos
+    // anteriores continuam abrindo e um pad sem corte é gravado exatamente como antes.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SoundboardPadCut? Cut { get; }
 
     [JsonConstructor]
     public SoundboardPadPreferences(string name, string color, SoundboardPlaybackMode mode, double volumeDb,
-        int? exclusiveGroup, string? filePath)
+        int? exclusiveGroup, string? filePath, SoundboardPadCut? cut = null)
     {
         if (!IsValidName(name) || !IsValidColor(color) || !Enum.IsDefined(mode) ||
             !double.IsFinite(volumeDb) || volumeDb < SoundboardPad.MinimumVolumeDb || volumeDb > 0 ||
@@ -63,6 +67,7 @@ internal sealed class SoundboardPadPreferences
         VolumeDb = volumeDb;
         ExclusiveGroup = exclusiveGroup;
         FilePath = filePath;
+        Cut = cut is { IsNeutral: true } ? null : cut;
     }
 
     // Monta o pad do motor a partir de um som já decodificado por quem leu o arquivo.
@@ -73,7 +78,7 @@ internal sealed class SoundboardPadPreferences
         string.Equals(Name, other.Name, StringComparison.Ordinal) &&
         string.Equals(Color, other.Color, StringComparison.Ordinal) && Mode == other.Mode &&
         VolumeDb == other.VolumeDb && ExclusiveGroup == other.ExclusiveGroup &&
-        string.Equals(FilePath, other.FilePath, StringComparison.Ordinal);
+        string.Equals(FilePath, other.FilePath, StringComparison.Ordinal) && Equals(Cut, other.Cut);
 
     internal static InvalidDataException Invalid() => new(StudioStrings.Get("StudioSettings.InvalidSoundboard"));
 
@@ -101,5 +106,50 @@ internal sealed class SoundboardPadPreferences
         catch (Exception error) when (error is ArgumentException or NotSupportedException or PathTooLongException) { return false; }
 
         static bool IsSeparator(char value) => value is '\\' or '/';
+    }
+}
+
+// Corte e fades de um pad, em milissegundos: quanto tirar do começo e do fim do som e a duração das
+// rampas do trecho que sobra. Vale só na memória; o arquivo de som nunca é alterado. Um corte maior
+// que o som não é ajustado em silêncio: a carga informa e o pad fica sem som.
+internal sealed record SoundboardPadCut
+{
+    public const int MaximumTrimMs = SoundboardClip.MaximumSeconds * 1000;
+    public const int MaximumFadeMs = 60_000;
+
+    public int TrimStartMs { get; }
+    public int TrimEndMs { get; }
+    public int FadeInMs { get; }
+    public int FadeOutMs { get; }
+
+    internal bool IsNeutral => TrimStartMs == 0 && TrimEndMs == 0 && FadeInMs == 0 && FadeOutMs == 0;
+
+    [JsonConstructor]
+    public SoundboardPadCut(int trimStartMs, int trimEndMs, int fadeInMs, int fadeOutMs)
+    {
+        if (trimStartMs is < 0 or > MaximumTrimMs || trimEndMs is < 0 or > MaximumTrimMs ||
+            fadeInMs is < 0 or > MaximumFadeMs || fadeOutMs is < 0 or > MaximumFadeMs)
+            throw SoundboardPadPreferences.Invalid();
+
+        TrimStartMs = trimStartMs;
+        TrimEndMs = trimEndMs;
+        FadeInMs = fadeInMs;
+        FadeOutMs = fadeOutMs;
+    }
+
+    // Devolve o trecho com as rampas, ou nulo quando o corte não deixa nenhum quadro. Rampas maiores
+    // que o trecho são encurtadas: a de entrada tem prioridade e a de saída usa o que sobrar.
+    internal SoundboardClip? Apply(SoundboardClip clip)
+    {
+        int start = Frames(TrimStartMs);
+        int count = clip.Frames - start - Frames(TrimEndMs);
+        if (count < 1) return null;
+        var result = count == clip.Frames ? clip : SoundboardClipEditing.Trim(clip, start, count);
+        int fadeIn = Math.Min(Frames(FadeInMs), count);
+        int fadeOut = Math.Min(Frames(FadeOutMs), count - fadeIn);
+        return fadeIn == 0 && fadeOut == 0 ? result : SoundboardClipEditing.ApplyFades(result, fadeIn, fadeOut);
+
+        // No pior caso (600 s a 192 kHz) são 115.200.000 quadros: cabe em int.
+        int Frames(int milliseconds) => (int)((long)milliseconds * clip.SampleRate / 1000);
     }
 }

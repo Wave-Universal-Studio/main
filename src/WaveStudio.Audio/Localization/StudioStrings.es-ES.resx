@@ -2333,6 +2333,24 @@ Salida: {2}{3}</value>
   <data name="Soundboard.DropIgnored" xml:space="preserve">
     <value>Se ocuparon todos los pads libres; {0} archivo(s) quedaron fuera.</value>
   </data>
+  <data name="Soundboard.TrimStart" xml:space="preserve">
+    <value>Recortar del inicio (s)</value>
+  </data>
+  <data name="Soundboard.TrimEnd" xml:space="preserve">
+    <value>Recortar del final (s)</value>
+  </data>
+  <data name="Soundboard.FadeIn" xml:space="preserve">
+    <value>Fundido de entrada (s)</value>
+  </data>
+  <data name="Soundboard.FadeOut" xml:space="preserve">
+    <value>Fundido de salida (s)</value>
+  </data>
+  <data name="Soundboard.CutHint" xml:space="preserve">
+    <value>El recorte y los fundidos solo afectan la reproducción; el archivo no cambia. Los fundidos usan el tramo restante, también en cada repetición. Cambiar el sonido restablece estos campos.</value>
+  </data>
+  <data name="Soundboard.StateTrimTooLong" xml:space="preserve">
+    <value>Recorte excesivo</value>
+  </data>
   <data name="Soundboard.PathRejected" xml:space="preserve">
     <value>Elige un archivo en un disco de este equipo.</value>
   </data>

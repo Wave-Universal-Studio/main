@@ -347,6 +347,59 @@ public sealed class SoundboardPreferencesTests
         Assert.Equal(existing, Assert.Single(Directory.GetFiles(sounds)));
     }
 
+    [Fact]
+    public void CutRoundTripsAndIsWrittenOnlyWhenUsed()
+    {
+        var cut = new SoundboardPadCut(250, 500, 10, SoundboardPadCut.MaximumFadeMs);
+        var bank = new SoundboardPreferences([
+            new("Cortado", "#102030", SoundboardPlaybackMode.OneShot, 0, null, Applause, cut),
+            new("Inteiro", "#102030", SoundboardPlaybackMode.OneShot, 0, null, Applause, new(0, 0, 0, 0))]);
+        Assert.Null(bank.Pads[1].Cut); // Corte zerado é o mesmo que som inteiro.
+        Assert.False(bank.Pads[0].SameAs(new("Cortado", "#102030", SoundboardPlaybackMode.OneShot, 0, null, Applause)));
+
+        var root = JsonNode.Parse(SettingsJson.Encode(new StudioSettings { Soundboard = bank }))!.AsObject();
+        var pads = root["soundboard"]!["pads"]!.AsArray();
+        Assert.Equal(new[] { "trimStartMs", "trimEndMs", "fadeInMs", "fadeOutMs" },
+            pads[0]!["cut"]!.AsObject().Select(property => property.Key));
+        Assert.False(pads[1]!.AsObject().ContainsKey("cut"));
+
+        var restored = SettingsJson.Decode(Encoding.UTF8.GetBytes(root.ToJsonString())).Soundboard;
+        Assert.True(bank.SameAs(restored));
+        Assert.Equal(cut, restored.Pads[0].Cut);
+    }
+
+    [Theory]
+    [InlineData(-1, 0, 0, 0)]
+    [InlineData(0, SoundboardPadCut.MaximumTrimMs + 1, 0, 0)]
+    [InlineData(0, 0, SoundboardPadCut.MaximumFadeMs + 1, 0)]
+    [InlineData(0, 0, 0, -1)]
+    public void CutRejectsValuesOutOfRange(int trimStart, int trimEnd, int fadeIn, int fadeOut) =>
+        Assert.Throws<InvalidDataException>(() => new SoundboardPadCut(trimStart, trimEnd, fadeIn, fadeOut));
+
+    [Theory]
+    [InlineData("missingField")]
+    [InlineData("unknownField")]
+    [InlineData("fraction")]
+    [InlineData("negative")]
+    public void CurrentSchemaRejectsInvalidCut(string invalid)
+    {
+        var bank = new SoundboardPreferences([
+            new("Cortado", "#102030", SoundboardPlaybackMode.OneShot, 0, null, Applause, new(1, 2, 3, 4))]);
+        var root = JsonNode.Parse(SettingsJson.Encode(new StudioSettings { Soundboard = bank }))!.AsObject();
+        var cut = root["soundboard"]!["pads"]![0]!["cut"]!.AsObject();
+        switch (invalid)
+        {
+            case "missingField": cut.Remove("fadeOutMs"); break;
+            case "unknownField": cut["speed"] = 2; break;
+            case "fraction": cut["fadeInMs"] = 1.5; break;
+            case "negative": cut["trimStartMs"] = -1; break;
+        }
+
+        var error = Record.Exception(() => SettingsJson.Decode(Encoding.UTF8.GetBytes(root.ToJsonString())));
+        Assert.NotNull(error);
+        Assert.True(SettingsJson.IsValidationError(error), error.ToString());
+    }
+
     private static SoundboardPreferences Custom() => new([
         new("Aplausos", "#FF8800", SoundboardPlaybackMode.OneShot, -6, 3, Applause),
         new("Risos ção", "#0055AA", SoundboardPlaybackMode.Loop, SoundboardPad.MinimumVolumeDb,

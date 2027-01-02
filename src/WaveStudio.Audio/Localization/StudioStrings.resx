@@ -2331,6 +2331,24 @@ Saída: {2}{3}</value>
   <data name="Soundboard.DropIgnored" xml:space="preserve">
     <value>Todos os pads livres foram ocupados; {0} arquivo(s) ficaram de fora.</value>
   </data>
+  <data name="Soundboard.TrimStart" xml:space="preserve">
+    <value>Cortar do início (s)</value>
+  </data>
+  <data name="Soundboard.TrimEnd" xml:space="preserve">
+    <value>Cortar do fim (s)</value>
+  </data>
+  <data name="Soundboard.FadeIn" xml:space="preserve">
+    <value>Fade de entrada (s)</value>
+  </data>
+  <data name="Soundboard.FadeOut" xml:space="preserve">
+    <value>Fade de saída (s)</value>
+  </data>
+  <data name="Soundboard.CutHint" xml:space="preserve">
+    <value>O corte e os fades valem só na reprodução; o arquivo não muda. Os fades usam o trecho que sobra, também a cada repetição. Trocar o som zera estes campos.</value>
+  </data>
+  <data name="Soundboard.StateTrimTooLong" xml:space="preserve">
+    <value>Corte longo demais</value>
+  </data>
   <data name="Soundboard.PathRejected" xml:space="preserve">
     <value>Escolha um arquivo em um disco deste computador.</value>
   </data>
