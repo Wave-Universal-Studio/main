@@ -68,6 +68,7 @@ internal sealed class RecordingPanel : UserControl
         SuspendLayout();
         content.SuspendLayout();
         void Add(Control control) => content.Controls.Add(control, 0, content.RowCount++);
+        selected.UseMnemonic = playStatus.UseMnemonic = false; // Um & no nome do arquivo aparece como texto.
         var hint = Line("RecordingHint");
         hint.Text = StudioStrings.Get("Recording.Hint");
         Add(hint);
