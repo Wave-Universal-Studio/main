@@ -2651,4 +2651,49 @@ Output: {2}{3}</value>
   <data name="Recording.WorkerFailed" xml:space="preserve">
     <value>Recording failed ({0}). Close and reopen the app.</value>
   </data>
+  <data name="Recording.ListTitle" xml:space="preserve">
+    <value>Recordings to play</value>
+  </data>
+  <data name="Recording.ListHint" xml:space="preserve">
+    <value>Shows what was recorded since the app was opened. Use Add file to play an earlier WAV. The list is not kept.</value>
+  </data>
+  <data name="Recording.Play" xml:space="preserve">
+    <value>Play</value>
+  </data>
+  <data name="Recording.StopPlay" xml:space="preserve">
+    <value>Stop playback</value>
+  </data>
+  <data name="Recording.AddFile" xml:space="preserve">
+    <value>Add file…</value>
+  </data>
+  <data name="Recording.OpenTitle" xml:space="preserve">
+    <value>Choose recording</value>
+  </data>
+  <data name="Recording.Playing" xml:space="preserve">
+    <value>Playing {0}.</value>
+  </data>
+  <data name="Recording.PlayPosition" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="Recording.PlayFinished" xml:space="preserve">
+    <value>Playback finished.</value>
+  </data>
+  <data name="Recording.PlayStopped" xml:space="preserve">
+    <value>Playback stopped.</value>
+  </data>
+  <data name="Recording.PlayOutputChanged" xml:space="preserve">
+    <value>Playback stopped because the devices changed or were refreshed.</value>
+  </data>
+  <data name="Recording.PlayInterrupted" xml:space="preserve">
+    <value>Playback was interrupted by the device.</value>
+  </data>
+  <data name="Recording.PlayFailed" xml:space="preserve">
+    <value>Could not play. {0}</value>
+  </data>
+  <data name="Recording.PlayUnsupported" xml:space="preserve">
+    <value>Use a mono or stereo WAV, 16-bit or 32-bit float, from 8 to 96 kHz.</value>
+  </data>
+  <data name="Recording.FileMissing" xml:space="preserve">
+    <value>The file was not found.</value>
+  </data>
 </root>

@@ -2649,4 +2649,49 @@ Saída: {2}{3}</value>
   <data name="Recording.WorkerFailed" xml:space="preserve">
     <value>A gravação falhou ({0}). Feche e abra o programa.</value>
   </data>
+  <data name="Recording.ListTitle" xml:space="preserve">
+    <value>Gravações para ouvir</value>
+  </data>
+  <data name="Recording.ListHint" xml:space="preserve">
+    <value>Mostra o que foi gravado desde que o app foi aberto. Use Adicionar arquivo para ouvir um WAV de antes. A lista não é guardada.</value>
+  </data>
+  <data name="Recording.Play" xml:space="preserve">
+    <value>Ouvir</value>
+  </data>
+  <data name="Recording.StopPlay" xml:space="preserve">
+    <value>Parar reprodução</value>
+  </data>
+  <data name="Recording.AddFile" xml:space="preserve">
+    <value>Adicionar arquivo…</value>
+  </data>
+  <data name="Recording.OpenTitle" xml:space="preserve">
+    <value>Escolher gravação</value>
+  </data>
+  <data name="Recording.Playing" xml:space="preserve">
+    <value>Tocando {0}.</value>
+  </data>
+  <data name="Recording.PlayPosition" xml:space="preserve">
+    <value>{0} de {1}</value>
+  </data>
+  <data name="Recording.PlayFinished" xml:space="preserve">
+    <value>Reprodução terminada.</value>
+  </data>
+  <data name="Recording.PlayStopped" xml:space="preserve">
+    <value>Reprodução parada.</value>
+  </data>
+  <data name="Recording.PlayOutputChanged" xml:space="preserve">
+    <value>A reprodução parou porque os dispositivos mudaram ou foram atualizados.</value>
+  </data>
+  <data name="Recording.PlayInterrupted" xml:space="preserve">
+    <value>A reprodução foi interrompida pelo dispositivo.</value>
+  </data>
+  <data name="Recording.PlayFailed" xml:space="preserve">
+    <value>Não foi possível reproduzir. {0}</value>
+  </data>
+  <data name="Recording.PlayUnsupported" xml:space="preserve">
+    <value>Use um WAV mono ou estéreo, de 16 bits ou ponto flutuante de 32, de 8 a 96 kHz.</value>
+  </data>
+  <data name="Recording.FileMissing" xml:space="preserve">
+    <value>O arquivo não foi encontrado.</value>
+  </data>
 </root>

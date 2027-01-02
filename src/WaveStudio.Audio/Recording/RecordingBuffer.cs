@@ -14,6 +14,9 @@ internal sealed class RecordingBuffer(int capacity)
     // O disco não acompanhou a captura: a partir daí nada mais é aceito, para não gravar com buracos.
     public bool Overflowed { get { lock (sync) return overflowed; } }
 
+    // Espaço ainda disponível na fila.
+    public int Free { get { lock (sync) return data.Length - count; } }
+
     public void Append(ReadOnlySpan<byte> source)
     {
         lock (sync)
