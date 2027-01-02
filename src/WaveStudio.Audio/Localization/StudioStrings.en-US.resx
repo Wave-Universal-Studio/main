@@ -1034,7 +1034,7 @@ https://vb-audio.com/Cable/VBCABLE_ReferenceManual.pdf</value>
     <value>20%</value>
   </data>
   <data name="MicrophoneTestPanel.AudioSomenteEmMemoriaApagado" xml:space="preserve">
-    <value>Test audio stays in memory. It is cleared when you clear the test, change or refresh devices, suspend, or close Wave Studio. The app does not write a file, send audio, play it automatically, or monitor it live.</value>
+    <value>Test audio stays in memory. It is cleared when you clear the test, change or refresh devices, suspend, or close Wave Studio. The app does not send audio, play it automatically, or monitor it live, and writes a file only if you save the recording to a soundboard pad.</value>
   </data>
   <data name="MicrophoneTestPanel.EscolhaEntradaESaidaNa" xml:space="preserve">
     <value>Choose an input and output on the Devices tab. Check volume and mute in Windows before recording or listening.</value>
@@ -2500,5 +2500,23 @@ Output: {2}{3}</value>
   </data>
   <data name="Surround.ChannelSideRight" xml:space="preserve">
     <value>Side right</value>
+  </data>
+  <data name="Soundboard.SaveRecording" xml:space="preserve">
+    <value>Save the test recording to this pad…</value>
+  </data>
+  <data name="Soundboard.SaveRecordingHint" xml:space="preserve">
+    <value>Record first in Test microphone. You choose the WAV file; it keeps the original recording, without voice chain, EQ, or effects.</value>
+  </data>
+  <data name="Soundboard.SaveFilter" xml:space="preserve">
+    <value>WAV sound (*.wav)|*.wav</value>
+  </data>
+  <data name="Soundboard.SaveNeedsWav" xml:space="preserve">
+    <value>Nothing was saved: choose a name ending in .wav.</value>
+  </data>
+  <data name="Soundboard.NoRecording" xml:space="preserve">
+    <value>Nothing was saved: the test recording is no longer available.</value>
+  </data>
+  <data name="Soundboard.SaveFailed" xml:space="preserve">
+    <value>The recording could not be saved to that location.</value>
   </data>
 </root>

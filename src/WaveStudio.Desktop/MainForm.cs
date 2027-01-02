@@ -53,7 +53,8 @@ internal sealed partial class MainForm : Form
         if (closeTimeout <= TimeSpan.Zero || closeTimeout > TimeSpan.FromSeconds(30)) throw new ArgumentOutOfRangeException(nameof(shutdownTimeout));
         watch = audioWatch ?? new AudioWatchWorker();
         microphoneTest = new MicrophoneTestPanel(microphoneSession);
-        soundboard = new SoundboardPanel(soundboardSession, soundboardDialogs);
+        soundboard = new SoundboardPanel(soundboardSession, soundboardDialogs,
+            recording: new(() => microphoneTest.Snapshot.CanExport, microphoneTest.ExportRecordingAsync));
         surround = new SurroundPanel(surroundSession);
         routeReadiness = new ExternalRouteReadinessPanel(new ExternalRouteReadinessService());
         store = settingsStore ?? new SettingsStore(SettingsStore.DefaultPath);

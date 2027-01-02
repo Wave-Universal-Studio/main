@@ -59,6 +59,8 @@ internal sealed class MicrophoneTestPanel : UserControl
     private MixFormatSnapshot? inputFormat;
     private MixFormatSnapshot? outputFormat;
     internal MicrophoneTestSnapshot Snapshot => session.Latest;
+    // Cópia WAV da gravação para o soundboard (F8-I16); nulo quando não há gravação parada.
+    internal Task<byte[]?> ExportRecordingAsync() => stopped ? Task.FromResult<byte[]?>(null) : session.ExportRecordingAsync();
     internal Button RecordButton => record;
     internal Button PlayButton => play;
     internal TrackBar TestLevel => level;

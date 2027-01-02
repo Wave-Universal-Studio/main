@@ -5,11 +5,16 @@ using WaveStudio.Desktop.Settings;
 namespace WaveStudio.Desktop;
 
 // Seletores modais substituíveis nos testes; nulo significa que o usuário cancelou.
-internal sealed record SoundboardDialogs(Func<string?> ChooseFile, Func<Color, Color?> ChooseColor);
+internal sealed record SoundboardDialogs(Func<string?> ChooseFile, Func<Color, Color?> ChooseColor,
+    Func<string?>? ChooseSaveFile = null);
+
+// Gravação curta do teste de microfone (F8-I16): se há uma parada e a cópia dela como WAV em memória.
+internal sealed record SoundboardRecording(Func<bool> Available, Func<Task<byte[]?>> Export);
 
 // Primeira tela do soundboard (F8-I6): grade de pads, editor do pad escolhido e parada geral. Um som só
 // toca por clique do usuário, na saída de reprodução selecionada em Dispositivos. Os arquivos são lidos
 // somente para leitura, fora da thread da interface, e só depois que a tela é aberta pela primeira vez.
+// A única escrita é salvar a gravação do teste de microfone no arquivo que o usuário escolher (F8-I16).
 internal sealed class SoundboardPanel : UserControl
 {
     private const int MinimumVisiblePads = 8;
@@ -29,6 +34,7 @@ internal sealed class SoundboardPanel : UserControl
     private readonly SoundboardSession session;
     private readonly SoundboardDialogs dialogs;
     private readonly ISoundboardHotkeys hotkeys;
+    private readonly SoundboardRecording? recording;
     private readonly Dictionary<int, (HotkeyModifiers Modifiers, Keys Key)> registeredKeys = [];
     private readonly List<PadView> views = [];
     private readonly SoundboardPadPreferences[] pads = Enumerable.Repeat(EmptyPad, SoundboardSession.PadCount).ToArray();
@@ -50,6 +56,7 @@ internal sealed class SoundboardPanel : UserControl
     private readonly Button addPads = Command("AddPads", "Soundboard.AddPads");
     private readonly Button chooseFile = Command("ChooseFile", "Soundboard.ChooseFile");
     private readonly Button removeFile = Command("RemoveFile", "Soundboard.RemoveFile");
+    private readonly Button saveRecording = Command("SaveRecording", "Soundboard.SaveRecording");
     private readonly Button color = Command("PadColor", "Soundboard.Color");
     private readonly NumericUpDown master = Number("Master", "Soundboard.Master", -60, 0, DefaultMasterDb);
     private readonly TextBox name = new() { Name = "PadName", Width = 220, MaxLength = SoundboardPadPreferences.MaximumNameLength,
@@ -70,6 +77,7 @@ internal sealed class SoundboardPanel : UserControl
     private bool binding;
     private bool opened;
     private bool stopped;
+    private bool saving;
     private bool globalKeys;
     private string? outputId;
     private string? notice;
@@ -77,12 +85,13 @@ internal sealed class SoundboardPanel : UserControl
     internal event Action<SoundboardPreferences>? PreferencesChanged;
 
     public SoundboardPanel(SoundboardSession? session = null, SoundboardDialogs? dialogs = null,
-        ISoundboardHotkeys? hotkeys = null)
+        ISoundboardHotkeys? hotkeys = null, SoundboardRecording? recording = null)
     {
+        this.recording = recording;
         this.hotkeys = hotkeys ?? new SoundboardHotkeys();
         this.hotkeys.Pressed += PressGlobal;
         this.session = session ?? new SoundboardSession();
-        this.dialogs = dialogs ?? new(ChooseSoundFile, ChooseColor);
+        this.dialogs = dialogs ?? new(ChooseSoundFile, ChooseColor, ChooseRecordingFile);
         this.session.Edit(engine => engine.SetMasterVolume(DefaultMasterDb));
         Dock = DockStyle.Fill;
         AutoScroll = true;
@@ -112,6 +121,8 @@ internal sealed class SoundboardPanel : UserControl
         editing.Font = new Font(Font, FontStyle.Bold);
         Add(editing);
         Add(Row(chooseFile, removeFile, color));
+        Add(Row(saveRecording));
+        Add(Hint("Soundboard.SaveRecordingHint"));
         Add(Row(Caption("Soundboard.Name"), name));
         Add(Row(Caption("Soundboard.Mode"), mode));
         Add(Row(Caption("Soundboard.Key"), shortcut));
@@ -139,6 +150,7 @@ internal sealed class SoundboardPanel : UserControl
         addPads.Click += (_, _) => { ShowPads(views.Count + 4); ShowState(); };
         master.ValueChanged += (_, _) => this.session.Edit(engine => engine.SetMasterVolume((double)master.Value));
         chooseFile.Click += (_, _) => ChooseSound();
+        saveRecording.Click += async (_, _) => await SaveRecordingAsync();
         removeFile.Click += (_, _) => Change(selected, With(pads[selected], path: null, keepPath: false));
         color.Click += (_, _) =>
         {
@@ -503,6 +515,52 @@ internal sealed class SoundboardPanel : UserControl
         ShowState();
     }
 
+    // Salva a última gravação do teste de microfone no arquivo escolhido e a põe no pad que estava em edição.
+    // Só por clique; nada toca. O arquivo é um WAV comum, sem a cadeia de voz, o EQ ou os efeitos.
+    private async Task SaveRecordingAsync()
+    {
+        if (stopped || saving || recording is null || !recording.Available()) return;
+        int index = selected;
+        if (dialogs.ChooseSaveFile?.Invoke() is not { } path || stopped) return;
+        saving = true;
+        notice = null;
+        ShowState();
+        try
+        {
+            // O caminho é conferido antes de gravar: nada é escrito onde o pad não poderia ler.
+            if (!string.Equals(Path.GetExtension(path), ".wav", StringComparison.OrdinalIgnoreCase))
+                notice = StudioStrings.Get("Soundboard.SaveNeedsWav");
+            else if (!Accepts(path))
+                notice = StudioStrings.Get("Soundboard.PathRejected");
+            else if (await recording.Export() is not { } wav)
+                notice = StudioStrings.Get("Soundboard.NoRecording");
+            else
+            {
+                try { await Task.Run(() => SoundboardWavWriter.Save(path, wav)); }
+                finally { Array.Clear(wav); } // A cópia em memória não fica para trás.
+                if (stopped || IsDisposed) return;
+                AssignFile(index, path);
+                // Outros pads que usam o mesmo arquivo passam a ler o novo conteúdo.
+                for (int other = 0; other < pads.Length; other++)
+                    if (other != index && string.Equals(pads[other].FilePath, path, StringComparison.OrdinalIgnoreCase))
+                        _ = LoadSoundAsync(other);
+                Select(selected);
+            }
+        }
+        catch (Exception) { notice = StudioStrings.Get("Soundboard.SaveFailed"); }
+        finally
+        {
+            saving = false;
+            ShowState();
+        }
+
+        bool Accepts(string file)
+        {
+            try { _ = With(pads[index], path: file, keepPath: false); return true; }
+            catch (InvalidDataException) { return false; }
+        }
+    }
+
     private bool AssignFile(int index, string path)
     {
         var current = pads[index];
@@ -612,6 +670,7 @@ internal sealed class SoundboardPanel : UserControl
             view.Show(title, state, ColorTranslator.FromHtml(pad.Color), ready && !stopped);
         }
         stopAll.Enabled = !stopped;
+        saveRecording.Enabled = !stopped && !saving && recording?.Available() == true;
         ShowPause(snapshot.Pads[selected]);
         // A tecla do pad escolhido está com outro pad: diz qual, sem mudar nada sozinho.
         keyStatus.Text = SoundboardPreferences.WantedKey(pads, selected) is { } wanted &&
@@ -638,6 +697,17 @@ internal sealed class SoundboardPanel : UserControl
         {
             Title = StudioStrings.Get("Soundboard.ChooseFile"), Filter = StudioStrings.Get("Soundboard.FileFilter"),
             CheckFileExists = true, Multiselect = false, RestoreDirectory = true
+        };
+        return dialog.ShowDialog(this) == DialogResult.OK ? dialog.FileName : null;
+    }
+
+    // O próprio Windows pede confirmação antes de substituir um arquivo existente.
+    private string? ChooseRecordingFile()
+    {
+        using var dialog = new SaveFileDialog
+        {
+            Title = StudioStrings.Get("Soundboard.SaveRecording"), Filter = StudioStrings.Get("Soundboard.SaveFilter"),
+            DefaultExt = "wav", AddExtension = true, OverwritePrompt = true, RestoreDirectory = true
         };
         return dialog.ShowDialog(this) == DialogResult.OK ? dialog.FileName : null;
     }

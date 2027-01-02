@@ -1034,7 +1034,7 @@ https://vb-audio.com/Cable/VBCABLE_ReferenceManual.pdf</value>
     <value>20%</value>
   </data>
   <data name="MicrophoneTestPanel.AudioSomenteEmMemoriaApagado" xml:space="preserve">
-    <value>Áudio somente em memória: apagado ao limpar, trocar/atualizar dispositivos, suspender ou fechar. Sem arquivo, envio ou reprodução automática. Não é monitoramento ao vivo.</value>
+    <value>Áudio somente em memória: apagado ao limpar, trocar/atualizar dispositivos, suspender ou fechar. Sem envio nem reprodução automática; vira arquivo somente se você salvar em um pad do soundboard. Não é monitoramento ao vivo.</value>
   </data>
   <data name="MicrophoneTestPanel.EscolhaEntradaESaidaNa" xml:space="preserve">
     <value>Escolha entrada e saída na aba Dispositivos. Confira volume e mute do Windows antes de gravar/ouvir.</value>
@@ -2498,5 +2498,23 @@ Saída: {2}{3}</value>
   </data>
   <data name="Surround.ChannelSideRight" xml:space="preserve">
     <value>Lateral direito</value>
+  </data>
+  <data name="Soundboard.SaveRecording" xml:space="preserve">
+    <value>Salvar gravação do teste neste pad…</value>
+  </data>
+  <data name="Soundboard.SaveRecordingHint" xml:space="preserve">
+    <value>Grave antes em Testar microfone. Você escolhe o arquivo WAV; ele guarda a gravação original, sem cadeia de voz, EQ ou efeitos.</value>
+  </data>
+  <data name="Soundboard.SaveFilter" xml:space="preserve">
+    <value>Som WAV (*.wav)|*.wav</value>
+  </data>
+  <data name="Soundboard.SaveNeedsWav" xml:space="preserve">
+    <value>Nada foi salvo: escolha um nome terminado em .wav.</value>
+  </data>
+  <data name="Soundboard.NoRecording" xml:space="preserve">
+    <value>Nada foi salvo: a gravação do teste não está mais disponível.</value>
+  </data>
+  <data name="Soundboard.SaveFailed" xml:space="preserve">
+    <value>Não foi possível salvar a gravação nesse local.</value>
   </data>
 </root>
