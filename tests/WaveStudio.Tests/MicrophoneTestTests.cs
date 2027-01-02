@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using NAudio.Wave;
 using WaveStudio.Audio;
+using WaveStudio.Audio.Soundboard;
 using Xunit;
 
 namespace WaveStudio.Tests;
@@ -111,6 +112,34 @@ public sealed class MicrophoneTestTests
             Engine.Tick(TimeSpan.Zero);
             Engine.MarkDisposed();
         }
+    }
+
+    [Fact]
+    public void RecordingIsExportedAsWavOnlyWhenStopped()
+    {
+        var f = new Fixture();
+        f.Backend.Capture.Format = new WaveFormat(44100, 16, 2);
+        Assert.Null(f.Engine.ExportRecording(f.Revision));
+        f.Engine.Record(f.Revision, TimeSpan.Zero);
+        var data = new byte[400];
+        BinaryPrimitives.WriteInt16LittleEndian(data, 16384);
+        BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(2), -16384);
+        f.Backend.Capture.Receive!(data);
+        Assert.Null(f.Engine.ExportRecording(f.Revision)); // Ainda gravando.
+        Assert.False(f.Engine.Snapshot.CanExport);
+        f.Engine.Stop();
+        f.Engine.Tick(TimeSpan.FromMilliseconds(100));
+        Assert.True(f.Engine.Snapshot.CanExport);
+        Assert.Null(f.Engine.ExportRecording(f.Revision + 1)); // Seleção antiga ou futura.
+
+        var clip = SoundboardWavReader.Read(new MemoryStream(f.Engine.ExportRecording(f.Revision)!));
+
+        Assert.Equal((100, 2, 44100), (clip.Frames, clip.Channels, clip.SampleRate));
+        var samples = new float[200];
+        clip.CopySamples(samples);
+        Assert.Equal((.5f, -.5f, 0f), (samples[0], samples[1], samples[2]));
+        f.Close();
+        Assert.Null(f.Engine.ExportRecording(f.Revision));
     }
 
     [Fact]
