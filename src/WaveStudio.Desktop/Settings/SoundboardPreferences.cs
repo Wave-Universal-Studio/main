@@ -14,20 +14,24 @@ internal sealed class SoundboardPreferences
 
     // Cópia defensiva: quem montou o banco não altera um array já validado.
     public SoundboardPadPreferences[] Pads => pads.ToArray();
+    // Atalhos globais (F8-I15), desligados por padrão; como nos demais campos opcionais, só é gravado quando ligado.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool GlobalKeys { get; }
     internal int Count => pads.Length;
 
     internal SoundboardPreferences() : this([]) { }
 
     [JsonConstructor]
-    public SoundboardPreferences(SoundboardPadPreferences[] pads)
+    public SoundboardPreferences(SoundboardPadPreferences[] pads, bool globalKeys = false)
     {
         if (pads is null || pads.Length > MaximumPads || pads.Any(pad => pad is null))
             throw SoundboardPadPreferences.Invalid();
         this.pads = pads.ToArray();
+        GlobalKeys = globalKeys;
     }
 
     internal bool SameAs(SoundboardPreferences other) =>
-        pads.Length == other.pads.Length && pads.Zip(other.pads).All(pair => pair.First.SameAs(pair.Second));
+        GlobalKeys == other.GlobalKeys && pads.Length == other.pads.Length && pads.Zip(other.pads).All(pair => pair.First.SameAs(pair.Second));
 
     // Pad que responde à tecla (F8-I12), ou -1. A escolha explícita vence o padrão F1–F12; se dois pads
     // escolherem a mesma tecla, vale o de menor número. Nenhuma escolha apaga a de outro pad.

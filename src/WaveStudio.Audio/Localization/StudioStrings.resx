@@ -2292,6 +2292,18 @@ Saída: {2}{3}</value>
   <data name="Soundboard.KeyTaken" xml:space="preserve">
     <value>A tecla {0} está com o pad {1}.</value>
   </data>
+  <data name="Soundboard.GlobalKeys" xml:space="preserve">
+    <value>Atalhos globais (com o app em segundo plano)</value>
+  </data>
+  <data name="Soundboard.GlobalKeysHint" xml:space="preserve">
+    <value>Ligado: Ctrl+Alt+Shift + a tecla do pad (no teclado numérico, Ctrl+Alt com Num Lock) toca em qualquer programa, e Ctrl+Alt+Shift+Backspace para tudo. Os sons passam a ser lidos ao abrir o app. Pads sem som ou "enquanto segura" ficam de fora, e os outros programas deixam de receber essas combinações.</value>
+  </data>
+  <data name="Soundboard.GlobalKeysActive" xml:space="preserve">
+    <value>Atalhos globais registrados: {0}.</value>
+  </data>
+  <data name="Soundboard.GlobalKeysTaken" xml:space="preserve">
+    <value>Não foi possível registrar (em uso por outro programa ou reservado pelo Windows): {0}. Troque a tecla, ou feche o outro programa e marque a opção de novo.</value>
+  </data>
   <data name="Soundboard.StopAll" xml:space="preserve">
     <value>Parar tudo</value>
   </data>

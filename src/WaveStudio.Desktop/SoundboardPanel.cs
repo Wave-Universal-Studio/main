@@ -21,9 +21,15 @@ internal sealed class SoundboardPanel : UserControl
     // Mesma ordem de SoundboardPadPreferences.Keys.
     private static readonly Keys[] ShortcutKeys = [.. SoundboardPadPreferences.Keys.Select(name => Enum.Parse<Keys>(name))];
     private static readonly SoundboardPadPreferences EmptyPad = new("", "#2F6FDB", SoundboardPlaybackMode.OneShot, 0, null, null);
+    // Atalhos globais (F8-I15): o identificador 0 é "Parar tudo" (Backspace); o pad N usa N.
+    private const int StopAllHotkey = 0;
+    private const HotkeyModifiers GlobalModifiers =
+        HotkeyModifiers.Control | HotkeyModifiers.Alt | HotkeyModifiers.Shift | HotkeyModifiers.NoRepeat;
 
     private readonly SoundboardSession session;
     private readonly SoundboardDialogs dialogs;
+    private readonly ISoundboardHotkeys hotkeys;
+    private readonly Dictionary<int, (HotkeyModifiers Modifiers, Keys Key)> registeredKeys = [];
     private readonly List<PadView> views = [];
     private readonly SoundboardPadPreferences[] pads = Enumerable.Repeat(EmptyPad, SoundboardSession.PadCount).ToArray();
     private readonly SoundboardClip?[] clips = new SoundboardClip?[SoundboardSession.PadCount];
@@ -37,6 +43,8 @@ internal sealed class SoundboardPanel : UserControl
     private readonly Label saveStatus = Text("SaveStatus");
     private readonly Label editing = Text("Editing");
     private readonly Label keyStatus = Text("KeyStatus");
+    private readonly CheckBox globalToggle = new() { Name = "GlobalKeys", AutoSize = true, Text = StudioStrings.Get("Soundboard.GlobalKeys") };
+    private readonly Label globalStatus = Text("GlobalKeyStatus");
     private readonly Button stopAll = Command("StopAll", "Soundboard.StopAll");
     private readonly Button pause = Command("PausePad", "Soundboard.Pause");
     private readonly Button addPads = Command("AddPads", "Soundboard.AddPads");
@@ -62,13 +70,17 @@ internal sealed class SoundboardPanel : UserControl
     private bool binding;
     private bool opened;
     private bool stopped;
+    private bool globalKeys;
     private string? outputId;
     private string? notice;
 
     internal event Action<SoundboardPreferences>? PreferencesChanged;
 
-    public SoundboardPanel(SoundboardSession? session = null, SoundboardDialogs? dialogs = null)
+    public SoundboardPanel(SoundboardSession? session = null, SoundboardDialogs? dialogs = null,
+        ISoundboardHotkeys? hotkeys = null)
     {
+        this.hotkeys = hotkeys ?? new SoundboardHotkeys();
+        this.hotkeys.Pressed += PressGlobal;
         this.session = session ?? new SoundboardSession();
         this.dialogs = dialogs ?? new(ChooseSoundFile, ChooseColor);
         this.session.Edit(engine => engine.SetMasterVolume(DefaultMasterDb));
@@ -88,6 +100,9 @@ internal sealed class SoundboardPanel : UserControl
         void Add(Control control) => layout.Controls.Add(control, 0, layout.RowCount++);
         Add(Hint("Soundboard.Hint"));
         Add(Hint("Soundboard.KeysHint"));
+        Add(globalToggle);
+        Add(Hint("Soundboard.GlobalKeysHint"));
+        Add(globalStatus);
         Add(output);
         Add(Row(pause, stopAll, addPads));
         Add(Row(Caption("Soundboard.Master"), master));
@@ -136,6 +151,13 @@ internal sealed class SoundboardPanel : UserControl
         volume.ValueChanged += (_, _) => Edit();
         group.ValueChanged += (_, _) => Edit();
         normalize.CheckedChanged += (_, _) => Edit();
+        globalToggle.CheckedChanged += (_, _) =>
+        {
+            if (binding) return;
+            globalKeys = globalToggle.Checked;
+            SyncGlobalKeys();
+            PreferencesChanged?.Invoke(CapturePreferences());
+        };
         foreach (var field in new[] { trimStart, trimEnd, fadeIn, fadeOut }) field.ValueChanged += (_, _) => Edit();
         timer.Tick += (_, _) => ShowState();
         VisibleChanged += (_, _) =>
@@ -193,6 +215,10 @@ internal sealed class SoundboardPanel : UserControl
         if (preferences.SameAs(CapturePreferences())) return;
         session.StopAll();
         var saved = preferences.Pads;
+        globalKeys = preferences.GlobalKeys;
+        binding = true;
+        try { globalToggle.Checked = globalKeys; }
+        finally { binding = false; }
         for (int index = 0; index < pads.Length; index++)
         {
             pads[index] = index < saved.Length ? saved[index] : EmptyPad;
@@ -201,13 +227,19 @@ internal sealed class SoundboardPanel : UserControl
         }
         ShowPads(Math.Max(MinimumVisiblePads, (saved.Length + 3) / 4 * 4));
         Select(Math.Min(selected, views.Count - 1));
-        if (opened) LoadAllSounds();
+        SyncGlobalKeys();
+        // Com atalhos globais ligados, os sons são lidos já aqui: os atalhos precisam funcionar sem abrir a tela.
+        if (opened || globalKeys)
+        {
+            opened = true;
+            LoadAllSounds();
+        }
         ShowState();
     }
 
     // Pads vazios depois do último usado não são gravados.
     internal SoundboardPreferences CapturePreferences() =>
-        new(pads[..(Array.FindLastIndex(pads, pad => !pad.SameAs(EmptyPad)) + 1)]);
+        new(pads[..(Array.FindLastIndex(pads, pad => !pad.SameAs(EmptyPad)) + 1)], globalKeys);
 
     internal void SetSaveStatus(string message) => saveStatus.Text = message;
 
@@ -228,8 +260,76 @@ internal sealed class SoundboardPanel : UserControl
     {
         stopped = true;
         timer.Stop();
+        ReleaseGlobalKeys();
         await session.DisposeAsync();
         timer.Dispose();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) ReleaseGlobalKeys();
+        base.Dispose(disposing);
+    }
+
+    private void ReleaseGlobalKeys()
+    {
+        hotkeys.Pressed -= PressGlobal;
+        hotkeys.Dispose();
+        registeredKeys.Clear();
+    }
+
+    // Ctrl+Alt+Shift não se confunde com o AltGr, que digita símbolos em teclados ABNT2 e espanhóis. No teclado
+    // numérico o Shift transforma o número em tecla de navegação, então ali valem só Ctrl+Alt.
+    private static (HotkeyModifiers Modifiers, Keys Key) Global(Keys key) =>
+        (key is >= Keys.NumPad0 and <= Keys.NumPad9 ? GlobalModifiers & ~HotkeyModifiers.Shift : GlobalModifiers, key);
+
+    private static string GlobalLabel((HotkeyModifiers Modifiers, Keys Key) combination) =>
+        (combination.Modifiers.HasFlag(HotkeyModifiers.Shift) ? "Ctrl+Alt+Shift+" : "Ctrl+Alt+") +
+        (combination.Key == Keys.Back ? "Backspace" : KeyLabel(combination.Key.ToString()));
+
+    // Registra só "Parar tudo" e os pads com som, tecla e modo diferente de "enquanto segura" (o Windows não
+    // avisa a soltura). O que já está registrado e não mudou fica como está; o que falhou é tentado de novo.
+    private void SyncGlobalKeys()
+    {
+        if (stopped) return;
+        var wanted = new SortedDictionary<int, (HotkeyModifiers Modifiers, Keys Key)>();
+        if (globalKeys)
+        {
+            wanted[StopAllHotkey] = Global(Keys.Back);
+            for (int index = 0; index < pads.Length; index++)
+                if (pads[index].FilePath is not null && pads[index].Mode != SoundboardPlaybackMode.Hold &&
+                    SoundboardPreferences.KeyOf(pads, index) is { } key)
+                    wanted[index + 1] = Global(Enum.Parse<Keys>(key));
+        }
+        // Primeiro libera tudo o que mudou, para uma tecla poder passar de um pad a outro.
+        foreach (var (id, combination) in registeredKeys.ToArray())
+        {
+            if (wanted.TryGetValue(id, out var next) && next == combination) continue;
+            hotkeys.Unregister(id);
+            registeredKeys.Remove(id);
+        }
+        var failed = new List<string>();
+        foreach (var (id, combination) in wanted)
+        {
+            if (registeredKeys.ContainsKey(id)) continue;
+            if (hotkeys.Register(id, combination.Modifiers, combination.Key)) registeredKeys[id] = combination;
+            else failed.Add(id == StopAllHotkey ? GlobalLabel(combination)
+                : $"{GlobalLabel(combination)} ({StudioStrings.Format("Soundboard.PadName", id)})");
+        }
+        globalStatus.Text = !globalKeys ? ""
+            : failed.Count > 0 ? StudioStrings.Format("Soundboard.GlobalKeysTaken", string.Join(", ", failed))
+            : StudioStrings.Format("Soundboard.GlobalKeysActive", registeredKeys.Count);
+    }
+
+    private void PressGlobal(int id)
+    {
+        if (stopped || !Enabled || !registeredKeys.ContainsKey(id)) return;
+        if (id == StopAllHotkey)
+        {
+            session.StopAll();
+            ShowState();
+        }
+        else if (clips[id - 1] is not null) Press(id - 1);
     }
 
     // Arrastar arquivos (F8-I7): aceita a operação só quando há ao menos um WAV ou MP3 entre os arquivos arrastados.
@@ -431,6 +531,7 @@ internal sealed class SoundboardPanel : UserControl
         bool changed = !next.SameAs(pads[index]);
         pads[index] = next;
         ApplyToEngine(index);
+        SyncGlobalKeys();
         if (rebind) Select(index);
         ShowState();
         if (changed) PreferencesChanged?.Invoke(CapturePreferences());

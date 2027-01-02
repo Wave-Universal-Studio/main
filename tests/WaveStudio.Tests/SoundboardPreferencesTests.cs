@@ -348,6 +348,17 @@ public sealed class SoundboardPreferencesTests
     }
 
     [Fact]
+    public void GlobalKeysRoundTripAndAreWrittenOnlyWhenOn()
+    {
+        var bank = new SoundboardPreferences(Custom().Pads, globalKeys: true);
+        Assert.False(bank.SameAs(Custom()));
+        var json = SettingsJson.Encode(new StudioSettings { Soundboard = bank });
+        Assert.True(JsonNode.Parse(json)!["soundboard"]!["globalKeys"]!.GetValue<bool>());
+        Assert.True(bank.SameAs(SettingsJson.Decode(json).Soundboard));
+        Assert.Null(JsonNode.Parse(SettingsJson.Encode(new StudioSettings { Soundboard = Custom() }))!["soundboard"]!["globalKeys"]);
+    }
+
+    [Fact]
     public void CutRoundTripsAndIsWrittenOnlyWhenUsed()
     {
         var cut = new SoundboardPadCut(250, 500, 10, SoundboardPadCut.MaximumFadeMs);
