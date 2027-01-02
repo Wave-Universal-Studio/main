@@ -363,6 +363,119 @@ public sealed class SoundboardUiTests
         }
     });
 
+    [Fact]
+    public Task GlobalKeysAreOffByDefaultAndCoverOnlyPadsThatCanBeTriggered() => OnPanel(async (panel, backend, dialogs, folder) =>
+    {
+        const HotkeyModifiers full = HotkeyModifiers.Control | HotkeyModifiers.Alt | HotkeyModifiers.Shift | HotkeyModifiers.NoRepeat;
+        var hotkeys = dialogs.Hotkeys;
+        panel.SelectOutput(Output("saida"));
+        string sound = WriteWav(folder, "a.wav");
+        panel.LoadPreferences(new([
+            new("", "#102030", SoundboardPlaybackMode.Loop, 0, null, sound),
+            new("", "#102030", SoundboardPlaybackMode.Hold, 0, null, sound), // Sem aviso de soltura: fica de fora.
+            EmptyBankPad(),
+            new("", "#102030", SoundboardPlaybackMode.Loop, 0, null, sound, shortcut: "NumPad5"),
+            new("", "#102030", SoundboardPlaybackMode.Loop, 0, null, sound, shortcut: SoundboardPadPreferences.NoKey)]),
+            canSave: true);
+        var pad = Find<Button>(panel, "Pad1");
+        await PreferencesUiTests.PumpUntilAsync(() => pad.Enabled);
+        var toggle = Find<CheckBox>(panel, "GlobalKeys");
+        var status = Find<Label>(panel, "GlobalKeyStatus");
+        Assert.False(toggle.Checked);
+        Assert.Empty(hotkeys.Registered);
+        SoundboardPreferences? saved = null;
+        panel.PreferencesChanged += value => saved = value;
+
+        toggle.Checked = true;
+        Assert.True(saved!.GlobalKeys);
+        Assert.Equal([0, 1, 4], hotkeys.Registered.Keys.Order());
+        Assert.Equal((full, Keys.Back), hotkeys.Registered[0]);
+        Assert.Equal((full, Keys.F1), hotkeys.Registered[1]);
+        // No teclado numérico o Shift mudaria a tecla.
+        Assert.Equal((full & ~HotkeyModifiers.Shift, Keys.NumPad5), hotkeys.Registered[4]);
+        Assert.Equal(StudioStrings.Format("Soundboard.GlobalKeysActive", 3), status.Text);
+        Assert.Empty(backend.Opened); // Ligar os atalhos não toca som.
+
+        hotkeys.Press(1);
+        await PreferencesUiTests.PumpUntilAsync(() => pad.Text.Contains(StudioStrings.Get("Soundboard.StatePlaying")));
+        hotkeys.Press(0);
+        backend.Opened[0].Render(480);
+        Assert.All(backend.Opened[0].Render(64), sample => Assert.Equal(0, sample));
+
+        toggle.Checked = false;
+        Assert.False(saved.GlobalKeys);
+        Assert.Empty(hotkeys.Registered);
+        Assert.Equal("", status.Text);
+    });
+
+    [Fact]
+    public Task GlobalKeyInUseIsReportedAndFollowsThePadSettings() => OnPanel(async (panel, backend, dialogs, folder) =>
+    {
+        var hotkeys = dialogs.Hotkeys;
+        hotkeys.Taken.Add(Keys.F1);
+        panel.LoadPreferences(new([new("", "#102030", SoundboardPlaybackMode.Loop, 0, null, WriteWav(folder, "a.wav"))],
+            globalKeys: true), canSave: true);
+        var status = Find<Label>(panel, "GlobalKeyStatus");
+        Assert.True(Find<CheckBox>(panel, "GlobalKeys").Checked);
+        Assert.Equal(StudioStrings.Format("Soundboard.GlobalKeysTaken",
+            $"Ctrl+Alt+Shift+F1 ({StudioStrings.Format("Soundboard.PadName", 1)})"), status.Text);
+        Assert.Equal([0], hotkeys.Registered.Keys.Order());
+        await PreferencesUiTests.PumpUntilAsync(() => Find<Button>(panel, "Pad1").Enabled);
+
+        Find<ComboBox>(panel, "PadKey").SelectedItem = "Q";
+        Assert.Equal(Keys.Q, hotkeys.Registered[1].Key);
+        Assert.Equal(StudioStrings.Format("Soundboard.GlobalKeysActive", 2), status.Text);
+
+        Find<ComboBox>(panel, "PadMode").SelectedIndex = (int)SoundboardPlaybackMode.Hold;
+        Assert.Equal([0], hotkeys.Registered.Keys.Order());
+
+        await panel.StopAsync();
+        Assert.True(hotkeys.Disposed);
+        Assert.Empty(hotkeys.Registered);
+    });
+
+    // Com os atalhos ligados nas preferências, os sons são lidos sem a tela ter sido aberta.
+    [Fact]
+    public Task SavedGlobalKeysWorkBeforeTheScreenIsOpened() => PreferencesUiTests.OnSta(async () =>
+    {
+        using var directory = new TemporarySettingsDirectory();
+        var backend = new FakeSoundboardBackend();
+        var hotkeys = new FakeHotkeys();
+        using var panel = new SoundboardPanel(new SoundboardSession(backend, new TransportActivityGuard()), hotkeys: hotkeys);
+        panel.SelectOutput(Output("saida"));
+        panel.LoadPreferences(new([new("", "#102030", SoundboardPlaybackMode.OneShot, 0, null,
+            WriteWav(directory.Path, "a.wav"))], globalKeys: true), canSave: true);
+        await PreferencesUiTests.PumpUntilAsync(() => Find<Button>(panel, "Pad1").Enabled);
+        hotkeys.Press(1);
+        await PreferencesUiTests.PumpUntilAsync(() => backend.Opened.Count == 1 && backend.Opened[0].Started);
+        await panel.StopAsync();
+    });
+
+    // Registro real do Windows: uma combinação só tem um dono, e WM_HOTKEY chega como evento.
+    [Fact]
+    [Trait("Category", "WindowsIntegration")]
+    public Task WindowsHotkeyHasASingleOwnerAndRaisesPressed() => PreferencesUiTests.OnSta(() =>
+    {
+        const HotkeyModifiers modifiers = HotkeyModifiers.Control | HotkeyModifiers.Alt | HotkeyModifiers.Shift |
+            HotkeyModifiers.NoRepeat;
+        using var first = new SoundboardHotkeys();
+        using var second = new SoundboardHotkeys();
+        var pressed = new List<int>();
+        first.Pressed += pressed.Add;
+
+        Assert.True(first.Register(3, modifiers, Keys.F11));
+        Assert.False(second.Register(3, modifiers, Keys.F11));
+        SendMessage(first.Handle, 0x0312, 3, 0);
+        SendMessage(first.Handle, 0x0312, 9, 0); // Identificador não registrado é ignorado.
+        Assert.Equal([3], pressed);
+
+        first.Unregister(3);
+        Assert.True(second.Register(3, modifiers, Keys.F11));
+        second.Dispose();
+        Assert.True(first.Register(3, modifiers, Keys.F11)); // Descartar libera a combinação.
+        return Task.CompletedTask;
+    });
+
     private static SoundboardPadPreferences EmptyBankPad() => new("", "#2F6FDB", SoundboardPlaybackMode.OneShot, 0, null, null);
 
     [Theory]
@@ -373,10 +486,12 @@ public sealed class SoundboardUiTests
     {
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture); // Vale só para a thread deste teste.
         await using var session = new SoundboardSession(new FakeSoundboardBackend(), new TransportActivityGuard());
-        using var panel = new SoundboardPanel(session);
+        using var panel = new SoundboardPanel(session, hotkeys: new FakeHotkeys());
         using var host = new Form { ClientSize = new Size(480, 900), ShowInTaskbar = false, Opacity = 0 };
         host.Controls.Add(panel);
         LayoutBatch.ShowWithSuspendedLayout(host, () => host.Show());
+        // Com os atalhos globais ligados aparece o texto de situação, que também precisa caber.
+        panel.LoadPreferences(new([], globalKeys: true), canSave: true);
         var area = panel.RectangleToScreen(panel.ClientRectangle);
         area.Height = int.MaxValue / 2; // A altura rola; só a largura não pode transbordar.
         foreach (var field in PreferencesUiTests.Descendants(panel).Where(item => item is ButtonBase or NumericUpDown or ComboBox or TextBox { Parent: not UpDownBase } or Label))
@@ -471,6 +586,33 @@ public sealed class SoundboardUiTests
     {
         public string? File;
         public Color? Color;
+        public readonly FakeHotkeys Hotkeys = new();
+    }
+
+    // Registro simulado: nenhum teste de tela pede atalhos ao Windows.
+    private sealed class FakeHotkeys : ISoundboardHotkeys
+    {
+        public readonly Dictionary<int, (HotkeyModifiers Modifiers, Keys Key)> Registered = [];
+        public readonly HashSet<Keys> Taken = [];
+        public bool Disposed;
+
+        public event Action<int>? Pressed;
+
+        public bool Register(int id, HotkeyModifiers modifiers, Keys key)
+        {
+            if (Taken.Contains(key)) return false;
+            Registered.Add(id, (modifiers, key));
+            return true;
+        }
+
+        public void Unregister(int id) => Assert.True(Registered.Remove(id));
+        public void Press(int id) => Pressed?.Invoke(id);
+
+        public void Dispose()
+        {
+            Disposed = true;
+            Registered.Clear();
+        }
     }
 
     private static Task OnPanel(Func<SoundboardPanel, FakeSoundboardBackend, Dialogs, string, Task> test) =>
@@ -480,7 +622,7 @@ public sealed class SoundboardUiTests
             var backend = new FakeSoundboardBackend();
             var dialogs = new Dialogs();
             using var panel = new SoundboardPanel(new SoundboardSession(backend, new TransportActivityGuard()),
-                new(() => dialogs.File, _ => dialogs.Color));
+                new(() => dialogs.File, _ => dialogs.Color), dialogs.Hotkeys);
             using var host = new Form { ClientSize = new Size(720, 800), ShowInTaskbar = false, Opacity = 0 };
             host.Controls.Add(panel);
             LayoutBatch.ShowWithSuspendedLayout(host, () => host.Show());

@@ -2294,6 +2294,18 @@ Output: {2}{3}</value>
   <data name="Soundboard.KeyTaken" xml:space="preserve">
     <value>Key {0} belongs to pad {1}.</value>
   </data>
+  <data name="Soundboard.GlobalKeys" xml:space="preserve">
+    <value>Global shortcuts (with the app in the background)</value>
+  </data>
+  <data name="Soundboard.GlobalKeysHint" xml:space="preserve">
+    <value>When on: Ctrl+Alt+Shift + the pad key (on the numeric keypad, Ctrl+Alt with Num Lock) plays from any program, and Ctrl+Alt+Shift+Backspace stops all. Sounds are then read when the app opens. Pads without a sound or set to "while held" are left out, and other programs no longer receive these combinations.</value>
+  </data>
+  <data name="Soundboard.GlobalKeysActive" xml:space="preserve">
+    <value>Global shortcuts registered: {0}.</value>
+  </data>
+  <data name="Soundboard.GlobalKeysTaken" xml:space="preserve">
+    <value>Could not register (in use by another program or reserved by Windows): {0}. Change the key, or close the other program and check the option again.</value>
+  </data>
   <data name="Soundboard.StopAll" xml:space="preserve">
     <value>Stop all</value>
   </data>

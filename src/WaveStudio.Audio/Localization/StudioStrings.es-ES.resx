@@ -2294,6 +2294,18 @@ Salida: {2}{3}</value>
   <data name="Soundboard.KeyTaken" xml:space="preserve">
     <value>La tecla {0} la tiene el pad {1}.</value>
   </data>
+  <data name="Soundboard.GlobalKeys" xml:space="preserve">
+    <value>Atajos globales (con la app en segundo plano)</value>
+  </data>
+  <data name="Soundboard.GlobalKeysHint" xml:space="preserve">
+    <value>Activado: Ctrl+Alt+Shift + la tecla del pad (en el teclado numérico, Ctrl+Alt con Bloq Num) lo reproduce desde cualquier programa, y Ctrl+Alt+Shift+Retroceso detiene todo. Los sonidos pasan a leerse al abrir la app. Los pads sin sonido o "mientras se mantiene" quedan fuera, y los demás programas dejan de recibir esas combinaciones.</value>
+  </data>
+  <data name="Soundboard.GlobalKeysActive" xml:space="preserve">
+    <value>Atajos globales registrados: {0}.</value>
+  </data>
+  <data name="Soundboard.GlobalKeysTaken" xml:space="preserve">
+    <value>No se pudo registrar (en uso por otro programa o reservado por Windows): {0}. Cambia la tecla, o cierra el otro programa y marca la opción de nuevo.</value>
+  </data>
   <data name="Soundboard.StopAll" xml:space="preserve">
     <value>Detener todo</value>
   </data>
