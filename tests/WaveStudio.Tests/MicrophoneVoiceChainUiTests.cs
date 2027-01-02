@@ -11,6 +11,7 @@ namespace WaveStudio.Tests;
 
 // Controles da cadeia de voz F7 no teste de microfone. Áudio e dispositivos são simulados;
 // nenhum teste abre captura ou reprodução física.
+[Collection("MainForm UI")]
 public sealed class MicrophoneVoiceChainUiTests
 {
     [Fact]
