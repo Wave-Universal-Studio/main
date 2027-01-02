@@ -141,6 +141,9 @@ internal sealed class SoundboardPanel : UserControl
         return base.ProcessCmdKey(ref msg, keyData);
     }
 
+    // O foco em "Parar tudo" já liga F1–F12 e Esc sem deixar um pad a um Enter de tocar.
+    internal void FocusKeys() => stopAll.Select();
+
     internal void BeginLoad() => Enabled = false;
 
     internal void LoadPreferences(SoundboardPreferences preferences, bool canSave)

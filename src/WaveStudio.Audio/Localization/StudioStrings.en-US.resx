@@ -1250,6 +1250,9 @@ Output: {2}{3}</value>
   <data name="Mixer.Tab" xml:space="preserve">
     <value>Mixing console</value>
   </data>
+  <data name="Mixer.OpenSoundboard" xml:space="preserve">
+    <value>Open soundboard</value>
+  </data>
   <data name="Mixer.Board" xml:space="preserve">
     <value>Console</value>
   </data>
