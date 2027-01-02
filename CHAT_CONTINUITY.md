@@ -71,11 +71,11 @@ dotnet run --project src/WaveStudio.Desktop -c Debug
 | Dispositivos e mixer do Windows | Volume, mute, balanço, sessões, Jogo/Comunicação | Aceite contínuo no PC |
 | Microfone | Gravação curta, cadeia de voz, EQ e efeitos na prévia | Voz ao vivo nas saídas reais, cancelamento de eco |
 | Efeitos de reprodução | EQ 10/31 e paramétrico, dinâmica, delay, reverb, grave virtual, loudness, limitador | Escuta com fones, áudio global |
-| Soundboard | Pads WAV, modos, grupos, arrastar, pausar (F8-I8), F1–F12 e Esc (F8-I9), atalho na mesa de som (F8-I10) | MP3, atalhos configuráveis e globais, corte/fades na tela, gravação rápida, outros destinos |
+| Soundboard | Pads WAV, modos, grupos, arrastar, pausar (F8-I8), F1–F12 e Esc (F8-I9), atalho na mesa de som (F8-I10), corte e fades na tela (F8-I11) | MP3, atalhos configuráveis e globais, gravação rápida, outros destinos |
 | Voz e surround | Núcleos em PCM sintético | Telas e ligação ao áudio |
 | Gravação, Hub, Reparos, instalador | Planejados | F11, F12 e redesign |
 
-Último código: [PR #182](https://github.com/Wave-Universal-Studio/main/pull/182). [CI 53233303086](https://github.com/Wave-Universal-Studio/main/actions/runs/53233303086): Debug e Release **2.464** aprovados, 0 falhas, 10 Explicit excluídos, 0 avisos. Nada do soundboard foi ouvido em dispositivo real.
+Último código: [PR #183](https://github.com/Wave-Universal-Studio/main/pull/183). [CI 53237362259](https://github.com/Wave-Universal-Studio/main/actions/runs/53237362259): Debug e Release **2.475** aprovados, 0 falhas, 10 Explicit excluídos, 0 avisos. Nada do soundboard foi ouvido em dispositivo real.
 
 Detalhes das duas últimas entregas: um pad pausado mantém a saída aberta (o teste de microfone segue ocupado até **Parar tudo** ou o som terminar); pads "enquanto segura" não pausam nem respondem a F1–F12; as teclas só valem com o foco na tela do soundboard.
 
@@ -83,10 +83,9 @@ Detalhes das duas últimas entregas: um pad pausado mantém a saída aberta (o t
 
 | Ordem | Tarefa | Ponto de partida | Pronto quando |
 | --- | --- | --- | --- |
-| 1 | Corte e fades na tela | `SoundboardClipEditing` já existe | Controles salvos, arquivo original intocado |
-| 2 | Atalhos configuráveis | `SoundboardPanel`, `SoundboardPreferences` | Campo opcional; preferências antigas continuam abrindo |
-| 3 | MP3 | `SoundboardWavReader`, `SoundboardBankLoad` | Licença conferida e lock files atualizados |
-| 4 | Telas de voz e surround | `Dsp/Voice*`, `SurroundDownmixer`, `SpeakerShifter` | Desligado por padrão, nos três idiomas |
+| 1 | Atalhos configuráveis | `SoundboardPanel`, `SoundboardPreferences` | Campo opcional; preferências antigas continuam abrindo |
+| 2 | MP3 | `SoundboardWavReader`, `SoundboardBankLoad` | Licença conferida e lock files atualizados |
+| 3 | Telas de voz e surround | `Dsp/Voice*`, `SurroundDownmixer`, `SpeakerShifter` | Desligado por padrão, nos três idiomas |
 
 #### 8. Armadilhas conhecidas
 

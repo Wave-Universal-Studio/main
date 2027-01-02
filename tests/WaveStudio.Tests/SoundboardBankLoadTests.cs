@@ -64,6 +64,43 @@ public sealed class SoundboardBankLoadTests
     }
 
     [Fact]
+    public void CutTrimsAndFadesInMemoryAndRejectsATrimLongerThanTheSound()
+    {
+        var folder = Directory.CreateTempSubdirectory("wavestudio-bank-");
+        try
+        {
+            // 480 quadros a 48 kHz = 10 ms, todos em 0,5.
+            string path = WriteFile(folder, "Longo.wav", Wav(48_000, 1, Enumerable.Repeat((short)16384, 480).ToArray()));
+            byte[] original = File.ReadAllBytes(path);
+            SoundboardPadPreferences Cut(int trimStart, int trimEnd, int fadeIn, int fadeOut) =>
+                new("", "#102030", SoundboardPlaybackMode.OneShot, 0, null, path, new(trimStart, trimEnd, fadeIn, fadeOut));
+            var bank = new SoundboardPreferences([Cut(2, 3, 1, 1), Cut(5, 5, 0, 0), Cut(0, 0, 60_000, 60_000)]);
+
+            var load = SoundboardBankLoad.Prepare(bank, new SoundboardEngine(48_000, 2, padCount: 3));
+
+            Assert.Equal(new[] { SoundboardPadLoadStatus.Loaded, SoundboardPadLoadStatus.TrimTooLong,
+                SoundboardPadLoadStatus.Loaded }, load.Statuses);
+            float[] edited = Samples(load.GetPreparedPad(0)!.Clip);
+            Assert.Equal(240, edited.Length); // 10 ms - 2 ms - 3 ms.
+            Assert.Equal(0f, edited[0]);
+            Assert.Equal(.25f, edited[24]); // Metade da rampa de entrada de 48 quadros.
+            Assert.Equal(.5f, edited[120]);
+            Assert.Equal(0f, edited[^1]);
+            Assert.Null(load.GetPreparedPad(1));
+            // Rampa maior que o trecho: a de entrada ocupa o som todo e a de saída fica de fora.
+            float[] longFade = Samples(load.GetPreparedPad(2)!.Clip);
+            Assert.Equal(480, longFade.Length);
+            Assert.Equal(.25f, longFade[240]);
+            Assert.True(longFade[^1] > .49f);
+            Assert.Equal(original, File.ReadAllBytes(path));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void FailedFilesLeaveOnlyTheirPadEmpty()
     {
         var folder = Directory.CreateTempSubdirectory("wavestudio-bank-");

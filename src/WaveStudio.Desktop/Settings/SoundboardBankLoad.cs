@@ -19,6 +19,8 @@ internal enum SoundboardPadLoadStatus
     Unsupported,
     // O motor tem menos pads do que o banco: o arquivo nem é aberto.
     NoSlot,
+    // O corte do pad não deixa nenhum quadro do som.
+    TrimTooLong,
 }
 
 // Carga do banco de pads salvo no motor do soundboard (F8-I5), em duas etapas:
@@ -128,6 +130,12 @@ internal sealed class SoundboardBankLoad
             return (null, SoundboardPadLoadStatus.Unsupported);
         }
         if (!engine.CanPlay(clip)) return (null, SoundboardPadLoadStatus.Unsupported);
+        // O corte vale na taxa do motor, depois da conversão.
+        if (preferences.Cut is { } cut)
+        {
+            if (cut.Apply(clip) is not { } edited) return (null, SoundboardPadLoadStatus.TrimTooLong);
+            clip = edited;
+        }
         return (preferences.ToPad(clip), SoundboardPadLoadStatus.Loaded);
     }
 }

@@ -2,6 +2,11 @@
 
 ## Em desenvolvimento
 
+### Corte e fades no soundboard (F8-I11)
+
+- **F8-I11, corte e fades no soundboard** ([PR #183](https://github.com/Wave-Universal-Studio/main/pull/183), 01/01/2027, Claude, sessão agendada, Linux sem .NET): no editor do pad há **Cortar do início**, **Cortar do fim**, **Fade de entrada** e **Fade de saída**, em segundos. Vale só na reprodução; o arquivo de som não muda. Corte maior que o som deixa o pad sem tocar, com o aviso **Corte longo demais**; fade maior que o trecho é encurtado; trocar ou remover o som zera os campos. Os valores ficam no esquema 8, num bloco opcional que só é gravado quando usado, então preferências antigas continuam abrindo (uma versão anterior do app recusa um arquivo que já tenha corte). Debug e Release 2.475/0, 10 Explicit excluídos, 0 avisos ([CI 53237362259](https://github.com/Wave-Universal-Studio/main/actions/runs/53237362259), commit 9faa16e, base b3a6de5). Saída simulada; nada visto ou ouvido em dispositivo real.
+- 11 casos comuns a mais (preferências, carga do banco e tela).
+
 ### Atalho para o soundboard na mesa de som (F8-I10)
 
 - **F8-I10, atalho para o soundboard na mesa de som** ([PR #182](https://github.com/Wave-Universal-Studio/main/pull/182), 01/01/2027): o botão **Abrir soundboard** leva à mesma tela em Microfone › Soundboard, sem criar outra, e põe o foco em **Parar tudo**, então F1–F12 e Esc já valem. Abrir não toca som. Debug e Release 2.464/0, 10 Explicit excluídos, 0 avisos ([CI 53233303086](https://github.com/Wave-Universal-Studio/main/actions/runs/53233303086), commit c330c3e, base 04c8eeb). A primeira rodada (63e1f27) falhou em dois testes antigos do mixer, que esperam **Atualizar mixer** como filho direto do layout; o layout foi corrigido, sem mudar os testes. Saída simulada; nada visto ou ouvido em dispositivo real.

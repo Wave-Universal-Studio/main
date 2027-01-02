@@ -153,6 +153,39 @@ public sealed class SoundboardUiTests
     });
 
     [Fact]
+    public Task CutFieldsReloadTheSoundAreSavedAndResetWhenTheSoundChanges() => OnPanel(async (panel, backend, dialogs, folder) =>
+    {
+        panel.SelectOutput(Output("saida"));
+        var trim = Find<NumericUpDown>(panel, "PadTrimStart");
+        var fade = Find<NumericUpDown>(panel, "PadFadeIn");
+        Assert.False(trim.Enabled); // Sem som não há o que cortar.
+        dialogs.File = WriteWav(folder, "a.wav"); // 1 s.
+        Find<Button>(panel, "ChooseFile").PerformClick();
+        var pad = Find<Button>(panel, "Pad1");
+        await PreferencesUiTests.PumpUntilAsync(() => pad.Enabled);
+        Assert.True(trim.Enabled);
+
+        trim.Value = 2;
+        await PreferencesUiTests.PumpUntilAsync(() => pad.Text.Contains(StudioStrings.Get("Soundboard.StateTrimTooLong")));
+        Assert.False(pad.Enabled);
+
+        trim.Value = .25m;
+        fade.Value = .5m;
+        await PreferencesUiTests.PumpUntilAsync(() => pad.Enabled);
+        Assert.Equal(new SoundboardPadCut(250, 0, 500, 0), panel.CapturePreferences().Pads[0].Cut);
+        pad.PerformClick();
+        await PreferencesUiTests.PumpUntilAsync(() => backend.Opened.Count == 1 && backend.Opened[0].Started);
+        // O começo está dentro da rampa de entrada: bem abaixo do nível cheio (cerca de 0,126).
+        Assert.All(backend.Opened[0].Render(64), sample => Assert.InRange(sample, 0, .001));
+
+        dialogs.File = WriteWav(folder, "b.wav");
+        Find<Button>(panel, "ChooseFile").PerformClick();
+        Assert.Null(panel.CapturePreferences().Pads[0].Cut);
+        Assert.Equal(0, trim.Value);
+        Assert.Equal(0, fade.Value);
+    });
+
+    [Fact]
     public Task RejectedPathKeepsThePadAndExplains() => OnPanel((panel, backend, dialogs, folder) =>
     {
         dialogs.File = @"\\servidor\sons\a.wav";

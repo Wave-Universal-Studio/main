@@ -2333,6 +2333,24 @@ Output: {2}{3}</value>
   <data name="Soundboard.DropIgnored" xml:space="preserve">
     <value>Every free pad is now used; {0} file(s) were left out.</value>
   </data>
+  <data name="Soundboard.TrimStart" xml:space="preserve">
+    <value>Trim from start (s)</value>
+  </data>
+  <data name="Soundboard.TrimEnd" xml:space="preserve">
+    <value>Trim from end (s)</value>
+  </data>
+  <data name="Soundboard.FadeIn" xml:space="preserve">
+    <value>Fade in (s)</value>
+  </data>
+  <data name="Soundboard.FadeOut" xml:space="preserve">
+    <value>Fade out (s)</value>
+  </data>
+  <data name="Soundboard.CutHint" xml:space="preserve">
+    <value>Trim and fades affect playback only; the file is not changed. Fades use the remaining part, on every repeat too. Changing the sound resets these fields.</value>
+  </data>
+  <data name="Soundboard.StateTrimTooLong" xml:space="preserve">
+    <value>Trim too long</value>
+  </data>
   <data name="Soundboard.PathRejected" xml:space="preserve">
     <value>Choose a file on a drive in this computer.</value>
   </data>
