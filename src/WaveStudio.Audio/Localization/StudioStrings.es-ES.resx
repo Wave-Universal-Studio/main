@@ -2555,4 +2555,85 @@ Salida: {2}{3}</value>
   <data name="Soundboard.SaveFailed" xml:space="preserve">
     <value>No se pudo guardar la grabación en esa ubicación.</value>
   </data>
+  <data name="Recording.Tab" xml:space="preserve">
+    <value>Grabación</value>
+  </data>
+  <data name="Recording.Hint" xml:space="preserve">
+    <value>Graba el micrófono elegido en Dispositivos directamente en un archivo WAV, sin efectos. En pausa, el micrófono sigue abierto, pero no se graba nada. Cambiar de micrófono, suspender el equipo o cerrar el programa termina y guarda la grabación. Límite: 60 minutos o 1 GB.</value>
+  </data>
+  <data name="Recording.Microphone" xml:space="preserve">
+    <value>Micrófono: {0}</value>
+  </data>
+  <data name="Recording.NoMicrophone" xml:space="preserve">
+    <value>Micrófono no disponible.</value>
+  </data>
+  <data name="Recording.Start" xml:space="preserve">
+    <value>Grabar en archivo…</value>
+  </data>
+  <data name="Recording.Pause" xml:space="preserve">
+    <value>Pausar</value>
+  </data>
+  <data name="Recording.Resume" xml:space="preserve">
+    <value>Continuar</value>
+  </data>
+  <data name="Recording.Stop" xml:space="preserve">
+    <value>Detener y guardar</value>
+  </data>
+  <data name="Recording.Time" xml:space="preserve">
+    <value>Grabado: {0}</value>
+  </data>
+  <data name="Recording.SaveTitle" xml:space="preserve">
+    <value>Guardar la grabación como</value>
+  </data>
+  <data name="Recording.WindowTitle" xml:space="preserve">
+    <value>● Grabando — {0}</value>
+  </data>
+  <data name="Recording.Ready" xml:space="preserve">
+    <value>No se graba nada hasta que haga clic en Grabar en archivo.</value>
+  </data>
+  <data name="Recording.Recording" xml:space="preserve">
+    <value>● GRABANDO en {0}</value>
+  </data>
+  <data name="Recording.Paused" xml:space="preserve">
+    <value>Grabación en pausa. El micrófono sigue abierto.</value>
+  </data>
+  <data name="Recording.Saved" xml:space="preserve">
+    <value>Grabación guardada en {0}</value>
+  </data>
+  <data name="Recording.NoAudio" xml:space="preserve">
+    <value>No se recibió audio; no se guardó ningún archivo.</value>
+  </data>
+  <data name="Recording.DeviceChanged" xml:space="preserve">
+    <value>La grabación terminó porque el micrófono cambió o el equipo se suspendió.</value>
+  </data>
+  <data name="Recording.LimitReached" xml:space="preserve">
+    <value>Se alcanzó el límite de duración o tamaño.</value>
+  </data>
+  <data name="Recording.Overflow" xml:space="preserve">
+    <value>El disco no pudo seguir el ritmo y la grabación terminó.</value>
+  </data>
+  <data name="Recording.CaptureFailed" xml:space="preserve">
+    <value>La captura del micrófono se detuvo.</value>
+  </data>
+  <data name="Recording.WriteFailed" xml:space="preserve">
+    <value>Error al escribir el archivo.</value>
+  </data>
+  <data name="Recording.SaveFailed" xml:space="preserve">
+    <value>No se pudo guardar en la ubicación elegida: {0} Lo grabado quedó en {1}</value>
+  </data>
+  <data name="Recording.StartFailed" xml:space="preserve">
+    <value>No se pudo empezar a grabar: {0}</value>
+  </data>
+  <data name="Recording.SelectionChanged" xml:space="preserve">
+    <value>El micrófono cambió mientras elegía el archivo. Haga clic en Grabar otra vez.</value>
+  </data>
+  <data name="Recording.AccessDenied" xml:space="preserve">
+    <value>Windows denegó el acceso al micrófono o al archivo.</value>
+  </data>
+  <data name="Recording.CommandFailed" xml:space="preserve">
+    <value>No se pudo completar la acción.</value>
+  </data>
+  <data name="Recording.WorkerFailed" xml:space="preserve">
+    <value>La grabación falló ({0}). Cierre y vuelva a abrir el programa.</value>
+  </data>
 </root>

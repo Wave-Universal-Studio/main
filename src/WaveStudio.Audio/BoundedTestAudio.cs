@@ -64,24 +64,12 @@ internal sealed class BoundedTestAudio : IDisposable
     // Imagem WAV (PCM de 16 bits ou ponto flutuante de 32, como foi capturado) da gravação, só em memória.
     internal byte[] ToWav()
     {
-        const int HeaderBytes = 44;
+        const int HeaderBytes = WaveStudio.Audio.Recording.WavHeader.Bytes;
         Seal();
         lock (sync)
         {
             var wav = new byte[HeaderBytes + length];
-            var header = wav.AsSpan(0, HeaderBytes);
-            "RIFF"u8.CopyTo(header);
-            BinaryPrimitives.WriteInt32LittleEndian(header[4..], HeaderBytes - 8 + length);
-            "WAVEfmt "u8.CopyTo(header[8..]);
-            BinaryPrimitives.WriteInt32LittleEndian(header[16..], 16);
-            BinaryPrimitives.WriteInt16LittleEndian(header[20..], (short)(Format.Encoding == WaveFormatEncoding.IeeeFloat ? 3 : 1));
-            BinaryPrimitives.WriteInt16LittleEndian(header[22..], (short)Format.Channels);
-            BinaryPrimitives.WriteInt32LittleEndian(header[24..], Format.SampleRate);
-            BinaryPrimitives.WriteInt32LittleEndian(header[28..], Format.AverageBytesPerSecond);
-            BinaryPrimitives.WriteInt16LittleEndian(header[32..], (short)Format.BlockAlign);
-            BinaryPrimitives.WriteInt16LittleEndian(header[34..], (short)Format.BitsPerSample);
-            "data"u8.CopyTo(header[36..]);
-            BinaryPrimitives.WriteInt32LittleEndian(header[40..], length);
+            WaveStudio.Audio.Recording.WavHeader.Write(wav, Format, length);
             samples.AsSpan(0, length).CopyTo(wav.AsSpan(HeaderBytes));
             return wav;
         }
