@@ -68,7 +68,7 @@ internal sealed class SoundboardPanel : UserControl
     public SoundboardPanel(SoundboardSession? session = null, SoundboardDialogs? dialogs = null)
     {
         this.session = session ?? new SoundboardSession();
-        this.dialogs = dialogs ?? new(ChooseWavFile, ChooseColor);
+        this.dialogs = dialogs ?? new(ChooseSoundFile, ChooseColor);
         this.session.Edit(engine => engine.SetMasterVolume(DefaultMasterDb));
         Dock = DockStyle.Fill;
         AutoScroll = true;
@@ -227,17 +227,17 @@ internal sealed class SoundboardPanel : UserControl
         timer.Dispose();
     }
 
-    // Arrastar arquivos (F8-I7): aceita a operação só quando há ao menos um WAV entre os arquivos arrastados.
+    // Arrastar arquivos (F8-I7): aceita a operação só quando há ao menos um WAV ou MP3 entre os arquivos arrastados.
     internal static DragDropEffects DropEffect(IDataObject? data) =>
-        data?.GetDataPresent(DataFormats.FileDrop) == true && data.GetData(DataFormats.FileDrop) is string[] files && files.Any(IsWav)
+        data?.GetDataPresent(DataFormats.FileDrop) == true && data.GetData(DataFormats.FileDrop) is string[] files && files.Any(SoundboardFileReader.IsSupported)
             ? DragDropEffects.Copy : DragDropEffects.None;
 
-    // O primeiro WAV substitui o som do pad de destino; os seguintes ocupam, em ordem, os próximos pads vazios,
+    // O primeiro som substitui o som do pad de destino; os seguintes ocupam, em ordem, os próximos pads vazios,
     // sem substituir pads que já têm som. Outros arquivos são ignorados. Soltar arquivos nunca toca som.
     internal void DropFiles(int index, IReadOnlyList<string> paths)
     {
         if (stopped || (uint)index >= (uint)pads.Length) return;
-        var sounds = paths.Where(IsWav).ToList();
+        var sounds = paths.Where(SoundboardFileReader.IsSupported).ToList();
         if (sounds.Count == 0)
         {
             notice = StudioStrings.Get("Soundboard.DropNoWav");
@@ -267,9 +267,6 @@ internal sealed class SoundboardPanel : UserControl
             if (pads[index].FilePath is null) return index;
         return -1;
     }
-
-    private static bool IsWav(string? path) =>
-        !string.IsNullOrWhiteSpace(path) && string.Equals(Path.GetExtension(path), ".wav", StringComparison.OrdinalIgnoreCase);
 
     private void ShowPads(int count)
     {
@@ -525,7 +522,7 @@ internal sealed class SoundboardPanel : UserControl
         key.StartsWith("NumPad", StringComparison.Ordinal) ? $"Num {key[6..]}"
             : key.Length == 2 && key[0] == 'D' ? key[1..] : key;
 
-    private string? ChooseWavFile()
+    private string? ChooseSoundFile()
     {
         using var dialog = new OpenFileDialog
         {

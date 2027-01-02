@@ -13,9 +13,9 @@ internal enum SoundboardPadLoadStatus
     Missing,
     // O arquivo existe, mas não pôde ser aberto ou lido (permissão, uso exclusivo, erro de E/S).
     Unreadable,
-    // O arquivo não é um WAV válido (malformado ou truncado).
+    // O arquivo não é um WAV ou MP3 válido (malformado ou truncado).
     Invalid,
-    // WAV válido, mas codificação, duração, taxa ou canais não são aceitos pelo motor.
+    // Arquivo reconhecido, mas codificação, duração, taxa ou canais não são aceitos pelo motor.
     Unsupported,
     // O motor tem menos pads do que o banco: o arquivo nem é aberto.
     NoSlot,
@@ -24,7 +24,7 @@ internal enum SoundboardPadLoadStatus
 }
 
 // Carga do banco de pads salvo no motor do soundboard (F8-I5), em duas etapas:
-// - Prepare lê cada arquivo somente para leitura (SoundboardWavReader), converte a taxa
+// - Prepare lê cada arquivo somente para leitura (SoundboardFileReader: WAV ou MP3), converte a taxa
 //   quando o par é medido (SoundboardClipResampling) e monta os pads, sem alterar o motor;
 //   do motor só lê o formato imutável (taxa, canais, número de pads) e CanPlay;
 // - ApplyTo troca, de uma vez, todos os pads do motor pelos preparados.
@@ -58,7 +58,7 @@ internal sealed class SoundboardBankLoad
     internal SoundboardPad? GetPreparedPad(int index) => pads[index];
 
     public static SoundboardBankLoad Prepare(SoundboardPreferences bank, SoundboardEngine engine) =>
-        Prepare(bank, engine, SoundboardWavReader.ReadFile);
+        Prepare(bank, engine, SoundboardFileReader.ReadFile);
 
     // O leitor é injetável só para testar o tratamento de falhas de E/S sem depender do disco.
     internal static SoundboardBankLoad Prepare(SoundboardPreferences bank, SoundboardEngine engine,

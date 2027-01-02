@@ -272,6 +272,15 @@ public sealed class SoundboardUiTests
     });
 
     [Fact]
+    public Task DroppedMp3LoadsItsPadWithoutPlaying() => OnPanel(async (panel, backend, dialogs, folder) =>
+    {
+        panel.DropFiles(0, [SoundboardMp3Fixture.Write(folder, "Tom.mp3")]);
+        await PreferencesUiTests.PumpUntilAsync(() => Find<Button>(panel, "Pad1").Enabled);
+        Assert.Equal("Tom", Assert.Single(panel.CapturePreferences().Pads).Name);
+        Assert.Empty(backend.Opened);
+    });
+
+    [Fact]
     public Task DropBeyondTheLastPadShowsAllPadsAndCountsWhatWasLeft() => OnPanel(async (panel, backend, dialogs, folder) =>
     {
         var files = Enumerable.Range(1, 10).Select(index => WriteWav(folder, $"som{index}.wav")).ToArray();
@@ -286,18 +295,19 @@ public sealed class SoundboardUiTests
     [Fact]
     public Task DropWithoutWavExplainsAndChangesNothing() => OnPanel((panel, backend, dialogs, folder) =>
     {
-        panel.DropFiles(0, [Path.Combine(folder, "musica.mp3")]);
+        panel.DropFiles(0, [Path.Combine(folder, "musica.ogg")]);
         Assert.Equal(0, panel.CapturePreferences().Count);
         Assert.Equal(StudioStrings.Get("Soundboard.DropNoWav"), Find<Label>(panel, "Status").Text);
         return Task.CompletedTask;
     });
 
     [Fact]
-    public Task PadsAcceptOnlyDraggedWavFiles() => OnPanel(async (panel, backend, dialogs, folder) =>
+    public Task PadsAcceptOnlyDraggedSoundFiles() => OnPanel(async (panel, backend, dialogs, folder) =>
     {
         Assert.All(Pads(panel), pad => Assert.True(pad.AllowDrop && pad.Parent!.AllowDrop));
         Assert.Equal(DragDropEffects.Copy, SoundboardPanel.DropEffect(Files(@"C:\sons\a.txt", @"C:\sons\b.wav")));
-        Assert.Equal(DragDropEffects.None, SoundboardPanel.DropEffect(Files(@"C:\sons\a.mp3")));
+        Assert.Equal(DragDropEffects.Copy, SoundboardPanel.DropEffect(Files(@"C:\sons\a.Mp3")));
+        Assert.Equal(DragDropEffects.None, SoundboardPanel.DropEffect(Files(@"C:\sons\a.ogg")));
         Assert.Equal(DragDropEffects.None, SoundboardPanel.DropEffect(new DataObject(DataFormats.UnicodeText, "b.wav")));
         Assert.Equal(DragDropEffects.None, SoundboardPanel.DropEffect(null));
 
