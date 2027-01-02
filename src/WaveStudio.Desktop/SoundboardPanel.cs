@@ -74,6 +74,10 @@ internal sealed class SoundboardPanel : UserControl
     private readonly NumericUpDown fadeOut = Seconds("PadFadeOut", "Soundboard.FadeOut", SoundboardPadCut.MaximumFadeMs);
     private readonly CheckBox normalize = new() { Name = "PadNormalize", AutoSize = true,
         Text = StudioStrings.Get("Soundboard.Normalize") };
+    private readonly NumericUpDown pitch = Number("PadPitch", "Soundboard.Pitch",
+        -SoundboardClipEditing.MaximumPitchSemitones, SoundboardClipEditing.MaximumPitchSemitones, 0);
+    private readonly NumericUpDown speed = Number("PadSpeed", "Soundboard.Speed",
+        SoundboardClipEditing.MinimumSpeedPercent, SoundboardClipEditing.MaximumSpeedPercent, 100);
     private int selected;
     private bool binding;
     private bool opened;
@@ -139,6 +143,9 @@ internal sealed class SoundboardPanel : UserControl
         Add(Row(Caption("Soundboard.FadeIn"), fadeIn));
         Add(Row(Caption("Soundboard.FadeOut"), fadeOut));
         Add(Hint("Soundboard.CutHint"));
+        Add(Row(Caption("Soundboard.Pitch"), pitch));
+        Add(Row(Caption("Soundboard.Speed"), speed));
+        Add(Hint("Soundboard.PitchSpeedHint"));
         Add(normalize);
         Add(Hint("Soundboard.NormalizeHint"));
         Add(saveStatus);
@@ -167,6 +174,9 @@ internal sealed class SoundboardPanel : UserControl
         volume.ValueChanged += (_, _) => Edit();
         group.ValueChanged += (_, _) => Edit();
         normalize.CheckedChanged += (_, _) => Edit();
+        speed.Increment = 5;
+        pitch.ValueChanged += (_, _) => Edit();
+        speed.ValueChanged += (_, _) => Edit();
         globalToggle.CheckedChanged += (_, _) =>
         {
             if (binding) return;
@@ -471,10 +481,13 @@ internal sealed class SoundboardPanel : UserControl
             fadeIn.Value = (pad.Cut?.FadeInMs ?? 0) / 1000m;
             fadeOut.Value = (pad.Cut?.FadeOutMs ?? 0) / 1000m;
             normalize.Checked = pad.Normalize;
+            pitch.Value = pad.Pitch;
+            speed.Value = pad.SpeedPercent ?? 100;
         }
         finally { binding = false; }
         removeFile.Enabled = duplicate.Enabled = pad.FilePath is not null;
         trimStart.Enabled = trimEnd.Enabled = fadeIn.Enabled = fadeOut.Enabled = normalize.Enabled = pad.FilePath is not null;
+        pitch.Enabled = speed.Enabled = pad.FilePath is not null;
         ShowPause(session.Snapshot().Pads[index]);
         if (moved) ShowState(); // O aviso de tecla vale para o pad escolhido.
     }
@@ -501,12 +514,12 @@ internal sealed class SoundboardPanel : UserControl
         };
         var next = new SoundboardPadPreferences(text, current.Color, (SoundboardPlaybackMode)mode.SelectedIndex,
             (double)volume.Value, group.Value == 0 ? null : (int)group.Value, current.FilePath, cut, chosenKey,
-            normalize.Checked);
+            normalize.Checked, (int)pitch.Value, (int)speed.Value);
         // Não reescreve os campos: o texto que o usuário está digitando fica como está.
         if (next.SameAs(current)) return;
         Change(selected, next, rebind: false);
-        // Outro corte ou normalização exige ler o som de novo: só o som já editado fica na memória.
-        if (!Equals(next.Cut, current.Cut) || next.Normalize != current.Normalize) _ = LoadSoundAsync(selected);
+        // Outro corte, normalização, tom ou velocidade exige ler o som de novo: só o som já editado fica na memória.
+        if (ChangesSound(current, next)) _ = LoadSoundAsync(selected);
 
         static int Milliseconds(NumericUpDown field) => (int)Math.Round(field.Value * 1000);
     }
@@ -537,7 +550,8 @@ internal sealed class SoundboardPanel : UserControl
         ShowPads(Math.Max(views.Count, target + 1));
         notice = StudioStrings.Format("Soundboard.Duplicated", target + 1);
         Change(target, new SoundboardPadPreferences(source.Name, source.Color, source.Mode, source.VolumeDb,
-            source.ExclusiveGroup, source.FilePath, source.Cut, shortcut: null, source.Normalize), rebind: false);
+            source.ExclusiveGroup, source.FilePath, source.Cut, shortcut: null, source.Normalize, source.Pitch,
+            source.SpeedPercent), rebind: false);
         _ = LoadSoundAsync(target);
         Select(target);
         ShowState();
@@ -607,8 +621,7 @@ internal sealed class SoundboardPanel : UserControl
 
     private void Change(int index, SoundboardPadPreferences next, bool rebind = true)
     {
-        if (next.FilePath != pads[index].FilePath || !Equals(next.Cut, pads[index].Cut) ||
-            next.Normalize != pads[index].Normalize)
+        if (ChangesSound(pads[index], next))
         {
             clips[index] = null;
             loads[index]++;
@@ -622,6 +635,11 @@ internal sealed class SoundboardPanel : UserControl
         ShowState();
         if (changed) PreferencesChanged?.Invoke(CapturePreferences());
     }
+
+    // Ajustes que mudam o PCM do pad, e não só o jeito de tocá-lo.
+    private static bool ChangesSound(SoundboardPadPreferences before, SoundboardPadPreferences after) =>
+        after.FilePath != before.FilePath || !Equals(after.Cut, before.Cut) || after.Normalize != before.Normalize ||
+        after.Pitch != before.Pitch || after.SpeedPercent != before.SpeedPercent;
 
     private void ApplyToEngine(int index)
     {
@@ -659,6 +677,7 @@ internal sealed class SoundboardPanel : UserControl
                 SoundboardPadLoadStatus.Unreadable => "Soundboard.StateUnreadable",
                 SoundboardPadLoadStatus.Invalid => "Soundboard.StateInvalid",
                 SoundboardPadLoadStatus.TrimTooLong => "Soundboard.StateTrimTooLong",
+                SoundboardPadLoadStatus.TooLong => "Soundboard.StateTooLong",
                 _ => "Soundboard.StateUnsupported"
             };
         }
@@ -712,7 +731,7 @@ internal sealed class SoundboardPanel : UserControl
         new(name ?? pad.Name, color ?? pad.Color, pad.Mode, pad.VolumeDb, pad.ExclusiveGroup, keepPath ? pad.FilePath : path,
             // O corte pertence ao arquivo: trocar ou remover o som volta ao som inteiro.
             keepPath || string.Equals(path, pad.FilePath, StringComparison.Ordinal) ? pad.Cut : null, pad.Shortcut,
-            pad.Normalize);
+            pad.Normalize, pad.Pitch, pad.SpeedPercent);
 
     // Os nomes das teclas não mudam com o idioma: "D5" aparece como 5 e "NumPad5" como Num 5.
     private static string KeyLabel(string key) =>

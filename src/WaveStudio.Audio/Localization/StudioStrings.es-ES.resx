@@ -2426,6 +2426,18 @@ Salida: {2}{3}</value>
   <data name="Soundboard.NormalizeHint" xml:space="preserve">
     <value>Lleva el punto más alto del tramo a -1 dBFS, solo en la reproducción; el archivo no cambia. Los sonidos bajos pueden quedar mucho más fuertes: empiece con el volumen bajo. El volumen del pad y el general siguen aplicándose.</value>
   </data>
+  <data name="Soundboard.Pitch" xml:space="preserve">
+    <value>Tono (semitonos)</value>
+  </data>
+  <data name="Soundboard.Speed" xml:space="preserve">
+    <value>Velocidad (%)</value>
+  </data>
+  <data name="Soundboard.PitchSpeedHint" xml:space="preserve">
+    <value>El tono cambia la altura sin cambiar la duración y puede sonar algo tembloroso. La velocidad cambia la duración y el tono juntos, como en una cinta. Solo afectan la reproducción; el archivo no cambia. El recorte y los fundidos se miden antes de la velocidad.</value>
+  </data>
+  <data name="Soundboard.StateTooLong" xml:space="preserve">
+    <value>Demasiado largo</value>
+  </data>
   <data name="Soundboard.CutHint" xml:space="preserve">
     <value>El recorte y los fundidos solo afectan la reproducción; el archivo no cambia. Los fundidos usan el tramo restante, también en cada repetición. Cambiar el sonido restablece estos campos.</value>
   </data>

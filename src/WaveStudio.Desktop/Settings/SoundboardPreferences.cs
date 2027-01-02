@@ -96,16 +96,25 @@ internal sealed class SoundboardPadPreferences
     // tecla, não é gravado. É uma escolha do pad: continua ligada ao trocar o som.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Normalize { get; }
+    // Tom em semitons, sem mudar a duração (F8-I18). Zero é o padrão e não é gravado.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Pitch { get; }
+    // Velocidade em percentual, que muda duração e tom juntos (F8-I18). Nulo é 100% e não é gravado.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? SpeedPercent { get; }
 
     [JsonConstructor]
     public SoundboardPadPreferences(string name, string color, SoundboardPlaybackMode mode, double volumeDb,
-        int? exclusiveGroup, string? filePath, SoundboardPadCut? cut = null, string? shortcut = null, bool normalize = false)
+        int? exclusiveGroup, string? filePath, SoundboardPadCut? cut = null, string? shortcut = null, bool normalize = false,
+        int pitch = 0, int? speedPercent = null)
     {
         if (!IsValidName(name) || !IsValidColor(color) || !Enum.IsDefined(mode) ||
             !double.IsFinite(volumeDb) || volumeDb < SoundboardPad.MinimumVolumeDb || volumeDb > 0 ||
             exclusiveGroup is < 1 or > SoundboardPad.MaximumExclusiveGroup ||
             filePath is not null && !IsValidFilePath(filePath) ||
-            shortcut is not null && shortcut != NoKey && !Keys.Contains(shortcut))
+            shortcut is not null && shortcut != NoKey && !Keys.Contains(shortcut) ||
+            pitch is < -SoundboardClipEditing.MaximumPitchSemitones or > SoundboardClipEditing.MaximumPitchSemitones ||
+            speedPercent is < SoundboardClipEditing.MinimumSpeedPercent or > SoundboardClipEditing.MaximumSpeedPercent)
             throw Invalid();
 
         Name = name;
@@ -117,6 +126,8 @@ internal sealed class SoundboardPadPreferences
         Cut = cut is { IsNeutral: true } ? null : cut;
         Shortcut = shortcut;
         Normalize = normalize;
+        Pitch = pitch;
+        SpeedPercent = speedPercent == 100 ? null : speedPercent;
     }
 
     // Monta o pad do motor a partir de um som já decodificado por quem leu o arquivo.
@@ -128,7 +139,8 @@ internal sealed class SoundboardPadPreferences
         string.Equals(Color, other.Color, StringComparison.Ordinal) && Mode == other.Mode &&
         VolumeDb == other.VolumeDb && ExclusiveGroup == other.ExclusiveGroup &&
         string.Equals(FilePath, other.FilePath, StringComparison.Ordinal) && Equals(Cut, other.Cut) &&
-        string.Equals(Shortcut, other.Shortcut, StringComparison.Ordinal) && Normalize == other.Normalize;
+        string.Equals(Shortcut, other.Shortcut, StringComparison.Ordinal) && Normalize == other.Normalize &&
+        Pitch == other.Pitch && SpeedPercent == other.SpeedPercent;
 
     internal static InvalidDataException Invalid() => new(StudioStrings.Get("StudioSettings.InvalidSoundboard"));
 

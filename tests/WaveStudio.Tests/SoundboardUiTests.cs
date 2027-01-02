@@ -269,11 +269,42 @@ public sealed class SoundboardUiTests
     });
 
     [Fact]
+    public Task PitchAndSpeedReloadTheSoundAreSavedAndStayWhenTheSoundChanges() => OnPanel(async (panel, backend, dialogs, folder) =>
+    {
+        var pitch = Find<NumericUpDown>(panel, "PadPitch");
+        var speed = Find<NumericUpDown>(panel, "PadSpeed");
+        Assert.False(pitch.Enabled); // Sem som não há o que ajustar.
+        Assert.False(speed.Enabled);
+        Assert.Equal(100, speed.Value);
+        dialogs.File = WriteWav(folder, "a.wav");
+        Find<Button>(panel, "ChooseFile").PerformClick();
+        var pad = Find<Button>(panel, "Pad1");
+        await PreferencesUiTests.PumpUntilAsync(() => pad.Enabled);
+
+        pitch.Value = 4;
+        speed.Value = 150;
+        Assert.False(pad.Enabled); // O som antigo sai até o novo ficar pronto.
+        Assert.Equal(4, panel.CapturePreferences().Pads[0].Pitch);
+        Assert.Equal(150, panel.CapturePreferences().Pads[0].SpeedPercent);
+        await PreferencesUiTests.PumpUntilAsync(() => pad.Enabled);
+        Assert.Empty(backend.Opened);
+
+        dialogs.File = WriteWav(folder, "b.wav");
+        Find<Button>(panel, "ChooseFile").PerformClick();
+        Assert.Equal(4, panel.CapturePreferences().Pads[0].Pitch);
+        Assert.Equal(150, speed.Value);
+        speed.Value = 100;
+        pitch.Value = 0;
+        Assert.Null(panel.CapturePreferences().Pads[0].SpeedPercent);
+        await PreferencesUiTests.PumpUntilAsync(() => pad.Enabled);
+    });
+
+    [Fact]
     public Task DuplicateCopiesThePadToTheNextUntouchedOneWithoutTheKey() => OnPanel(async (panel, backend, dialogs, folder) =>
     {
         string sound = WriteWav(folder, "a.wav");
         var source = new SoundboardPadPreferences("Sirene", "#102030", SoundboardPlaybackMode.Loop, -6, 2, sound,
-            new SoundboardPadCut(0, 0, 10, 0), "Q", normalize: true);
+            new SoundboardPadCut(0, 0, 10, 0), "Q", normalize: true, pitch: 2, speedPercent: 150);
         // Sem som, mas com nome: a cópia não pode ocupar este pad.
         var reserved = new SoundboardPadPreferences("Reservado", "#2F6FDB", SoundboardPlaybackMode.OneShot, 0, null, null);
         panel.LoadPreferences(new([source, reserved]), canSave: true);
@@ -289,7 +320,7 @@ public sealed class SoundboardUiTests
         Assert.True(source.SameAs(pads[0]));
         Assert.True(reserved.SameAs(pads[1]));
         Assert.True(new SoundboardPadPreferences("Sirene", "#102030", SoundboardPlaybackMode.Loop, -6, 2, sound,
-            new SoundboardPadCut(0, 0, 10, 0), normalize: true).SameAs(pads[2]));
+            new SoundboardPadCut(0, 0, 10, 0), normalize: true, pitch: 2, speedPercent: 150).SameAs(pads[2]));
         Assert.Equal(StudioStrings.Format("Soundboard.EditPad", 3), Find<Label>(panel, "Editing").Text);
         Assert.Equal(StudioStrings.Format("Soundboard.Duplicated", 3), Find<Label>(panel, "Status").Text);
         Assert.Empty(backend.Opened); // Duplicar nunca toca som.

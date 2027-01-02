@@ -133,6 +133,39 @@ public sealed class SoundboardBankLoadTests
     }
 
     [Fact]
+    public void PitchAndSpeedApplyAfterTheCutAndNeverChangeTheFile()
+    {
+        var folder = Directory.CreateTempSubdirectory("wavestudio-bank-");
+        try
+        {
+            string path = WriteFile(folder, "Nivel.wav", Wav(48_000, 1, [.. Enumerable.Repeat((short)16384, 4800)]));
+            byte[] original = File.ReadAllBytes(path);
+            SoundboardPadPreferences Pad(int pitch, int? speed) => new("", "#102030", SoundboardPlaybackMode.OneShot, 0, null,
+                path, new(10, 0, 0, 0), pitch: pitch, speedPercent: speed);
+            var bank = new SoundboardPreferences([Pad(0, 200), Pad(3, null), Pad(-3, 50)]);
+
+            var load = SoundboardBankLoad.Prepare(bank, new SoundboardEngine(48_000, 2, padCount: 3));
+
+            // 100 ms menos 10 ms de corte; a velocidade divide ou multiplica o que sobra.
+            Assert.Equal(2160, load.GetPreparedPad(0)!.Clip.Frames);
+            Assert.Equal(4320, load.GetPreparedPad(1)!.Clip.Frames);
+            Assert.Equal(8640, load.GetPreparedPad(2)!.Clip.Frames);
+            Assert.Equal(original, File.ReadAllBytes(path));
+
+            // Som e motor em 96 kHz: o tom não é processado nessa taxa e o pad fica sem som, sem ignorar o ajuste.
+            string high = WriteFile(folder, "Alta.wav", Wav(96_000, 1, [.. Enumerable.Repeat((short)16384, 960)]));
+            var refused = SoundboardBankLoad.Prepare(new SoundboardPreferences([
+                new("", "#102030", SoundboardPlaybackMode.OneShot, 0, null, high, pitch: 2)]),
+                new SoundboardEngine(96_000, 2, padCount: 1));
+            Assert.Equal(SoundboardPadLoadStatus.Unsupported, refused.Statuses[0]);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void FailedFilesLeaveOnlyTheirPadEmpty()
     {
         var folder = Directory.CreateTempSubdirectory("wavestudio-bank-");
