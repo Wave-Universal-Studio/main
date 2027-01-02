@@ -269,6 +269,58 @@ public sealed class SoundboardUiTests
     });
 
     [Fact]
+    public Task DuplicateCopiesThePadToTheNextUntouchedOneWithoutTheKey() => OnPanel(async (panel, backend, dialogs, folder) =>
+    {
+        string sound = WriteWav(folder, "a.wav");
+        var source = new SoundboardPadPreferences("Sirene", "#102030", SoundboardPlaybackMode.Loop, -6, 2, sound,
+            new SoundboardPadCut(0, 0, 10, 0), "Q", normalize: true);
+        // Sem som, mas com nome: a cópia não pode ocupar este pad.
+        var reserved = new SoundboardPadPreferences("Reservado", "#2F6FDB", SoundboardPlaybackMode.OneShot, 0, null, null);
+        panel.LoadPreferences(new([source, reserved]), canSave: true);
+        SoundboardPreferences? saved = null;
+        panel.PreferencesChanged += value => saved = value;
+        var duplicate = Find<Button>(panel, "DuplicatePad");
+
+        duplicate.PerformClick();
+        await PreferencesUiTests.PumpUntilAsync(() => Find<Button>(panel, "Pad3").Enabled);
+
+        var pads = saved!.Pads;
+        Assert.Equal(3, saved.Count);
+        Assert.True(source.SameAs(pads[0]));
+        Assert.True(reserved.SameAs(pads[1]));
+        Assert.True(new SoundboardPadPreferences("Sirene", "#102030", SoundboardPlaybackMode.Loop, -6, 2, sound,
+            new SoundboardPadCut(0, 0, 10, 0), normalize: true).SameAs(pads[2]));
+        Assert.Equal(StudioStrings.Format("Soundboard.EditPad", 3), Find<Label>(panel, "Editing").Text);
+        Assert.Equal(StudioStrings.Format("Soundboard.Duplicated", 3), Find<Label>(panel, "Status").Text);
+        Assert.Empty(backend.Opened); // Duplicar nunca toca som.
+
+        Find<RadioButton>(panel, "Edit2").Checked = true;
+        Assert.False(duplicate.Enabled); // Sem som não há o que duplicar.
+    });
+
+    [Fact]
+    public Task DuplicateWrapsToTheStartAndExplainsWhenTheBankIsFull() => OnPanel(async (panel, backend, dialogs, folder) =>
+    {
+        var named = new SoundboardPadPreferences("x", "#2F6FDB", SoundboardPlaybackMode.OneShot, 0, null, null);
+        panel.LoadPreferences(new([EmptyBankPad(),
+            new("", "#102030", SoundboardPlaybackMode.OneShot, 0, null, WriteWav(folder, "a.wav")),
+            .. Enumerable.Repeat(named, SoundboardSession.PadCount - 2)]), canSave: true);
+        int changes = 0;
+        panel.PreferencesChanged += _ => changes++;
+        Find<RadioButton>(panel, "Edit2").Checked = true;
+        var duplicate = Find<Button>(panel, "DuplicatePad");
+
+        duplicate.PerformClick(); // O único pad intocado fica antes do escolhido.
+        await PreferencesUiTests.PumpUntilAsync(() => Find<Button>(panel, "Pad1").Enabled);
+        Assert.Equal(1, changes);
+
+        duplicate.PerformClick();
+        Assert.Equal(1, changes);
+        Assert.Equal(StudioStrings.Get("Soundboard.NoEmptyPad"), Find<Label>(panel, "Status").Text);
+        Assert.Empty(backend.Opened);
+    });
+
+    [Fact]
     public Task RejectedPathKeepsThePadAndExplains() => OnPanel((panel, backend, dialogs, folder) =>
     {
         dialogs.File = @"\\servidor\sons\a.wav";

@@ -2331,6 +2331,18 @@ Saída: {2}{3}</value>
   <data name="Soundboard.RemoveFile" xml:space="preserve">
     <value>Remover som</value>
   </data>
+  <data name="Soundboard.Duplicate" xml:space="preserve">
+    <value>Duplicar para um pad vazio</value>
+  </data>
+  <data name="Soundboard.DuplicateHint" xml:space="preserve">
+    <value>Copia o som e os ajustes deste pad para o próximo pad vazio, sem substituir nada. A tecla não é copiada.</value>
+  </data>
+  <data name="Soundboard.Duplicated" xml:space="preserve">
+    <value>Cópia criada no pad {0}.</value>
+  </data>
+  <data name="Soundboard.NoEmptyPad" xml:space="preserve">
+    <value>Não há pad vazio para a cópia.</value>
+  </data>
   <data name="Soundboard.Color" xml:space="preserve">
     <value>Cor...</value>
   </data>
