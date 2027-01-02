@@ -328,7 +328,7 @@ public sealed class StereoImagePanelUiTests
     });
 
     [Fact]
-    public Task ImageControlsFitTheMinimumPreviewWidthInEveryLanguage() => PreferencesUiTests.OnSta(() =>
+    public Task ImageControlsFitTheMinimumPreviewWidthInEveryLanguage() => PreferencesUiTests.OnSta(async () =>
     {
         var previousUiCulture = CultureInfo.CurrentUICulture;
         try
@@ -336,21 +336,22 @@ public sealed class StereoImagePanelUiTests
             foreach (string language in new[] { "pt-BR", "en-US", "es-ES" })
             {
                 CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
-                AssertImageControlsFit(language);
+                await AssertImageControlsFit(language);
             }
         }
         finally
         {
             CultureInfo.CurrentUICulture = previousUiCulture;
         }
-        return Task.CompletedTask;
     });
 
-    private static void AssertImageControlsFit(string language)
+    private static async Task AssertImageControlsFit(string language)
     {
         using var panel = new AdvancedPreviewPanel();
         using var host = Show(panel);
         host.ClientSize = new Size(480, 620);
+        // O painel confere o próprio layout pelo laço de mensagens depois do redimensionamento (CI-T17).
+        await Task.Yield();
         var area = panel.RectangleToScreen(panel.ClientRectangle);
         foreach (string key in new[] { "SwapChannels", "MonoMix", "CrossfeedLevel", "CrossfeedCutoff", "CrossfeedDelay" })
         {

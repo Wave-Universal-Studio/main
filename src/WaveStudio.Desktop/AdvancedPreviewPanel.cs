@@ -145,6 +145,7 @@ internal sealed class AdvancedPreviewPanel : UserControl
     private readonly FlowLayoutPanel filterEditor;
     private bool bindingFilter, loadingPreferences;
     private int? recordedSampleRate;
+    private bool layoutCheckPending, settlingLayout;
 
     // Os dois delegados existem para os testes substituírem o seletor de arquivo e a confirmação modal.
     internal AdvancedPreviewPanel(Func<string?>? choosePresetFile = null,
@@ -241,6 +242,59 @@ internal sealed class AdvancedPreviewPanel : UserControl
         LoadSelectedFilter();
         UpdateResponse();
         ResumeLayout(true);
+    }
+
+    protected override void OnLayout(LayoutEventArgs e)
+    {
+        base.OnLayout(e);
+        // Depois de um redimensionamento, o WinForms às vezes deixa uma tabela com AutoSize menor que a soma
+        // das linhas, e os controles do fim ficam cortados (CI-T17). A conferência é adiada para o laço de
+        // mensagens: durante a passada o layout ainda é transitório.
+        if (layoutCheckPending || settlingLayout || !IsHandleCreated) return;
+        layoutCheckPending = true;
+        BeginInvoke((Action)SettleStaleLayout);
+    }
+
+    // Uma conferência ainda na fila se perde com o identificador; sem isto nenhuma outra seria agendada.
+    protected override void OnHandleDestroyed(EventArgs e)
+    {
+        layoutCheckPending = false;
+        base.OnHandleDestroyed(e);
+    }
+
+    private void SettleStaleLayout()
+    {
+        layoutCheckPending = false;
+        if (IsDisposed || !Visible || !HasStaleTable(this)) return;
+        settlingLayout = true;
+        try
+        {
+            // Uma passada no painel resolve a maioria dos casos; só o que sobrar refaz de dentro para fora,
+            // que custa bem mais.
+            PerformLayout();
+            if (HasStaleTable(this)) LayoutInnermostFirst(this);
+        }
+        finally
+        {
+            settlingLayout = false;
+        }
+    }
+
+    private static bool HasStaleTable(Control parent)
+    {
+        foreach (Control child in parent.Controls)
+        {
+            if (child is TableLayoutPanel table && table.GetRowHeights().Sum() > table.ClientSize.Height) return true;
+            if (HasStaleTable(child)) return true;
+        }
+        return false;
+    }
+
+    private static void LayoutInnermostFirst(Control parent)
+    {
+        foreach (Control child in parent.Controls)
+            if (child.Controls.Count > 0) LayoutInnermostFirst(child);
+        parent.PerformLayout();
     }
 
     internal event EventHandler? SettingsChanged;

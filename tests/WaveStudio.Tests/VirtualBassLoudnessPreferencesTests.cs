@@ -566,7 +566,7 @@ public sealed class VirtualBassLoudnessPanelUiTests
     });
 
     [Fact]
-    public Task ControlsFitTheMinimumPreviewWidthInEveryLanguage() => PreferencesUiTests.OnSta(() =>
+    public Task ControlsFitTheMinimumPreviewWidthInEveryLanguage() => PreferencesUiTests.OnSta(async () =>
     {
         var previousUiCulture = CultureInfo.CurrentUICulture;
         try
@@ -574,21 +574,22 @@ public sealed class VirtualBassLoudnessPanelUiTests
             foreach (string language in new[] { "pt-BR", "en-US", "es-ES" })
             {
                 CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
-                AssertControlsFit(language);
+                await AssertControlsFit(language);
             }
         }
         finally
         {
             CultureInfo.CurrentUICulture = previousUiCulture;
         }
-        return Task.CompletedTask;
     });
 
-    private static void AssertControlsFit(string language)
+    private static async Task AssertControlsFit(string language)
     {
         using var panel = new AdvancedPreviewPanel();
         using var host = Show(panel);
         host.ClientSize = new Size(480, 620);
+        // O painel confere o próprio layout pelo laço de mensagens depois do redimensionamento (CI-T17).
+        await Task.Yield();
         var area = panel.RectangleToScreen(panel.ClientRectangle);
         foreach (string key in new[]
                  {
