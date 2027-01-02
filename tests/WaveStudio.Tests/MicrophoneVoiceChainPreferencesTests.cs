@@ -371,6 +371,53 @@ public sealed class MicrophoneVoiceChainPreferencesTests
         Assert.True(SettingsJson.IsValidationError(error));
     }
 
+    [Theory]
+    [InlineData("chorusMix")]
+    [InlineData("flangerMix")]
+    [InlineData("phaserMix")]
+    public void VoiceModulationIsWrittenOnlyWhenNotZeroAndRoundTrips(string field)
+    {
+        MicrophoneVoiceChainPreferences With(double mix) => new(false, new(), new(), new(), new(),
+            chorusMix: field == "chorusMix" ? mix : 0, flangerMix: field == "flangerMix" ? mix : 0,
+            phaserMix: field == "phaserMix" ? mix : 0);
+        var chosen = With(.35);
+        Assert.False(chosen.SameAs(With(0)));
+
+        byte[] bytes = SettingsJson.Encode(new StudioSettings { MicrophoneVoiceChain = chosen });
+        Assert.Equal(.35, JsonNode.Parse(bytes)!["microphoneVoiceChain"]![field]!.GetValue<double>());
+        Assert.True(chosen.SameAs(SettingsJson.Decode(bytes).MicrophoneVoiceChain));
+
+        var profile = SettingsJson.DecodePortable(SettingsJson.EncodePortable(
+            PortableProfile.From(new StudioSettings { MicrophoneVoiceChain = chosen })));
+        Assert.True(chosen.SameAs(profile.MicrophoneVoiceChain));
+
+        var chain = JsonNode.Parse(SettingsJson.Encode(new StudioSettings { MicrophoneVoiceChain = With(0) }))!
+            ["microphoneVoiceChain"]!.AsObject();
+        Assert.False(chain.ContainsKey(field));
+    }
+
+    [Theory]
+    [InlineData("chorusMix", "outOfRange")]
+    [InlineData("flangerMix", "text")]
+    [InlineData("chorusMix", "olderSchema")]
+    [InlineData("flangerMix", "olderSchema")]
+    [InlineData("phaserMix", "olderSchema")]
+    public void InvalidVoiceModulationIsRejected(string field, string invalid)
+    {
+        var root = JsonNode.Parse(SettingsJson.Encode(new StudioSettings()))!.AsObject();
+        var chain = root["microphoneVoiceChain"]!.AsObject();
+        switch (invalid)
+        {
+            case "outOfRange": chain[field] = 1.5; break;
+            case "text": chain[field] = "0.5"; break;
+            case "olderSchema": chain[field] = .5; root["schemaVersion"] = 7; root.Remove("soundboard"); break;
+        }
+
+        var error = Record.Exception(() => SettingsJson.Decode(Encoding.UTF8.GetBytes(root.ToJsonString())));
+        Assert.NotNull(error);
+        Assert.True(SettingsJson.IsValidationError(error));
+    }
+
     private static MicrophoneVoiceChainPreferences Custom() => new(false,
         new MicrophoneDeEsserPreferences(true, 7_000, 3, -30, 9, 1.5, 80),
         new MicrophoneAutomaticGainPreferences(true, -20, -55, 10, 15, -2, 30, 400),

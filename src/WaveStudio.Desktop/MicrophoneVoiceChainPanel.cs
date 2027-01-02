@@ -35,6 +35,10 @@ internal sealed class MicrophoneVoiceChainPanel : UserControl
     };
     // Zero mantém o tom original.
     private readonly NumericUpDown pitch = Number("PitchSemitones", -12, 12, 0, 1, 1);
+    // Mistura em porcentagem; zero deixa a modulação desligada.
+    private readonly NumericUpDown chorus = Number("ChorusMix", 0, 100, 0, 0, 5);
+    private readonly NumericUpDown flanger = Number("FlangerMix", 0, 100, 0, 0, 5);
+    private readonly NumericUpDown phaser = Number("PhaserMix", 0, 100, 0, 0, 5);
     private readonly CheckBox gate = Toggle("EnableGate");
     private readonly NumericUpDown gateThreshold = Number("GateThreshold", -80, 0, -45);
     private readonly NumericUpDown boost = Number("Boost", 0, 30, 0);
@@ -74,7 +78,8 @@ internal sealed class MicrophoneVoiceChainPanel : UserControl
         {
             Text = TextFor("EffectHint"), AutoSize = true, MaximumSize = new Size(440, 0), Dock = DockStyle.Top
         };
-        var effectSection = Section("VoiceEffect", Flow(Field(pitch), Field(effect)), effectHint);
+        var effectSection = Section("VoiceEffect", Flow(Field(pitch), Field(effect)),
+            Flow(Field(chorus), Field(flanger), Field(phaser)), effectHint);
         var dynamicsSection = Section("Dynamics",
             Flow(gate, Field(gateThreshold), Field(boost)),
             Flow(compressor, Field(compressorThreshold), Field(compressorRatio)),
@@ -87,7 +92,7 @@ internal sealed class MicrophoneVoiceChainPanel : UserControl
         foreach (var number in new[]
                  {
                      noiseReductionMaximum, deEsserFrequency, deEsserThreshold, deEsserReduction, automaticGainTarget,
-                     automaticGainBoost, pitch, gateThreshold, boost, compressorThreshold, compressorRatio, saturationDrive, ceiling
+                     automaticGainBoost, pitch, chorus, flanger, phaser, gateThreshold, boost, compressorThreshold, compressorRatio, saturationDrive, ceiling
                  })
             number.ValueChanged += (_, _) => NotifySettingsChanged();
         effect.SelectedIndexChanged += (_, _) => NotifySettingsChanged();
@@ -151,6 +156,9 @@ internal sealed class MicrophoneVoiceChainPanel : UserControl
 
             effect.SelectedIndex = (int)(preferences.EffectPreset ?? VoiceEffectPreset.Off);
             pitch.Value = (decimal)(preferences.PitchSemitones ?? 0);
+            chorus.Value = (decimal)(preferences.ChorusMix ?? 0) * 100;
+            flanger.Value = (decimal)(preferences.FlangerMix ?? 0) * 100;
+            phaser.Value = (decimal)(preferences.PhaserMix ?? 0) * 100;
 
             var dynamics = preferences.Dynamics;
             gate.Checked = dynamics.Gate.Enabled;
@@ -196,7 +204,8 @@ internal sealed class MicrophoneVoiceChainPanel : UserControl
         return new(bypass.Checked, new MicrophoneDeEsserPreferences(newDeEsser),
             new MicrophoneAutomaticGainPreferences(newGain), new MicrophoneDynamicsPreferences(newDynamics),
             new MicrophoneNoiseSuppressionPreferences(noiseReduction.Checked, (double)noiseReductionMaximum.Value),
-            (VoiceEffectPreset)effect.SelectedIndex, (double)pitch.Value);
+            (VoiceEffectPreset)effect.SelectedIndex, (double)pitch.Value,
+            (double)(chorus.Value / 100), (double)(flanger.Value / 100), (double)(phaser.Value / 100));
     }
 
     internal void SetSaveStatus(string message) => saveStatus.Text = message;

@@ -55,7 +55,7 @@ dotnet run --project src/WaveStudio.Desktop -c Debug
 | Aplicativos e Jogo/Comunicação | `ApplicationSessions`, `GameChatBalance`; telas `ApplicationMixerPanel*`, `MixerStrip`, `MixerFader` |
 | Teste de microfone | `MicrophoneTest*`, `BoundedTestAudio`; `Dsp/Microphone*`; telas `MicrophoneTestPanel`, `MicrophoneVoiceChainPanel` |
 | EQ e efeitos de reprodução | `Dsp/GraphicEqualizer`, `ParametricEqualizer`, `ParametricPresetImport`, `PreviewEffects`, `LivePlaybackEffects`, `Playback*`; tela `AdvancedPreviewPanel` |
-| Efeitos de voz | `Dsp/Voice*`; os presets entram na cadeia de voz (`MicrophoneVoiceChain`); pitch, chorus, flanger e phaser sem tela |
+| Efeitos de voz | `Dsp/Voice*`; os presets entram na cadeia de voz (`MicrophoneVoiceChain`); tom e mistura de chorus, flanger e phaser na mesma cadeia (F9-I9 e F9-I10) |
 | Surround e estéreo | `Dsp/SurroundDownmixer`, `SpeakerShifter` (tela `SurroundPanel`, sinal `SurroundChannelTest`), `Stereo*` |
 | Motor e barramentos | `Engine/`: `BusMixSession`, `BoundedBusPcmTransport`, `OwnedBus*`, `Wasapi*`, `SpscFrameBuffer` |
 | Roteamento | `ExternalRouteReadinessService`, `PersonalAggregateRouteService`; telas `ExternalRouteReadinessPanel*` |
@@ -72,10 +72,12 @@ dotnet run --project src/WaveStudio.Desktop -c Debug
 | Microfone | Gravação curta, cadeia de voz, EQ e efeitos na prévia | Voz ao vivo nas saídas reais, cancelamento de eco |
 | Efeitos de reprodução | EQ 10/31 e paramétrico, dinâmica, delay, reverb, grave virtual, loudness, limitador | Escuta com fones, áudio global |
 | Soundboard | Pads WAV, modos, grupos, arrastar, pausar (F8-I8), F1–F12 e Esc (F8-I9), atalho na mesa de som (F8-I10), corte e fades na tela (F8-I11), tecla por pad (F8-I12), MP3 (F8-I13) | Atalhos globais, gravação rápida, outros destinos |
-| Voz e surround | Presets robô, rádio, telefone e megafone (F9-I8) e tom de −12 a +12 semitons (F9-I9) na prévia do microfone; aba Surround com teste de canais 5.1/7.1 (F10-I11) | Telas de chorus, flanger e phaser; surround em áudio real; voz ao vivo |
+| Voz e surround | Presets robô, rádio, telefone e megafone (F9-I8) e tom de −12 a +12 semitons (F9-I9) na prévia do microfone; aba Surround com teste de canais 5.1/7.1 (F10-I11); chorus, flanger e phaser por mistura (F9-I10) | Surround em áudio real; voz ao vivo |
 | Gravação, Hub, Reparos, instalador | Planejados | F11, F12 e redesign |
 
-Estado de 02/01/2027: a [PR #189](https://github.com/Wave-Universal-Studio/main/pull/189) (F10-I11) acrescenta a aba Surround; contagem esperada de 2.528 por configuração, com o CI do SHA final na PR. Antes dela: a [PR #187](https://github.com/Wave-Universal-Studio/main/pull/187) (F9-I9) põe o tom de voz na cadeia de voz, com 2.517 por configuração no CI do commit de código ([53261284373](https://github.com/Wave-Universal-Studio/main/actions/runs/53261284373)) e o CI do SHA final na PR. Antes dela: a [PR #186](https://github.com/Wave-Universal-Studio/main/pull/186) (F9-I8) põe os presets de voz na cadeia de voz; contagem esperada de 2.505 por configuração, com o CI do SHA final na PR. Antes dela: a [PR #185](https://github.com/Wave-Universal-Studio/main/pull/185) (F8-I13) acrescenta sons MP3 pelo decodificador do Windows; contagem esperada de 2.490 por configuração, com o CI do SHA final na PR. Antes dela: a [PR #184](https://github.com/Wave-Universal-Studio/main/pull/184) (F8-I12) acrescenta a tecla configurável por pad, só com o foco na tela; contagem esperada de 2.483 por configuração, com o CI do SHA final na PR. Antes dela: [PR #183](https://github.com/Wave-Universal-Studio/main/pull/183). [CI 53237362259](https://github.com/Wave-Universal-Studio/main/actions/runs/53237362259): Debug e Release **2.475** aprovados, 0 falhas, 10 Explicit excluídos, 0 avisos. Nada do soundboard foi ouvido em dispositivo real.
+Estado mais recente, 02/01/2027: a F9-I10 põe chorus, flanger e phaser na cadeia de voz; contagem esperada de 2.545 por configuração, com o CI do SHA final na PR.
+
+Antes, 02/01/2027: a [PR #189](https://github.com/Wave-Universal-Studio/main/pull/189) (F10-I11) acrescenta a aba Surround; contagem esperada de 2.528 por configuração, com o CI do SHA final na PR. Antes dela: a [PR #187](https://github.com/Wave-Universal-Studio/main/pull/187) (F9-I9) põe o tom de voz na cadeia de voz, com 2.517 por configuração no CI do commit de código ([53261284373](https://github.com/Wave-Universal-Studio/main/actions/runs/53261284373)) e o CI do SHA final na PR. Antes dela: a [PR #186](https://github.com/Wave-Universal-Studio/main/pull/186) (F9-I8) põe os presets de voz na cadeia de voz; contagem esperada de 2.505 por configuração, com o CI do SHA final na PR. Antes dela: a [PR #185](https://github.com/Wave-Universal-Studio/main/pull/185) (F8-I13) acrescenta sons MP3 pelo decodificador do Windows; contagem esperada de 2.490 por configuração, com o CI do SHA final na PR. Antes dela: a [PR #184](https://github.com/Wave-Universal-Studio/main/pull/184) (F8-I12) acrescenta a tecla configurável por pad, só com o foco na tela; contagem esperada de 2.483 por configuração, com o CI do SHA final na PR. Antes dela: [PR #183](https://github.com/Wave-Universal-Studio/main/pull/183). [CI 53237362259](https://github.com/Wave-Universal-Studio/main/actions/runs/53237362259): Debug e Release **2.475** aprovados, 0 falhas, 10 Explicit excluídos, 0 avisos. Nada do soundboard foi ouvido em dispositivo real.
 
 Detalhes das duas últimas entregas: um pad pausado mantém a saída aberta (o teste de microfone segue ocupado até **Parar tudo** ou o som terminar); pads "enquanto segura" não pausam nem respondem a F1–F12; as teclas só valem com o foco na tela do soundboard.
 
@@ -83,7 +85,7 @@ Detalhes das duas últimas entregas: um pad pausado mantém a saída aberta (o t
 
 | Ordem | Tarefa | Ponto de partida | Pronto quando |
 | --- | --- | --- | --- |
-| 1 | Chorus, flanger e phaser na cadeia de voz | `VoiceChorus`, `VoiceFlanger`, `VoicePhaser`, `MicrophoneVoiceChain` | Desligado por padrão, nos três idiomas |
+| 1 | Gravar os ajustes da aba Surround | `SurroundPanel`, `StudioSettings`, `SettingsStore` | Ajustes voltam ao reabrir; arquivos antigos continuam abrindo |
 
 #### 8. Armadilhas conhecidas
 

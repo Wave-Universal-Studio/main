@@ -473,6 +473,46 @@ public sealed class MicrophoneVoiceChainUiTests
     });
 
     [Fact]
+    public Task VoiceModulationsStartAtZeroAndFollowThePreferences() => PreferencesUiTests.OnSta(() =>
+    {
+        using var panel = new MicrophoneVoiceChainPanel();
+        using var host = Show(panel);
+        var chorus = ControlByName<NumericUpDown>(panel, "ChorusMix");
+        var flanger = ControlByName<NumericUpDown>(panel, "FlangerMix");
+        var phaser = ControlByName<NumericUpDown>(panel, "PhaserMix");
+        foreach (var number in new[] { chorus, flanger, phaser })
+        {
+            Assert.Equal(0, number.Minimum);
+            Assert.Equal(100, number.Maximum);
+            Assert.Equal(0, number.Value);
+        }
+
+        int changes = 0;
+        panel.SettingsChanged += (_, _) => changes++;
+        chorus.Value = 35;
+        flanger.Value = 50;
+        phaser.Value = 100;
+        Assert.Equal(3, changes);
+        var captured = panel.CapturePreferences();
+        Assert.Equal(.35, captured.ChorusMix);
+        Assert.Equal(.5, captured.FlangerMix);
+        Assert.Equal(1d, captured.PhaserMix);
+
+        panel.LoadPreferences(new MicrophoneVoiceChainPreferences(false, new(), new(), new(), new(),
+            chorusMix: .07, flangerMix: .2, phaserMix: .45));
+        Assert.Equal(7, chorus.Value);
+        Assert.Equal(20, flanger.Value);
+        Assert.Equal(45, phaser.Value);
+        Assert.Equal(.07, panel.CapturePreferences().ChorusMix);
+        panel.LoadPreferences(new MicrophoneVoiceChainPreferences());
+        Assert.Null(panel.CapturePreferences().ChorusMix);
+        Assert.Null(panel.CapturePreferences().FlangerMix);
+        Assert.Null(panel.CapturePreferences().PhaserMix);
+        Assert.Equal(3, changes);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task VoiceEffectPlaysOnlyOnExplicitClickOutOfBypass() => MicrophoneTestUiTests.OnSta(async (panel, backend) =>
     {
         panel.RecordButton.PerformClick();
@@ -514,7 +554,10 @@ public sealed class MicrophoneVoiceChainUiTests
                 foreach (Control control in new Control[]
                          {
                              ControlByName<NumericUpDown>(panel, "PitchSemitones"),
-                             ControlByName<ComboBox>(panel, "EffectPreset")
+                             ControlByName<ComboBox>(panel, "EffectPreset"),
+                             ControlByName<NumericUpDown>(panel, "ChorusMix"),
+                             ControlByName<NumericUpDown>(panel, "FlangerMix"),
+                             ControlByName<NumericUpDown>(panel, "PhaserMix")
                          })
                 {
                     Assert.True(control.Visible);

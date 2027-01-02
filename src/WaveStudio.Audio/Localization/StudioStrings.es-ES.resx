@@ -1791,7 +1791,7 @@ Salida: {2}{3}</value>
     <value>Cadena en bypass (sin procesamiento)</value>
   </data>
   <data name="MicrophoneVoiceChain.Order" xml:space="preserve">
-    <value>Orden fijo: reducción de ruido (con perfil), de-esser, AGC, tono, efecto de voz y dinámica (puerta, realce, compresor, saturación y limitador). Ataques, liberaciones y demás ajustes guardados se conservan.</value>
+    <value>Orden fijo: reducción de ruido (con perfil), de-esser, AGC, tono, efecto de voz, chorus, flanger, phaser y dinámica (puerta, realce, compresor, saturación y limitador). Ataques, liberaciones y demás ajustes guardados se conservan.</value>
   </data>
   <data name="MicrophoneVoiceChain.DeEsser" xml:space="preserve">
     <value>De-esser</value>
@@ -1826,6 +1826,15 @@ Salida: {2}{3}</value>
   <data name="MicrophoneVoiceChain.PitchSemitones" xml:space="preserve">
     <value>Tono (semitonos)</value>
   </data>
+  <data name="MicrophoneVoiceChain.ChorusMix" xml:space="preserve">
+    <value>Chorus (%)</value>
+  </data>
+  <data name="MicrophoneVoiceChain.FlangerMix" xml:space="preserve">
+    <value>Flanger (%)</value>
+  </data>
+  <data name="MicrophoneVoiceChain.PhaserMix" xml:space="preserve">
+    <value>Phaser (%)</value>
+  </data>
   <data name="MicrophoneVoiceChain.EffectPreset" xml:space="preserve">
     <value>Efecto</value>
   </data>
@@ -1845,7 +1854,7 @@ Salida: {2}{3}</value>
     <value>Megáfono</value>
   </data>
   <data name="MicrophoneVoiceChain.EffectHint" xml:space="preserve">
-    <value>Solo se aplica a Escuchar con cadena de voz, con la cadena fuera de bypass. El tono en 0 conserva la voz original. No cambia el micrófono en otras aplicaciones.</value>
+    <value>Solo se aplica a Escuchar con cadena de voz, con la cadena fuera de bypass. El tono en 0 conserva la voz original; 0% desactiva chorus, flanger y phaser. No cambia el micrófono en otras aplicaciones.</value>
   </data>
   <data name="MicrophoneVoiceChain.Dynamics" xml:space="preserve">
     <value>Dinámica de voz</value>
