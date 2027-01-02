@@ -153,6 +153,59 @@ public sealed class SoundboardUiTests
     });
 
     [Fact]
+    public Task ChosenKeyPlaysThePadNeverErasesOthersAndIgnoresTyping() => OnPanel(async (panel, backend, dialogs, folder) =>
+    {
+        panel.SelectOutput(Output("saida"));
+        string sound = WriteWav(folder, "a.wav");
+        panel.LoadPreferences(new([new("", "#102030", SoundboardPlaybackMode.Loop, 0, null, sound)]), canSave: true);
+        var pad = Find<Button>(panel, "Pad1");
+        await PreferencesUiTests.PumpUntilAsync(() => pad.Enabled);
+        var list = Find<ComboBox>(panel, "PadKey");
+        Assert.Equal(0, list.SelectedIndex);
+        Assert.EndsWith("F1", pad.Text);
+        Assert.False(Press(panel, Keys.Q)); // Letra sem pad segue o caminho normal.
+
+        list.SelectedItem = "Q";
+        Assert.Equal("Q", panel.CapturePreferences().Pads[0].Shortcut);
+        Assert.EndsWith("Q", pad.Text);
+        Assert.False(Press(panel, Keys.F1)); // A tecla padrão foi trocada.
+        Assert.False(Press(panel, Keys.Control | Keys.Q));
+        Assert.False(Press(panel, Keys.Q, Find<TextBox>(panel, "PadName"))); // Digitando o nome.
+        Assert.Empty(backend.Opened);
+        Assert.True(Press(panel, Keys.Q));
+        await PreferencesUiTests.PumpUntilAsync(() => pad.Text.Contains(StudioStrings.Get("Soundboard.StatePlaying")));
+
+        // A mesma tecla em outro pad não apaga a escolha do primeiro, e a tela diz com quem ela está.
+        var warning = Find<Label>(panel, "KeyStatus");
+        Assert.Equal("", warning.Text);
+        Find<RadioButton>(panel, "Edit2").Checked = true;
+        list.SelectedItem = "Q";
+        Assert.Equal(["Q", "Q"], panel.CapturePreferences().Pads.Select(item => item.Shortcut));
+        Assert.Equal(StudioStrings.Format("Soundboard.KeyTaken", "Q", 1), warning.Text);
+        Assert.EndsWith("Q", pad.Text);
+        list.SelectedIndex = 0; // Volta ao padrão: sem conflito.
+        Assert.Equal("", warning.Text);
+
+        // Uma tecla escolhida vence o padrão de outro pad; "Nenhuma" tira a tecla.
+        list.SelectedItem = "F1";
+        Find<RadioButton>(panel, "Edit1").Checked = true;
+        Assert.Equal("", warning.Text); // O pad 1 continua com Q.
+        list.SelectedIndex = 0;
+        Assert.Equal(StudioStrings.Format("Soundboard.KeyTaken", "F1", 2), warning.Text);
+        list.SelectedIndex = 1;
+        Assert.Equal("", warning.Text);
+        Assert.False(Press(panel, Keys.Q));
+        Assert.Equal(2, pad.Text.Split(Environment.NewLine).Length); // Só nome e estado, sem tecla.
+
+        static bool Press(SoundboardPanel panel, Keys key, Control? focus = null)
+        {
+            var message = new Message { Msg = 0x0100, HWnd = focus?.Handle ?? 0 };
+            return (bool)typeof(SoundboardPanel).GetMethod("ProcessCmdKey",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(panel, [message, key])!;
+        }
+    });
+
+    [Fact]
     public Task CutFieldsReloadTheSoundAreSavedAndResetWhenTheSoundChanges() => OnPanel(async (panel, backend, dialogs, folder) =>
     {
         panel.SelectOutput(Output("saida"));

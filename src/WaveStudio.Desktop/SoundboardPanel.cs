@@ -16,6 +16,10 @@ internal sealed class SoundboardPanel : UserControl
     private const int DefaultMasterDb = -12;
     // Teto da soma dos sons decodificados (512 MB em float), para um banco de arquivos longos não esgotar a memória.
     private const long MaximumBankSamples = 128L * 1024 * 1024;
+    // Posições da lista de teclas antes das teclas em si: "Padrão" e "Nenhuma".
+    private const int FixedKeyItems = 2;
+    // Mesma ordem de SoundboardPadPreferences.Keys.
+    private static readonly Keys[] ShortcutKeys = [.. SoundboardPadPreferences.Keys.Select(name => Enum.Parse<Keys>(name))];
     private static readonly SoundboardPadPreferences EmptyPad = new("", "#2F6FDB", SoundboardPlaybackMode.OneShot, 0, null, null);
 
     private readonly SoundboardSession session;
@@ -32,6 +36,7 @@ internal sealed class SoundboardPanel : UserControl
     private readonly Label status = Text("Status");
     private readonly Label saveStatus = Text("SaveStatus");
     private readonly Label editing = Text("Editing");
+    private readonly Label keyStatus = Text("KeyStatus");
     private readonly Button stopAll = Command("StopAll", "Soundboard.StopAll");
     private readonly Button pause = Command("PausePad", "Soundboard.Pause");
     private readonly Button addPads = Command("AddPads", "Soundboard.AddPads");
@@ -43,6 +48,8 @@ internal sealed class SoundboardPanel : UserControl
         AccessibleName = StudioStrings.Get("Soundboard.Name") };
     private readonly ComboBox mode = new() { Name = "PadMode", Width = 220, DropDownStyle = ComboBoxStyle.DropDownList,
         AccessibleName = StudioStrings.Get("Soundboard.Mode") };
+    private readonly ComboBox shortcut = new() { Name = "PadKey", Width = 220, DropDownStyle = ComboBoxStyle.DropDownList,
+        AccessibleName = StudioStrings.Get("Soundboard.Key") };
     private readonly NumericUpDown volume = Number("PadVolume", "Soundboard.Volume", -60, 0, 0, decimals: 1);
     private readonly NumericUpDown group = Number("PadGroup", "Soundboard.Group", 0, SoundboardPad.MaximumExclusiveGroup, 0);
     private readonly NumericUpDown trimStart = Seconds("PadTrimStart", "Soundboard.TrimStart", SoundboardPadCut.MaximumTrimMs);
@@ -72,6 +79,10 @@ internal sealed class SoundboardPanel : UserControl
         mode.Items.AddRange([StudioStrings.Get("Soundboard.ModeOneShot"), StudioStrings.Get("Soundboard.ModeLoop"),
             StudioStrings.Get("Soundboard.ModeHold"), StudioStrings.Get("Soundboard.ModeToggle")]);
         mode.DropDownWidth = Math.Max(mode.Width, mode.Items.Cast<string>().Max(item => TextRenderer.MeasureText(item, Font).Width) + 24);
+        shortcut.Items.AddRange([StudioStrings.Get("Soundboard.KeyDefault"), StudioStrings.Get("Soundboard.KeyNone"),
+            .. SoundboardPadPreferences.Keys.Select(KeyLabel)]);
+        shortcut.DropDownWidth = Math.Max(shortcut.Width,
+            shortcut.Items.Cast<string>().Max(item => TextRenderer.MeasureText(item, Font).Width) + 24);
         void Add(Control control) => layout.Controls.Add(control, 0, layout.RowCount++);
         Add(Hint("Soundboard.Hint"));
         Add(Hint("Soundboard.KeysHint"));
@@ -86,6 +97,9 @@ internal sealed class SoundboardPanel : UserControl
         Add(Row(chooseFile, removeFile, color));
         Add(Row(Caption("Soundboard.Name"), name));
         Add(Row(Caption("Soundboard.Mode"), mode));
+        Add(Row(Caption("Soundboard.Key"), shortcut));
+        Add(Hint("Soundboard.KeyHint"));
+        Add(keyStatus);
         Add(Row(Caption("Soundboard.Volume"), volume));
         Add(Row(Caption("Soundboard.Group"), group));
         Add(Hint("Soundboard.GroupHint"));
@@ -114,6 +128,7 @@ internal sealed class SoundboardPanel : UserControl
         };
         name.TextChanged += (_, _) => Edit();
         mode.SelectedIndexChanged += (_, _) => Edit();
+        shortcut.SelectedIndexChanged += (_, _) => Edit();
         volume.ValueChanged += (_, _) => Edit();
         group.ValueChanged += (_, _) => Edit();
         foreach (var field in new[] { trimStart, trimEnd, fadeIn, fadeOut }) field.ValueChanged += (_, _) => Edit();
@@ -128,24 +143,32 @@ internal sealed class SoundboardPanel : UserControl
         ShowState();
     }
 
-    // Com o foco nesta tela, F1 a F12 disparam os pads 1 a 12 e Esc para tudo. Não são atalhos globais.
-    // Pads "enquanto segura" ficam de fora: aqui não chega a soltura da tecla.
+    // Com o foco nesta tela, a tecla de cada pad o dispara (F1 a F12 nos pads 1 a 12, se não houver outra
+    // escolha) e Esc para tudo. Não são atalhos globais. Pads "enquanto segura" ficam de fora: aqui não chega
+    // a soltura da tecla. Letras e números não disparam enquanto o foco está em um campo de texto ou número.
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
         bool repeated = (msg.LParam.ToInt64() & 0x40000000) != 0; // A tecla já estava pressionada.
         if (!stopped && Enabled)
         {
-            if (keyData == Keys.Escape && !mode.DroppedDown)
+            bool listOpen = mode.DroppedDown || shortcut.DroppedDown;
+            if (keyData == Keys.Escape && !listOpen)
             {
                 session.StopAll();
                 ShowState();
                 return true;
             }
-            if (keyData is >= Keys.F1 and <= Keys.F12)
+            int key = Array.IndexOf(ShortcutKeys, keyData);
+            bool typing = keyData is not (>= Keys.F1 and <= Keys.F12) &&
+                (listOpen || Control.FromChildHandle(msg.HWnd) is TextBoxBase);
+            if (key >= 0 && !typing)
             {
-                int index = keyData - Keys.F1;
-                if (!repeated && clips[index] is not null && pads[index].Mode != SoundboardPlaybackMode.Hold) Press(index);
-                return true;
+                int index = SoundboardPreferences.PadForKey(pads, SoundboardPadPreferences.Keys[key]);
+                if (index >= 0)
+                {
+                    if (!repeated && clips[index] is not null && pads[index].Mode != SoundboardPlaybackMode.Hold) Press(index);
+                    return true;
+                }
             }
         }
         return base.ProcessCmdKey(ref msg, keyData);
@@ -306,6 +329,7 @@ internal sealed class SoundboardPanel : UserControl
 
     private void Select(int index)
     {
+        bool moved = selected != index;
         selected = index;
         // Um RadioButton por célula não forma grupo sozinho: a seleção é única aqui.
         foreach (var view in views) view.Edit.Checked = view.Index == index;
@@ -316,6 +340,12 @@ internal sealed class SoundboardPanel : UserControl
             editing.Text = StudioStrings.Format("Soundboard.EditPad", index + 1);
             name.Text = pad.Name;
             mode.SelectedIndex = (int)pad.Mode;
+            shortcut.SelectedIndex = pad.Shortcut switch
+            {
+                null => 0,
+                SoundboardPadPreferences.NoKey => 1,
+                { } key => FixedKeyItems + SoundboardPadPreferences.Keys.ToList().IndexOf(key)
+            };
             volume.Value = (decimal)pad.VolumeDb;
             group.Value = pad.ExclusiveGroup ?? 0;
             trimStart.Value = (pad.Cut?.TrimStartMs ?? 0) / 1000m;
@@ -327,6 +357,7 @@ internal sealed class SoundboardPanel : UserControl
         removeFile.Enabled = pad.FilePath is not null;
         trimStart.Enabled = trimEnd.Enabled = fadeIn.Enabled = fadeOut.Enabled = pad.FilePath is not null;
         ShowPause(session.Snapshot().Pads[index]);
+        if (moved) ShowState(); // O aviso de tecla vale para o pad escolhido.
     }
 
     // Pads do modo "enquanto segura" não pausam: soltar o botão já interrompe o som.
@@ -343,8 +374,14 @@ internal sealed class SoundboardPanel : UserControl
         string text = new string(name.Text.Where(character => !char.IsControl(character)).ToArray()).Trim();
         var current = pads[selected];
         var cut = new SoundboardPadCut(Milliseconds(trimStart), Milliseconds(trimEnd), Milliseconds(fadeIn), Milliseconds(fadeOut));
+        string? chosenKey = shortcut.SelectedIndex switch
+        {
+            0 => null,
+            1 => SoundboardPadPreferences.NoKey,
+            int item => SoundboardPadPreferences.Keys[item - FixedKeyItems]
+        };
         var next = new SoundboardPadPreferences(text, current.Color, (SoundboardPlaybackMode)mode.SelectedIndex,
-            (double)volume.Value, group.Value == 0 ? null : (int)group.Value, current.FilePath, cut);
+            (double)volume.Value, group.Value == 0 ? null : (int)group.Value, current.FilePath, cut, chosenKey);
         // Não reescreve os campos: o texto que o usuário está digitando fica como está.
         if (next.SameAs(current)) return;
         Change(selected, next, rebind: false);
@@ -465,10 +502,15 @@ internal sealed class SoundboardPanel : UserControl
                     _ => "Soundboard.StateReady"
                 }));
             string title = pad.Name.Length > 0 ? pad.Name : StudioStrings.Format("Soundboard.PadName", index + 1);
+            if (SoundboardPreferences.KeyOf(pads, index) is { } key) state += Environment.NewLine + KeyLabel(key);
             view.Show(title, state, ColorTranslator.FromHtml(pad.Color), ready && !stopped);
         }
         stopAll.Enabled = !stopped;
         ShowPause(snapshot.Pads[selected]);
+        // A tecla do pad escolhido está com outro pad: diz qual, sem mudar nada sozinho.
+        keyStatus.Text = SoundboardPreferences.WantedKey(pads, selected) is { } wanted &&
+            SoundboardPreferences.PadForKey(pads, wanted) is var owner && owner != selected
+                ? StudioStrings.Format("Soundboard.KeyTaken", KeyLabel(wanted), owner + 1) : "";
         status.Text = snapshot.Error ?? notice ?? "";
     }
 
@@ -476,7 +518,12 @@ internal sealed class SoundboardPanel : UserControl
         string? path = null, bool keepPath = true) =>
         new(name ?? pad.Name, color ?? pad.Color, pad.Mode, pad.VolumeDb, pad.ExclusiveGroup, keepPath ? pad.FilePath : path,
             // O corte pertence ao arquivo: trocar ou remover o som volta ao som inteiro.
-            keepPath || string.Equals(path, pad.FilePath, StringComparison.Ordinal) ? pad.Cut : null);
+            keepPath || string.Equals(path, pad.FilePath, StringComparison.Ordinal) ? pad.Cut : null, pad.Shortcut);
+
+    // Os nomes das teclas não mudam com o idioma: "D5" aparece como 5 e "NumPad5" como Num 5.
+    private static string KeyLabel(string key) =>
+        key.StartsWith("NumPad", StringComparison.Ordinal) ? $"Num {key[6..]}"
+            : key.Length == 2 && key[0] == 'D' ? key[1..] : key;
 
     private string? ChooseWavFile()
     {
