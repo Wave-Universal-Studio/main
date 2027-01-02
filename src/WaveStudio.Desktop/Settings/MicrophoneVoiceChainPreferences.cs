@@ -18,7 +18,7 @@ internal sealed class MicrophoneVoiceChainPreferences
     // Esquema 7: só a escolha (ativada e redução máxima). O perfil de ruído nunca é gravado;
     // sem perfil em memória a etapa continua fora da reprodução.
     public MicrophoneNoiseSuppressionPreferences NoiseSuppression { get; }
-    // Efeito de voz (F9-I14). Campo opcional do esquema 8: sem efeito, nada é gravado, e arquivos
+    // Efeito de voz (F9-I8). Campo opcional do esquema 8: sem efeito, nada é gravado, e arquivos
     // anteriores continuam abrindo como estavam.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public VoiceEffectPreset? EffectPreset => settings.Effect == VoiceEffectPreset.Off ? null : settings.Effect;

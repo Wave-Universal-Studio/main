@@ -113,7 +113,7 @@ internal sealed class MicrophoneVoiceChainSettings
     internal MicrophoneAutomaticGainSettings AutomaticGain { get; }
     internal MicrophoneDynamicsSettings Dynamics { get; }
     internal MicrophoneNoiseSuppressionSettings NoiseSuppression { get; }
-    // Efeito de voz (F9-I14): um dos presets fixos; Off (padrão) deixa a etapa fora da cadeia.
+    // Efeito de voz (F9-I8): um dos presets fixos; Off (padrão) deixa a etapa fora da cadeia.
     internal VoiceEffectPreset Effect { get; }
     internal bool Bypass { get; }
     internal bool IsActive { get; }
