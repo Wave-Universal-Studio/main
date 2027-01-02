@@ -4,7 +4,7 @@ using WaveStudio.Audio.Soundboard;
 
 namespace WaveStudio.Desktop;
 
-// Tela do surround virtual (F10-I6): posição, distância, volume e mute de cada canal de um 5.1 ou 7.1,
+// Tela do surround virtual (F10-I11): posição, distância, volume e mute de cada canal de um 5.1 ou 7.1,
 // rotação do ouvinte e um som de teste por canal, renderizado pelo Speaker Shifter em estéreo. Só há som
 // por clique em "Testar", na saída escolhida em Dispositivos; a saída segue as mesmas regras do soundboard
 // (controle de exclusão, silêncio na troca de dispositivo e fail-closed). Os ajustes não são salvos e não

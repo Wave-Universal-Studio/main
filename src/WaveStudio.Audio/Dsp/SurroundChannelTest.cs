@@ -2,7 +2,7 @@ using WaveStudio.Audio.Soundboard;
 
 namespace WaveStudio.Audio.Dsp;
 
-// Som de teste de um canal do surround virtual (F10-I6): um sinal sintético entra só no canal
+// Som de teste de um canal do surround virtual (F10-I11): um sinal sintético entra só no canal
 // pedido e passa pelo Speaker Shifter, de modo que ângulo, distância, volume, mute e rotação
 // mudam de fato o que se ouve. Nos canais direcionais são três rajadas de ruído; no LFE, um tom
 // grave de 60 Hz. A geração é determinística e acontece em memória: não abre dispositivo nem arquivo.

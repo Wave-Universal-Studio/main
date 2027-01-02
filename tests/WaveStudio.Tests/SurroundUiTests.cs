@@ -9,7 +9,7 @@ using Xunit;
 
 namespace WaveStudio.Tests;
 
-// Tela do surround virtual (F10-I6). A saída é simulada: nenhum teste abre um dispositivo físico.
+// Tela do surround virtual (F10-I11). A saída é simulada: nenhum teste abre um dispositivo físico.
 [Collection("MainForm UI")]
 public sealed class SurroundUiTests
 {

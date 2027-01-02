@@ -4,7 +4,7 @@ using Xunit;
 
 namespace WaveStudio.Tests;
 
-// Som de teste de canal do surround virtual (F10-I6): só PCM em memória.
+// Som de teste de canal do surround virtual (F10-I11): só PCM em memória.
 public sealed class SurroundChannelTestTests
 {
     [Fact]
