@@ -114,6 +114,57 @@ public sealed class MicrophoneVoiceChainTests
         Assert.Throws<ArgumentException>(() => new MicrophoneVoiceChain(48000, 2, settings).Process(new float[3]));
     }
 
+    [Theory]
+    [InlineData(VoiceEffectPreset.Robot, 1)]
+    [InlineData(VoiceEffectPreset.Radio, 2)]
+    [InlineData(VoiceEffectPreset.Telephone, 1)]
+    [InlineData(VoiceEffectPreset.Megaphone, 2)]
+    public void EffectAloneMakesTheChainActiveOnlyOutOfBypass(VoiceEffectPreset preset, int channels)
+    {
+        Assert.False(new MicrophoneVoiceChainSettings(effect: preset).IsActive);
+        var settings = new MicrophoneVoiceChainSettings(bypass: false, effect: preset);
+        Assert.True(settings.IsActive);
+
+        var input = Tone(4800 * channels, .3, 440);
+        var expected = input.ToArray();
+        new VoicePresetChain(48000, channels, preset).Process(expected);
+        var chain = new MicrophoneVoiceChain(48000, channels, settings);
+        var actual = input.ToArray();
+        chain.Process(actual);
+        Assert.Equal(expected, actual);
+        Assert.NotEqual(input, actual);
+
+        chain.Reset();
+        var again = input.ToArray();
+        chain.Process(again);
+        Assert.Equal(expected, again);
+    }
+
+    [Fact]
+    public void EffectComesBeforeTheDynamicsAndSurvivesDroppingTheNoiseReduction()
+    {
+        var input = Mix(Tone(48000, .4, 500), Tone(48000, .4, 2000));
+        var settings = new MicrophoneVoiceChainSettings(DeEsser, Agc, Dynamics, bypass: false,
+            effect: VoiceEffectPreset.Megaphone);
+
+        var expected = input.ToArray();
+        DeEsser.Create(48000).Process(expected);
+        Agc.Create(48000).Process(expected);
+        new VoicePresetChain(48000, 1, VoiceEffectPreset.Megaphone).Process(expected);
+        new MicrophoneDynamics(48000, 1, Dynamics).Process(expected);
+        var actual = input.ToArray();
+        new MicrophoneVoiceChain(48000, 1, settings).Process(actual);
+        Assert.Equal(expected, actual);
+
+        var noisy = new MicrophoneVoiceChainSettings(bypass: false, noiseSuppression: new(true),
+            effect: VoiceEffectPreset.Robot);
+        var withoutNoise = noisy.WithoutNoiseSuppression();
+        Assert.Equal(VoiceEffectPreset.Robot, withoutNoise.Effect);
+        Assert.False(withoutNoise.NoiseSuppression.Enabled);
+        Assert.True(withoutNoise.IsActive);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new MicrophoneVoiceChainSettings(effect: (VoiceEffectPreset)99));
+    }
+
     [Fact]
     public void ProviderBlocksMatchOneContinuousChainAcrossIrregularReads()
     {

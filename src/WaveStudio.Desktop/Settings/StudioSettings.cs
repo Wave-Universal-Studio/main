@@ -69,7 +69,8 @@ internal static partial class SettingsJson
             new JsonStringEnumConverter<EndpointDirection>(allowIntegerValues: false),
             new JsonStringEnumConverter<GraphicEqualizerMode>(JsonNamingPolicy.CamelCase, allowIntegerValues: false),
             new JsonStringEnumConverter<ParametricFilterType>(JsonNamingPolicy.CamelCase, allowIntegerValues: false),
-            new JsonStringEnumConverter<SoundboardPlaybackMode>(JsonNamingPolicy.CamelCase, allowIntegerValues: false)
+            new JsonStringEnumConverter<SoundboardPlaybackMode>(JsonNamingPolicy.CamelCase, allowIntegerValues: false),
+            new JsonStringEnumConverter<VoiceEffectPreset>(JsonNamingPolicy.CamelCase, allowIntegerValues: false)
         }
     };
     private static readonly JsonSerializerOptions LegacyWindowOptions = new(Options) { RespectRequiredConstructorParameters = false };
@@ -105,6 +106,10 @@ internal static partial class SettingsJson
             // A v6 não grava a redução de ruído; um arquivo v6 que já a traga não é aceito.
             if (number == 6 && root.TryGetProperty("microphoneVoiceChain", out var voiceChain) &&
                 voiceChain.ValueKind == JsonValueKind.Object && voiceChain.TryGetProperty("noiseSuppression", out _))
+                throw new InvalidDataException(StudioStrings.Get("StudioSettings.InvalidMicrophoneVoiceChain"));
+            // O efeito de voz é um campo opcional só da versão atual: as anteriores nunca o gravaram.
+            if (root.TryGetProperty("microphoneVoiceChain", out var olderChain) &&
+                olderChain.ValueKind == JsonValueKind.Object && olderChain.TryGetProperty("effectPreset", out _))
                 throw new InvalidDataException(StudioStrings.Get("StudioSettings.InvalidMicrophoneVoiceChain"));
             // O banco de pads só existe desde a v8; um arquivo anterior que já o traga não é aceito.
             if (root.TryGetProperty("soundboard", out _))

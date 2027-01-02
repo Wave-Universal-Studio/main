@@ -1789,7 +1789,7 @@ Saída: {2}{3}</value>
     <value>Cadeia em bypass (sem processamento)</value>
   </data>
   <data name="MicrophoneVoiceChain.Order" xml:space="preserve">
-    <value>Ordem fixa: redução de ruído (com perfil), de-esser, AGC e dinâmica (gate, boost, compressor, saturação e limitador). Ataques, releases e demais ajustes salvos são preservados.</value>
+    <value>Ordem fixa: redução de ruído (com perfil), de-esser, AGC, efeito de voz e dinâmica (gate, boost, compressor, saturação e limitador). Ataques, releases e demais ajustes salvos são preservados.</value>
   </data>
   <data name="MicrophoneVoiceChain.DeEsser" xml:space="preserve">
     <value>De-esser</value>
@@ -1817,6 +1817,30 @@ Saída: {2}{3}</value>
   </data>
   <data name="MicrophoneVoiceChain.AutomaticGainBoost" xml:space="preserve">
     <value>Ganho máximo do AGC (dB)</value>
+  </data>
+  <data name="MicrophoneVoiceChain.VoiceEffect" xml:space="preserve">
+    <value>Efeito de voz</value>
+  </data>
+  <data name="MicrophoneVoiceChain.EffectPreset" xml:space="preserve">
+    <value>Efeito</value>
+  </data>
+  <data name="MicrophoneVoiceChain.EffectOff" xml:space="preserve">
+    <value>Nenhum</value>
+  </data>
+  <data name="MicrophoneVoiceChain.EffectRobot" xml:space="preserve">
+    <value>Robô</value>
+  </data>
+  <data name="MicrophoneVoiceChain.EffectRadio" xml:space="preserve">
+    <value>Rádio</value>
+  </data>
+  <data name="MicrophoneVoiceChain.EffectTelephone" xml:space="preserve">
+    <value>Telefone</value>
+  </data>
+  <data name="MicrophoneVoiceChain.EffectMegaphone" xml:space="preserve">
+    <value>Megafone</value>
+  </data>
+  <data name="MicrophoneVoiceChain.EffectHint" xml:space="preserve">
+    <value>Vale só em Ouvir com cadeia de voz, com a cadeia fora do bypass. Não muda o microfone em outros aplicativos.</value>
   </data>
   <data name="MicrophoneVoiceChain.Dynamics" xml:space="preserve">
     <value>Dinâmica de voz</value>

@@ -80,7 +80,7 @@ public sealed class VoicePresetRecipe
 // ±1e12) viram silêncio antes dos estágios, mesmo com o preset Off; com Off, as amostras válidas
 // passam bit a bit intactas e o teto não é aplicado. Os estágios são criados só no construtor
 // (o Process não cria objetos). Processa só PCM em memória: não abre dispositivo, rota nem
-// arquivo, e não está ligado à cadeia de voz nem à UI.
+// arquivo. Entra como etapa da cadeia de voz do teste de microfone (MicrophoneVoiceChain).
 public sealed class VoicePresetChain
 {
     public const float Ceiling = 1f;

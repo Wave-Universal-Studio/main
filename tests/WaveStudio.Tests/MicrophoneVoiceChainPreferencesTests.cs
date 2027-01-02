@@ -275,6 +275,55 @@ public sealed class MicrophoneVoiceChainPreferencesTests
         Assert.IsType<InvalidDataException>(error);
     }
 
+    [Theory]
+    [InlineData(VoiceEffectPreset.Robot, "robot")]
+    [InlineData(VoiceEffectPreset.Radio, "radio")]
+    [InlineData(VoiceEffectPreset.Telephone, "telephone")]
+    [InlineData(VoiceEffectPreset.Megaphone, "megaphone")]
+    public void VoiceEffectIsWrittenOnlyWhenChosenAndRoundTrips(VoiceEffectPreset preset, string written)
+    {
+        var chosen = new MicrophoneVoiceChainPreferences(false, new(), new(), new(), new(), preset);
+        Assert.False(chosen.SameAs(new MicrophoneVoiceChainPreferences(false, new(), new(), new(), new())));
+
+        byte[] bytes = SettingsJson.Encode(new StudioSettings { MicrophoneVoiceChain = chosen });
+        Assert.Equal(written, JsonNode.Parse(bytes)!["microphoneVoiceChain"]!["effectPreset"]!.GetValue<string>());
+        var restored = SettingsJson.Decode(bytes).MicrophoneVoiceChain;
+        Assert.True(chosen.SameAs(restored));
+        Assert.Equal(preset, restored.ToDsp().Effect);
+
+        var profile = SettingsJson.DecodePortable(SettingsJson.EncodePortable(
+            PortableProfile.From(new StudioSettings { MicrophoneVoiceChain = chosen })));
+        Assert.True(chosen.SameAs(profile.MicrophoneVoiceChain));
+
+        // Sem efeito, o arquivo continua exatamente com os campos anteriores.
+        var none = new MicrophoneVoiceChainPreferences(false, new(), new(), new(), new(), VoiceEffectPreset.Off);
+        Assert.Null(none.EffectPreset);
+        var chain = JsonNode.Parse(SettingsJson.Encode(new StudioSettings { MicrophoneVoiceChain = none }))!
+            ["microphoneVoiceChain"]!.AsObject();
+        Assert.False(chain.ContainsKey("effectPreset"));
+    }
+
+    [Theory]
+    [InlineData("unknown")]
+    [InlineData("number")]
+    [InlineData("olderSchema")]
+    public void InvalidVoiceEffectIsRejected(string invalid)
+    {
+        var chosen = new MicrophoneVoiceChainPreferences(false, new(), new(), new(), new(), VoiceEffectPreset.Robot);
+        var root = JsonNode.Parse(SettingsJson.Encode(new StudioSettings { MicrophoneVoiceChain = chosen }))!.AsObject();
+        var chain = root["microphoneVoiceChain"]!.AsObject();
+        switch (invalid)
+        {
+            case "unknown": chain["effectPreset"] = "alien"; break;
+            case "number": chain["effectPreset"] = 1; break;
+            case "olderSchema": root["schemaVersion"] = 7; root.Remove("soundboard"); break;
+        }
+
+        var error = Record.Exception(() => SettingsJson.Decode(Encoding.UTF8.GetBytes(root.ToJsonString())));
+        Assert.NotNull(error);
+        Assert.True(SettingsJson.IsValidationError(error));
+    }
+
     private static MicrophoneVoiceChainPreferences Custom() => new(false,
         new MicrophoneDeEsserPreferences(true, 7_000, 3, -30, 9, 1.5, 80),
         new MicrophoneAutomaticGainPreferences(true, -20, -55, 10, 15, -2, 30, 400),

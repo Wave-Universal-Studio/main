@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Globalization;
 using WaveStudio.Audio;
 using WaveStudio.Audio.Dsp;
 using WaveStudio.Audio.Localization;
@@ -417,6 +418,82 @@ public sealed class MicrophoneVoiceChainUiTests
         Assert.Equal(2, notifications);
         Assert.True(new MicrophoneVoiceChainPreferences(false, new(), new(), new(), new(true, 12))
             .SameAs(panel.CaptureVoiceChainPreferences()!));
+    });
+
+    [Fact]
+    public Task VoiceEffectStartsOffAndFollowsThePreferences() => PreferencesUiTests.OnSta(() =>
+    {
+        using var panel = new MicrophoneVoiceChainPanel();
+        using var host = Show(panel);
+        var effect = ControlByName<ComboBox>(panel, "EffectPreset");
+        Assert.Equal(ComboBoxStyle.DropDownList, effect.DropDownStyle);
+        Assert.Equal(Enum.GetValues<VoiceEffectPreset>().Select(preset => StudioStrings.Get("MicrophoneVoiceChain.Effect" + preset)),
+            effect.Items.Cast<string>());
+        Assert.Equal((int)VoiceEffectPreset.Off, effect.SelectedIndex);
+
+        int changes = 0;
+        panel.SettingsChanged += (_, _) => changes++;
+        effect.SelectedIndex = (int)VoiceEffectPreset.Telephone;
+        Assert.Equal(1, changes);
+        Assert.Equal(VoiceEffectPreset.Telephone, panel.CapturePreferences().EffectPreset);
+
+        // Carregar não dispara gravação, nem ao escolher nem ao voltar para nenhum efeito.
+        panel.LoadPreferences(new MicrophoneVoiceChainPreferences(false, new(), new(), new(), new(), VoiceEffectPreset.Megaphone));
+        Assert.Equal((int)VoiceEffectPreset.Megaphone, effect.SelectedIndex);
+        panel.LoadPreferences(new MicrophoneVoiceChainPreferences());
+        Assert.Equal((int)VoiceEffectPreset.Off, effect.SelectedIndex);
+        Assert.Null(panel.CapturePreferences().EffectPreset);
+        Assert.Equal(1, changes);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task VoiceEffectPlaysOnlyOnExplicitClickOutOfBypass() => MicrophoneTestUiTests.OnSta(async (panel, backend) =>
+    {
+        panel.RecordButton.PerformClick();
+        await PreferencesUiTests.PumpUntilAsync(() => panel.Snapshot.State == MicrophoneTestState.Recording);
+        backend.Capture.Emit(4800);
+        backend.Capture.RequestStop();
+        await PreferencesUiTests.PumpUntilAsync(() => panel.PlayButton.Enabled && panel.VoiceChainControlsToggle.Enabled);
+
+        panel.VoiceChainControlsToggle.Checked = true;
+        var editor = Assert.Single(PreferencesUiTests.Descendants(panel).OfType<MicrophoneVoiceChainPanel>());
+        ControlByName<ComboBox>(editor, "EffectPreset").SelectedIndex = (int)VoiceEffectPreset.Robot;
+        Assert.False(panel.PlayWithVoiceChainButton.Enabled);
+        ControlByName<CheckBox>(editor, "Bypass").Checked = false;
+        Assert.True(panel.PlayWithVoiceChainButton.Enabled);
+        Assert.Equal(0, backend.Playback.Starts);
+
+        panel.PlayWithVoiceChainButton.PerformClick();
+        await PreferencesUiTests.PumpUntilAsync(() => panel.Snapshot.State == MicrophoneTestState.Playing);
+        Assert.Equal(1, backend.Playback.Starts);
+        Assert.Equal(StudioStrings.Get("MicrophoneVoiceChain.Processed"), panel.Snapshot.PlaybackMode);
+        backend.Playback.RequestStop();
+        await PreferencesUiTests.PumpUntilAsync(() => panel.PlayButton.Enabled);
+    });
+
+    [Fact]
+    public Task VoiceEffectFitsTheMinimumPreviewWidthInEveryLanguage() => PreferencesUiTests.OnSta(() =>
+    {
+        var previousUiCulture = CultureInfo.CurrentUICulture;
+        try
+        {
+            foreach (string language in new[] { "pt-BR", "en-US", "es-ES" })
+            {
+                CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
+                using var panel = new MicrophoneVoiceChainPanel();
+                using var host = Show(panel);
+                host.ClientSize = new Size(480, 620);
+
+                var area = panel.RectangleToScreen(panel.ClientRectangle);
+                var effect = ControlByName<ComboBox>(panel, "EffectPreset");
+                Assert.True(effect.Visible);
+                var bounds = effect.RectangleToScreen(effect.ClientRectangle);
+                Assert.True(bounds.Width > 0 && bounds.Height > 0 && area.Contains(bounds), language);
+            }
+        }
+        finally { CultureInfo.CurrentUICulture = previousUiCulture; }
+        return Task.CompletedTask;
     });
 
     private static async Task RecordAsync(MicrophoneTestPanel panel, MicrophoneTestTests.FakeBackend backend, float[] samples)

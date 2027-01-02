@@ -113,30 +113,37 @@ internal sealed class MicrophoneVoiceChainSettings
     internal MicrophoneAutomaticGainSettings AutomaticGain { get; }
     internal MicrophoneDynamicsSettings Dynamics { get; }
     internal MicrophoneNoiseSuppressionSettings NoiseSuppression { get; }
+    // Efeito de voz (F9-I8): um dos presets fixos; Off (padrão) deixa a etapa fora da cadeia.
+    internal VoiceEffectPreset Effect { get; }
     internal bool Bypass { get; }
     internal bool IsActive { get; }
 
     internal MicrophoneVoiceChainSettings(MicrophoneDeEsserSettings? deEsser = null,
         MicrophoneAutomaticGainSettings? automaticGain = null, MicrophoneDynamicsSettings? dynamics = null,
-        bool bypass = true, MicrophoneNoiseSuppressionSettings? noiseSuppression = null)
+        bool bypass = true, MicrophoneNoiseSuppressionSettings? noiseSuppression = null,
+        VoiceEffectPreset effect = VoiceEffectPreset.Off)
     {
         DeEsser = deEsser ?? MicrophoneDeEsserSettings.Off;
         AutomaticGain = automaticGain ?? MicrophoneAutomaticGainSettings.Off;
         Dynamics = dynamics ?? MicrophoneDynamicsSettings.Off;
         NoiseSuppression = noiseSuppression ?? MicrophoneNoiseSuppressionSettings.Off;
+        // A receita valida o valor: um preset desconhecido é recusado aqui, e não na reprodução.
+        Effect = VoicePresetRecipe.For(effect).Preset;
         Bypass = bypass;
         IsActive = !bypass && (NoiseSuppression.IsActive || DeEsser.IsActive || AutomaticGain.IsActive ||
-            Dynamics.IsActive);
+            Effect != VoiceEffectPreset.Off || Dynamics.IsActive);
     }
 
     // Mesma configuração sem a redução de ruído, para quando não há perfil compatível.
     internal MicrophoneVoiceChainSettings WithoutNoiseSuppression() =>
-        NoiseSuppression.Enabled ? new MicrophoneVoiceChainSettings(DeEsser, AutomaticGain, Dynamics, Bypass) : this;
+        NoiseSuppression.Enabled
+            ? new MicrophoneVoiceChainSettings(DeEsser, AutomaticGain, Dynamics, Bypass, effect: Effect) : this;
 }
 
 // Ordem fixa: redução de ruído estacionário (quando há perfil), de-esser sobre a voz captada,
-// AGC para nivelar e, por último, a dinâmica F7 (gate, boost, compressor, saturação e limitador),
-// de modo que o teto final é sempre o do limitador e o AGC não realça o ruído já reduzido.
+// AGC para nivelar, efeito de voz (preset, quando escolhido) e, por último, a dinâmica F7 (gate, boost,
+// compressor, saturação e limitador). Com a dinâmica ligada o teto final é o do limitador; sem ela, o
+// efeito de voz mantém o próprio teto de ±1. O AGC não realça o ruído já reduzido.
 // Ruído, de-esser e AGC são componentes mono: em estéreo cada canal recebe uma instância própria, sem vínculo.
 // Uma instância por reprodução ou fluxo; o mesmo owner chama Process e Reset em série.
 // De-esser, AGC e dinâmica trabalham amostra a amostra, sem lookahead; só a redução de ruído
@@ -147,6 +154,7 @@ internal sealed class MicrophoneVoiceChain
     private readonly MicrophoneStationaryNoiseSuppressor[]? noiseSuppressors;
     private readonly MicrophoneDeEsser[]? deEssers;
     private readonly MicrophoneAutomaticGain[]? automaticGains;
+    private readonly VoicePresetChain? effect;
     private readonly MicrophoneDynamics? dynamics;
     private long sanitized;
     private long limitedFrames;
@@ -193,6 +201,7 @@ internal sealed class MicrophoneVoiceChain
             for (int channel = 0; channel < channels; channel++)
                 automaticGains[channel] = settings.AutomaticGain.Create(sampleRate);
         }
+        if (settings.Effect != VoiceEffectPreset.Off) effect = new VoicePresetChain(sampleRate, channels, settings.Effect);
         if (settings.Dynamics.IsActive) dynamics = new MicrophoneDynamics(sampleRate, channels, settings.Dynamics);
     }
 
@@ -216,6 +225,7 @@ internal sealed class MicrophoneVoiceChain
         if (deEssers is not null) ProcessPerChannel(interleaved, deEssers, static (stage, span) => stage.Process(span));
         if (automaticGains is not null)
             ProcessPerChannel(interleaved, automaticGains, static (stage, span) => stage.Process(span));
+        effect?.Process(interleaved);
         if (dynamics is not null) Interlocked.Add(ref limitedFrames, dynamics.Process(interleaved).LimitedFrames);
     }
 
@@ -225,6 +235,7 @@ internal sealed class MicrophoneVoiceChain
         if (noiseSuppressors is not null) foreach (var stage in noiseSuppressors) stage.ResetStream();
         if (deEssers is not null) foreach (var stage in deEssers) stage.Reset();
         if (automaticGains is not null) foreach (var stage in automaticGains) stage.Reset();
+        effect?.Reset();
         dynamics?.Reset();
     }
 
