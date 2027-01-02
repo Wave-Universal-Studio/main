@@ -9,5 +9,7 @@ namespace WaveStudio.Tests;
 // Esta coleção não altera prazos, asserções nem critérios: só tira esses testes da fase paralela,
 // como já ocorre com "Synthetic engine measurement". O prazo de 20 s segue valendo como guarda
 // contra travamento real da UI.
+// CI-T21 (02/01/2027): AdvancedPreviewUiTests e MicrophoneVoiceChainUiTests montam painéis
+// grandes e também estouraram os 20 s na fase paralela (run 53347568417); por isso entram aqui.
 [CollectionDefinition("MainForm UI", DisableParallelization = true)]
 public sealed class MainFormUiCollection;

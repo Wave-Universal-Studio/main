@@ -2,6 +2,10 @@
 
 ## Em desenvolvimento
 
+### Estabilidade dos testes (CI-T20 e CI-T21)
+
+- Só testes: a lista do dublê de áudio do soundboard passou a ser protegida entre threads, e os testes do painel avançado e da cadeia de voz saíram da fase paralela ([PR #207](https://github.com/Wave-Universal-Studio/main/pull/207), 02/01/2027). O programa não mudou.
+
 ### Gravação com os efeitos de voz (F11-I2)
 
 - **F11-I2, gravar o microfone com os efeitos de voz** ([PR #205](https://github.com/Wave-Universal-Studio/main/pull/205), 02/01/2027, Claude, sessão agendada, Linux sem .NET): em **Microfone › Gravação**, a caixa **Aplicar os efeitos de voz** (desmarcada ao abrir) grava o microfone já passado pela cadeia de voz do teste de microfone, como está no clique em Gravar, nos três idiomas. A redução de ruído não entra na gravação. Sem efeito ativo (bypass ou nenhuma etapa ligada), nada é pedido nem aberto; em taxa diferente de 44,1 ou 48 kHz, ou sem efeito aplicável, nenhum arquivo é criado. Os efeitos rodam na thread de gravação, fora do callback. Não há versão original simultânea, e a opção não é guardada. No CI do commit de código df25931 ([53341314312](https://github.com/Wave-Universal-Studio/main/actions/runs/53341314312), base eef08d6): Debug e Release 2.592/0 (5 testes a mais), 10 Explicit excluídos, 0 avisos; o commit seguinte só limpa o aviso ao marcar ou desmarcar a caixa e traz a documentação, e o CI do SHA final fica na PR. O primeiro CI (1464999) falhou porque a caixa ficava habilitada antes do carregamento; o programa foi corrigido, sem mudar o teste. Captura simulada; nenhum microfone real foi aberto. **Limitações:** o tom atrasa até 50 ms e o finalzinho pode se perder ao parar. **No PC:** configurar um efeito, gravar com e sem a caixa, ouvir os dois arquivos, e conferir o texto na largura mínima nos três idiomas. **Próximo, sem o PC:** na F11, lista das gravações feitas com reprodução dentro do app.
