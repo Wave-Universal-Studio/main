@@ -107,12 +107,11 @@ public sealed class SurroundUiTests
             soundboardSession: new SoundboardSession(new FakeSoundboardBackend(), new TransportActivityGuard()),
             surroundSession: new SoundboardSession(backend, new TransportActivityGuard())) { ShowInTaskbar = false, Opacity = 0 };
         form.Show();
-        await form.StartupTask;
         var panel = Assert.Single(PreferencesUiTests.Descendants(form).OfType<SurroundPanel>());
         var page = (TabPage)panel.Parent!;
         Assert.Equal(StudioStrings.Get("Surround.Tab"), page.Text);
         ((TabControl)page.Parent!).SelectedTab = page;
-        Assert.True(panel.Enabled); // Liberada depois que as preferências carregam.
+        await PreferencesUiTests.PumpUntilAsync(() => panel.Enabled); // Liberada quando as preferências carregam.
         form.Close();
         await PreferencesUiTests.PumpUntilAsync(() => form.IsDisposed);
         Assert.Empty(backend.Opened);
