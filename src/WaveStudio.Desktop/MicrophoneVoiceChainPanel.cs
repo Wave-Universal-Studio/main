@@ -28,6 +28,11 @@ internal sealed class MicrophoneVoiceChainPanel : UserControl
     // Limites atualizados a cada carga a partir do piso de atividade e do teto preservados.
     private readonly NumericUpDown automaticGainTarget = Number("AutomaticGainTarget", -47, -4, -18);
     private readonly NumericUpDown automaticGainBoost = Number("AutomaticGainBoost", 0, 24, 12);
+    // Itens na mesma ordem de VoiceEffectPreset: o índice escolhido é o valor do preset.
+    private readonly ComboBox effect = new()
+    {
+        DropDownStyle = ComboBoxStyle.DropDownList, Width = 200, AccessibleName = TextFor("EffectPreset")
+    };
     private readonly CheckBox gate = Toggle("EnableGate");
     private readonly NumericUpDown gateThreshold = Number("GateThreshold", -80, 0, -45);
     private readonly NumericUpDown boost = Number("Boost", 0, 30, 0);
@@ -61,11 +66,19 @@ internal sealed class MicrophoneVoiceChainPanel : UserControl
             Flow(deEsser, Field(deEsserFrequency), Field(deEsserThreshold), Field(deEsserReduction)));
         var automaticGainSection = Section("AutomaticGain",
             Flow(automaticGain, Field(automaticGainTarget), Field(automaticGainBoost)));
+        foreach (var preset in Enum.GetValues<VoiceEffectPreset>()) effect.Items.Add(TextFor("Effect" + preset));
+        effect.SelectedIndex = (int)VoiceEffectPreset.Off;
+        var effectHint = new Label
+        {
+            Text = TextFor("EffectHint"), AutoSize = true, MaximumSize = new Size(440, 0), Dock = DockStyle.Top
+        };
+        var effectSection = Section("VoiceEffect", Flow(Field(effect)), effectHint);
         var dynamicsSection = Section("Dynamics",
             Flow(gate, Field(gateThreshold), Field(boost)),
             Flow(compressor, Field(compressorThreshold), Field(compressorRatio)),
             Flow(saturation, Field(saturationDrive), Field(ceiling)));
-        Controls.Add(Stack(bypass, order, noiseSection, deEsserSection, automaticGainSection, dynamicsSection, saveStatus));
+        Controls.Add(Stack(bypass, order, noiseSection, deEsserSection, automaticGainSection, effectSection,
+            dynamicsSection, saveStatus));
 
         foreach (var toggle in new[] { bypass, noiseReduction, deEsser, automaticGain, gate, compressor, saturation })
             toggle.CheckedChanged += (_, _) => NotifySettingsChanged();
@@ -75,6 +88,7 @@ internal sealed class MicrophoneVoiceChainPanel : UserControl
                      automaticGainBoost, gateThreshold, boost, compressorThreshold, compressorRatio, saturationDrive, ceiling
                  })
             number.ValueChanged += (_, _) => NotifySettingsChanged();
+        effect.SelectedIndexChanged += (_, _) => NotifySettingsChanged();
         // O aviso de etapa sem perfil acompanha a caixa, inclusive ao carregar preferências.
         noiseReduction.CheckedChanged += (_, _) => ShowNoiseProfile();
         learnNoiseProfile.Click += (_, _) => LearnNoiseProfileRequested?.Invoke(this, EventArgs.Empty);
@@ -133,6 +147,8 @@ internal sealed class MicrophoneVoiceChainPanel : UserControl
             automaticGainTarget.Value = (decimal)gain.TargetDb;
             automaticGainBoost.Value = (decimal)gain.MaximumBoostDb;
 
+            effect.SelectedIndex = (int)(preferences.EffectPreset ?? VoiceEffectPreset.Off);
+
             var dynamics = preferences.Dynamics;
             gate.Checked = dynamics.Gate.Enabled;
             gateThreshold.Value = (decimal)dynamics.Gate.ThresholdDb;
@@ -176,7 +192,8 @@ internal sealed class MicrophoneVoiceChainPanel : UserControl
 
         return new(bypass.Checked, new MicrophoneDeEsserPreferences(newDeEsser),
             new MicrophoneAutomaticGainPreferences(newGain), new MicrophoneDynamicsPreferences(newDynamics),
-            new MicrophoneNoiseSuppressionPreferences(noiseReduction.Checked, (double)noiseReductionMaximum.Value));
+            new MicrophoneNoiseSuppressionPreferences(noiseReduction.Checked, (double)noiseReductionMaximum.Value),
+            (VoiceEffectPreset)effect.SelectedIndex);
     }
 
     internal void SetSaveStatus(string message) => saveStatus.Text = message;
