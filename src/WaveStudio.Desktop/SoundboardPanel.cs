@@ -56,6 +56,7 @@ internal sealed class SoundboardPanel : UserControl
     private readonly Button addPads = Command("AddPads", "Soundboard.AddPads");
     private readonly Button chooseFile = Command("ChooseFile", "Soundboard.ChooseFile");
     private readonly Button removeFile = Command("RemoveFile", "Soundboard.RemoveFile");
+    private readonly Button duplicate = Command("DuplicatePad", "Soundboard.Duplicate");
     private readonly Button saveRecording = Command("SaveRecording", "Soundboard.SaveRecording");
     private readonly Button color = Command("PadColor", "Soundboard.Color");
     private readonly NumericUpDown master = Number("Master", "Soundboard.Master", -60, 0, DefaultMasterDb);
@@ -121,6 +122,8 @@ internal sealed class SoundboardPanel : UserControl
         editing.Font = new Font(Font, FontStyle.Bold);
         Add(editing);
         Add(Row(chooseFile, removeFile, color));
+        Add(Row(duplicate));
+        Add(Hint("Soundboard.DuplicateHint"));
         Add(Row(saveRecording));
         Add(Hint("Soundboard.SaveRecordingHint"));
         Add(Row(Caption("Soundboard.Name"), name));
@@ -152,6 +155,7 @@ internal sealed class SoundboardPanel : UserControl
         chooseFile.Click += (_, _) => ChooseSound();
         saveRecording.Click += async (_, _) => await SaveRecordingAsync();
         removeFile.Click += (_, _) => Change(selected, With(pads[selected], path: null, keepPath: false));
+        duplicate.Click += (_, _) => DuplicatePad();
         color.Click += (_, _) =>
         {
             if (this.dialogs.ChooseColor(ColorTranslator.FromHtml(pads[selected].Color)) is { } chosen)
@@ -469,7 +473,7 @@ internal sealed class SoundboardPanel : UserControl
             normalize.Checked = pad.Normalize;
         }
         finally { binding = false; }
-        removeFile.Enabled = pad.FilePath is not null;
+        removeFile.Enabled = duplicate.Enabled = pad.FilePath is not null;
         trimStart.Enabled = trimEnd.Enabled = fadeIn.Enabled = fadeOut.Enabled = normalize.Enabled = pad.FilePath is not null;
         ShowPause(session.Snapshot().Pads[index]);
         if (moved) ShowState(); // O aviso de tecla vale para o pad escolhido.
@@ -512,6 +516,30 @@ internal sealed class SoundboardPanel : UserControl
         if (dialogs.ChooseFile() is not { } path || stopped) return;
         notice = AssignFile(selected, path) ? null : StudioStrings.Get("Soundboard.PathRejected");
         Select(selected);
+        ShowState();
+    }
+
+    // Duplica o pad em edição (F8-I17) no próximo pad sem nenhum ajuste, voltando ao começo se preciso: um pad
+    // sem som mas com nome ou cor escolhidos também não é tocado. A tecla não é copiada, porque duas iguais só
+    // disparariam o pad de menor número. A cópia lê o arquivo de novo e nada toca.
+    private void DuplicatePad()
+    {
+        var source = pads[selected];
+        if (stopped || source.FilePath is null) return;
+        int target = Enumerable.Range(1, pads.Length - 1).Select(step => (selected + step) % pads.Length)
+            .FirstOrDefault(index => pads[index].SameAs(EmptyPad), -1);
+        if (target < 0)
+        {
+            notice = StudioStrings.Get("Soundboard.NoEmptyPad");
+            ShowState();
+            return;
+        }
+        ShowPads(Math.Max(views.Count, target + 1));
+        notice = StudioStrings.Format("Soundboard.Duplicated", target + 1);
+        Change(target, new SoundboardPadPreferences(source.Name, source.Color, source.Mode, source.VolumeDb,
+            source.ExclusiveGroup, source.FilePath, source.Cut, shortcut: null, source.Normalize), rebind: false);
+        _ = LoadSoundAsync(target);
+        Select(target);
         ShowState();
     }
 
