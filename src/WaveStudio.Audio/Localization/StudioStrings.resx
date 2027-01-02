@@ -2340,6 +2340,18 @@ Saída: {2}{3}</value>
   <data name="Soundboard.Duplicated" xml:space="preserve">
     <value>Cópia criada no pad {0}.</value>
   </data>
+  <data name="Soundboard.ClearPad" xml:space="preserve">
+    <value>Limpar pad</value>
+  </data>
+  <data name="Soundboard.ClearHint" xml:space="preserve">
+    <value>Volta o pad em edição a vazio: som, nome, cor, tecla e ajustes. Pede confirmação; o arquivo não é apagado.</value>
+  </data>
+  <data name="Soundboard.ClearConfirm" xml:space="preserve">
+    <value>Limpar o pad {0}? Som, nome, cor, tecla e ajustes voltam ao padrão. O arquivo de som não é apagado.</value>
+  </data>
+  <data name="Soundboard.Cleared" xml:space="preserve">
+    <value>Pad {0} limpo.</value>
+  </data>
   <data name="Soundboard.NoEmptyPad" xml:space="preserve">
     <value>Não há pad vazio para a cópia.</value>
   </data>

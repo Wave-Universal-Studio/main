@@ -6,7 +6,7 @@ namespace WaveStudio.Desktop;
 
 // Seletores modais substituíveis nos testes; nulo significa que o usuário cancelou.
 internal sealed record SoundboardDialogs(Func<string?> ChooseFile, Func<Color, Color?> ChooseColor,
-    Func<string?>? ChooseSaveFile = null);
+    Func<string?>? ChooseSaveFile = null, Func<int, bool>? ConfirmClear = null);
 
 // Gravação curta do teste de microfone (F8-I16): se há uma parada e a cópia dela como WAV em memória.
 internal sealed record SoundboardRecording(Func<bool> Available, Func<Task<byte[]?>> Export);
@@ -58,6 +58,7 @@ internal sealed class SoundboardPanel : UserControl
     private readonly Button removeFile = Command("RemoveFile", "Soundboard.RemoveFile");
     private readonly Button duplicate = Command("DuplicatePad", "Soundboard.Duplicate");
     private readonly Button saveRecording = Command("SaveRecording", "Soundboard.SaveRecording");
+    private readonly Button clearPad = Command("ClearPad", "Soundboard.ClearPad");
     private readonly Button color = Command("PadColor", "Soundboard.Color");
     private readonly NumericUpDown master = Number("Master", "Soundboard.Master", -60, 0, DefaultMasterDb);
     private readonly TextBox name = new() { Name = "PadName", Width = 220, MaxLength = SoundboardPadPreferences.MaximumNameLength,
@@ -96,7 +97,7 @@ internal sealed class SoundboardPanel : UserControl
         this.hotkeys = hotkeys ?? new SoundboardHotkeys();
         this.hotkeys.Pressed += PressGlobal;
         this.session = session ?? new SoundboardSession();
-        this.dialogs = dialogs ?? new(ChooseSoundFile, ChooseColor, ChooseRecordingFile);
+        this.dialogs = dialogs ?? new(ChooseSoundFile, ChooseColor, ChooseRecordingFile, ConfirmClear);
         this.session.Edit(engine => engine.SetMasterVolume(DefaultMasterDb));
         Dock = DockStyle.Fill;
         AutoScroll = true;
@@ -128,6 +129,8 @@ internal sealed class SoundboardPanel : UserControl
         Add(Row(chooseFile, removeFile, color));
         Add(Row(duplicate));
         Add(Hint("Soundboard.DuplicateHint"));
+        Add(Row(clearPad));
+        Add(Hint("Soundboard.ClearHint"));
         Add(Row(saveRecording));
         Add(Hint("Soundboard.SaveRecordingHint"));
         Add(Row(Caption("Soundboard.Name"), name));
@@ -163,6 +166,7 @@ internal sealed class SoundboardPanel : UserControl
         saveRecording.Click += async (_, _) => await SaveRecordingAsync();
         removeFile.Click += (_, _) => Change(selected, With(pads[selected], path: null, keepPath: false));
         duplicate.Click += (_, _) => DuplicatePad();
+        clearPad.Click += (_, _) => ClearPad();
         color.Click += (_, _) =>
         {
             if (this.dialogs.ChooseColor(ColorTranslator.FromHtml(pads[selected].Color)) is { } chosen)
@@ -557,6 +561,19 @@ internal sealed class SoundboardPanel : UserControl
         ShowState();
     }
 
+    // Limpa o pad em edição (F8-I19): som, nome, cor, tecla e ajustes voltam ao padrão. Só depois de confirmado;
+    // sem confirmação disponível, nada muda. O arquivo de som não é apagado.
+    private void ClearPad()
+    {
+        int index = selected;
+        var pad = pads[index];
+        if (stopped || pad.SameAs(EmptyPad) || dialogs.ConfirmClear?.Invoke(index + 1) != true) return;
+        // A pergunta deixa a tela processar mensagens: se o pad mudou nesse meio tempo, a resposta não vale.
+        if (stopped || !ReferenceEquals(pad, pads[index])) return;
+        notice = StudioStrings.Format("Soundboard.Cleared", index + 1);
+        Change(index, EmptyPad);
+    }
+
     // Salva a última gravação do teste de microfone no arquivo escolhido e a põe no pad que estava em edição.
     // Só por clique; nada toca. O arquivo é um WAV comum, sem a cadeia de voz, o EQ ou os efeitos.
     private async Task SaveRecordingAsync()
@@ -717,6 +734,7 @@ internal sealed class SoundboardPanel : UserControl
             view.Show(title, state, ColorTranslator.FromHtml(pad.Color), ready && !stopped);
         }
         stopAll.Enabled = !stopped;
+        clearPad.Enabled = !stopped && !pads[selected].SameAs(EmptyPad);
         saveRecording.Enabled = !stopped && !saving && recording?.Available() == true;
         ShowPause(snapshot.Pads[selected]);
         // A tecla do pad escolhido está com outro pad: diz qual, sem mudar nada sozinho.
@@ -758,6 +776,11 @@ internal sealed class SoundboardPanel : UserControl
         };
         return dialog.ShowDialog(this) == DialogResult.OK ? dialog.FileName : null;
     }
+
+    // "Não" é o botão padrão: um Enter distraído não apaga os ajustes.
+    private bool ConfirmClear(int pad) =>
+        MessageBox.Show(FindForm(), StudioStrings.Format("Soundboard.ClearConfirm", pad), StudioStrings.Get("Soundboard.ClearPad"),
+            MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
 
     private Color? ChooseColor(Color current)
     {

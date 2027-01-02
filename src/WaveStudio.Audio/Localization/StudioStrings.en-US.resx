@@ -2342,6 +2342,18 @@ Output: {2}{3}</value>
   <data name="Soundboard.Duplicated" xml:space="preserve">
     <value>Copy created on pad {0}.</value>
   </data>
+  <data name="Soundboard.ClearPad" xml:space="preserve">
+    <value>Clear pad</value>
+  </data>
+  <data name="Soundboard.ClearHint" xml:space="preserve">
+    <value>Returns the pad being edited to empty: sound, name, color, key and settings. Asks first; the file is not deleted.</value>
+  </data>
+  <data name="Soundboard.ClearConfirm" xml:space="preserve">
+    <value>Clear pad {0}? Sound, name, color, key and settings return to default. The sound file is not deleted.</value>
+  </data>
+  <data name="Soundboard.Cleared" xml:space="preserve">
+    <value>Pad {0} cleared.</value>
+  </data>
   <data name="Soundboard.NoEmptyPad" xml:space="preserve">
     <value>There is no empty pad for the copy.</value>
   </data>

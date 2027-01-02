@@ -352,6 +352,44 @@ public sealed class SoundboardUiTests
     });
 
     [Fact]
+    public Task ClearResetsThePadOnlyAfterConfirmationAndKeepsTheFile() => OnPanel(async (panel, backend, dialogs, folder) =>
+    {
+        string sound = WriteWav(folder, "a.wav");
+        var pad = new SoundboardPadPreferences("Sirene", "#102030", SoundboardPlaybackMode.Loop, -6, 2, sound,
+            new SoundboardPadCut(0, 0, 10, 0), "Q", normalize: true, pitch: 2, speedPercent: 150);
+        var other = new SoundboardPadPreferences("Fica", "#2F6FDB", SoundboardPlaybackMode.OneShot, 0, null, sound);
+        panel.LoadPreferences(new([pad, other]), canSave: true);
+        await PreferencesUiTests.PumpUntilAsync(() => Find<Button>(panel, "Pad1").Enabled && Find<Button>(panel, "Pad2").Enabled);
+        SoundboardPreferences? saved = null;
+        int changes = 0;
+        panel.PreferencesChanged += value => { saved = value; changes++; };
+        var clear = Find<Button>(panel, "ClearPad");
+
+        clear.PerformClick(); // Resposta "não": nada muda.
+        Assert.Equal(1, Assert.Single(dialogs.ClearAsked));
+        Assert.Equal(0, changes);
+        Assert.True(Find<Button>(panel, "Pad1").Enabled);
+
+        dialogs.ConfirmClear = true;
+        clear.PerformClick();
+
+        Assert.Equal(1, changes);
+        Assert.True(EmptyBankPad().SameAs(saved!.Pads[0]));
+        Assert.True(other.SameAs(saved.Pads[1]));
+        Assert.False(Find<Button>(panel, "Pad1").Enabled);
+        Assert.True(Find<Button>(panel, "Pad2").Enabled);
+        Assert.Equal("", Find<TextBox>(panel, "PadName").Text);
+        Assert.Equal(100, Find<NumericUpDown>(panel, "PadSpeed").Value);
+        Assert.Equal(StudioStrings.Format("Soundboard.Cleared", 1), Find<Label>(panel, "Status").Text);
+        Assert.False(clear.Enabled); // Pad intocado não tem o que limpar.
+        Assert.True(File.Exists(sound));
+        Assert.Empty(backend.Opened); // Limpar nunca toca som.
+
+        Find<TextBox>(panel, "PadName").Text = "só nome";
+        Assert.True(clear.Enabled);
+    });
+
+    [Fact]
     public Task RejectedPathKeepsThePadAndExplains() => OnPanel((panel, backend, dialogs, folder) =>
     {
         dialogs.File = @"\\servidor\sons\a.wav";
@@ -729,6 +767,8 @@ public sealed class SoundboardUiTests
     {
         public string? File;
         public Color? Color;
+        public bool ConfirmClear;
+        public readonly List<int> ClearAsked = [];
         public readonly FakeHotkeys Hotkeys = new();
     }
 
@@ -765,7 +805,8 @@ public sealed class SoundboardUiTests
             var backend = new FakeSoundboardBackend();
             var dialogs = new Dialogs();
             using var panel = new SoundboardPanel(new SoundboardSession(backend, new TransportActivityGuard()),
-                new(() => dialogs.File, _ => dialogs.Color), dialogs.Hotkeys);
+                new(() => dialogs.File, _ => dialogs.Color,
+                    ConfirmClear: pad => { dialogs.ClearAsked.Add(pad); return dialogs.ConfirmClear; }), dialogs.Hotkeys);
             using var host = new Form { ClientSize = new Size(720, 800), ShowInTaskbar = false, Opacity = 0 };
             host.Controls.Add(panel);
             LayoutBatch.ShowWithSuspendedLayout(host, () => host.Show());
