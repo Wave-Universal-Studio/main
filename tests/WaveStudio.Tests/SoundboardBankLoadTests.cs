@@ -101,6 +101,38 @@ public sealed class SoundboardBankLoadTests
     }
 
     [Fact]
+    public void NormalizeMeasuresTheCutSoundAndNeverChangesTheFile()
+    {
+        var folder = Directory.CreateTempSubdirectory("wavestudio-bank-");
+        try
+        {
+            // 10 ms em 0,5 seguidos de 10 ms em 0,125.
+            string path = WriteFile(folder, "Baixo.wav", Wav(48_000, 1,
+                [.. Enumerable.Repeat((short)16384, 480), .. Enumerable.Repeat((short)4096, 480)]));
+            byte[] original = File.ReadAllBytes(path);
+            SoundboardPadPreferences Normalized(SoundboardPadCut? cut) =>
+                new("", "#102030", SoundboardPlaybackMode.OneShot, 0, null, path, cut, normalize: true);
+            var bank = new SoundboardPreferences([Normalized(null), Normalized(new(10, 0, 0, 0))]);
+
+            var load = SoundboardBankLoad.Prepare(bank, new SoundboardEngine(48_000, 2, padCount: 2));
+
+            float target = MathF.Pow(10, -1 / 20f);
+            float[] whole = Samples(load.GetPreparedPad(0)!.Clip);
+            Assert.Equal(target, whole[0], 4);
+            Assert.Equal(target / 4, whole[^1], 4);
+            // Com o começo cortado, o pico é o do trecho que sobra, não o do arquivo.
+            float[] tail = Samples(load.GetPreparedPad(1)!.Clip);
+            Assert.Equal(480, tail.Length);
+            Assert.All(tail, sample => Assert.Equal(target, sample, 4));
+            Assert.Equal(original, File.ReadAllBytes(path));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void FailedFilesLeaveOnlyTheirPadEmpty()
     {
         var folder = Directory.CreateTempSubdirectory("wavestudio-bank-");

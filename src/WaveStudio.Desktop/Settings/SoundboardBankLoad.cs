@@ -136,6 +136,8 @@ internal sealed class SoundboardBankLoad
             if (cut.Apply(clip) is not { } edited) return (null, SoundboardPadLoadStatus.TrimTooLong);
             clip = edited;
         }
+        // Depois do corte e dos fades, para o pico medido ser o do trecho que vai tocar.
+        if (preferences.Normalize) clip = SoundboardClipEditing.NormalizePeak(clip);
         return (preferences.ToPad(clip), SoundboardPadLoadStatus.Loaded);
     }
 }

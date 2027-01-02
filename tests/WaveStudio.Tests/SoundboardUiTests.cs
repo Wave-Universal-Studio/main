@@ -239,6 +239,35 @@ public sealed class SoundboardUiTests
     });
 
     [Fact]
+    public Task NormalizeReloadsTheSoundIsSavedAndStaysWhenTheSoundChanges() => OnPanel(async (panel, backend, dialogs, folder) =>
+    {
+        panel.SelectOutput(Output("saida"));
+        var normalize = Find<CheckBox>(panel, "PadNormalize");
+        Assert.False(normalize.Enabled); // Sem som não há o que normalizar.
+        dialogs.File = WriteWav(folder, "a.wav"); // Tudo em 0,5.
+        Find<Button>(panel, "ChooseFile").PerformClick();
+        var pad = Find<Button>(panel, "Pad1");
+        await PreferencesUiTests.PumpUntilAsync(() => pad.Enabled);
+
+        normalize.Checked = true;
+        Assert.True(panel.CapturePreferences().Pads[0].Normalize);
+        await PreferencesUiTests.PumpUntilAsync(() => pad.Enabled);
+        Assert.Empty(backend.Opened);
+        pad.PerformClick();
+        await PreferencesUiTests.PumpUntilAsync(() => backend.Opened.Count == 1 && backend.Opened[0].Started);
+        // -1 dBFS (0,891) com o volume geral de -12 dB; sem normalizar seria cerca de 0,126.
+        Assert.InRange(backend.Opened[0].Render(2048).Max(), .22f, .227f);
+
+        dialogs.File = WriteWav(folder, "b.wav");
+        Find<Button>(panel, "ChooseFile").PerformClick();
+        Assert.True(panel.CapturePreferences().Pads[0].Normalize);
+        Assert.True(normalize.Checked);
+        normalize.Checked = false;
+        Assert.False(panel.CapturePreferences().Pads[0].Normalize);
+        await PreferencesUiTests.PumpUntilAsync(() => pad.Enabled);
+    });
+
+    [Fact]
     public Task RejectedPathKeepsThePadAndExplains() => OnPanel((panel, backend, dialogs, folder) =>
     {
         dialogs.File = @"\\servidor\sons\a.wav";

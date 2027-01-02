@@ -71,11 +71,13 @@ dotnet run --project src/WaveStudio.Desktop -c Debug
 | Dispositivos e mixer do Windows | Volume, mute, balanço, sessões, Jogo/Comunicação | Aceite contínuo no PC |
 | Microfone | Gravação curta, cadeia de voz, EQ e efeitos na prévia | Voz ao vivo nas saídas reais, cancelamento de eco |
 | Efeitos de reprodução | EQ 10/31 e paramétrico, dinâmica, delay, reverb, grave virtual, loudness, limitador | Escuta com fones, áudio global |
-| Soundboard | Pads WAV, modos, grupos, arrastar, pausar (F8-I8), F1–F12 e Esc (F8-I9), atalho na mesa de som (F8-I10), corte e fades na tela (F8-I11), tecla por pad (F8-I12), MP3 (F8-I13) | Atalhos globais, gravação rápida, outros destinos |
+| Soundboard | Pads WAV, modos, grupos, arrastar, pausar (F8-I8), F1–F12 e Esc (F8-I9), atalho na mesa de som (F8-I10), corte e fades na tela (F8-I11), tecla por pad (F8-I12), MP3 (F8-I13), normalizar por pad (F8-I14) | Atalhos globais, gravação rápida, outros destinos |
 | Voz e surround | Presets robô, rádio, telefone e megafone (F9-I8) e tom de −12 a +12 semitons (F9-I9) na prévia do microfone; aba Surround com teste de canais 5.1/7.1 (F10-I11) e ajustes gravados (F10-I12); chorus, flanger e phaser por mistura (F9-I10) | Surround em áudio real; voz ao vivo |
 | Gravação, Hub, Reparos, instalador | Planejados | F11, F12 e redesign |
 
-Estado mais recente, 02/01/2027: a [PR #192](https://github.com/Wave-Universal-Studio/main/pull/192) (F10-I12) grava os ajustes da aba Surround. No CI do commit de código a0d8f1f ([53280099098](https://github.com/Wave-Universal-Studio/main/actions/runs/53280099098)): Debug e Release 2.552/0, 10 Explicit excluídos, 0 avisos; o CI do SHA final fica na PR.
+Estado mais recente, 02/01/2027: **F8-I14, normalizar o volume de um pad** ([PR #193](https://github.com/Wave-Universal-Studio/main/pull/193), 02/01/2027, Claude, sessão agendada, Linux sem .NET): no editor do soundboard há **Normalizar o volume do som**, por pad, desligado por padrão, nos três idiomas. Leva o pico do trecho (depois do corte e dos fades) a -1 dBFS, só na memória; o arquivo não muda, e o volume do pad e o geral continuam valendo. Pode aumentar muito um som baixo. A opção continua ligada ao trocar o som do pad. Marcar ou desmarcar relê o arquivo e interrompe esse pad, como o corte. O campo `normalize` é opcional no esquema 8 e só é gravado quando ligado; uma versão anterior do app não abre um arquivo que já o traga. Nada ouvido em dispositivo real. No CI do commit de código adfeae1 ([53285812205](https://github.com/Wave-Universal-Studio/main/actions/runs/53285812205), base 4dde048): Debug e Release 2.555/0 (3 testes a mais), 10 Explicit excluídos, 0 avisos; o CI do SHA final fica na PR. **No PC:** com fones e volume baixo, comparar um som baixo com e sem a opção, fechar e reabrir o app e conferir o texto na largura mínima nos três idiomas.
+
+Antes, 02/01/2027: a [PR #192](https://github.com/Wave-Universal-Studio/main/pull/192) (F10-I12) grava os ajustes da aba Surround. No CI do commit de código a0d8f1f ([53280099098](https://github.com/Wave-Universal-Studio/main/actions/runs/53280099098)): Debug e Release 2.552/0, 10 Explicit excluídos, 0 avisos; o CI do SHA final fica na PR.
 
 Antes, 02/01/2027: a [PR #191](https://github.com/Wave-Universal-Studio/main/pull/191) (F9-I10) põe chorus, flanger e phaser na cadeia de voz. No CI do commit de código 79e69cd ([53273442743](https://github.com/Wave-Universal-Studio/main/actions/runs/53273442743), base 5103f0e): Debug e Release 2.545/0, 10 Explicit excluídos, 0 avisos; o CI do SHA final fica na PR.
 
@@ -87,7 +89,7 @@ Detalhes das duas últimas entregas: um pad pausado mantém a saída aberta (o t
 
 | Ordem | Tarefa | Ponto de partida | Pronto quando |
 | --- | --- | --- | --- |
-| 1 | Normalizar o volume de um pad do soundboard pela tela | `SoundboardClipEditing.NormalizePeak`, `SoundboardPanel`, `SoundboardPreferences` | Opção por pad, gravada; arquivos antigos continuam abrindo; testada com saída simulada |
+| 1 | Atalhos globais opcionais do soundboard | `SoundboardPanel`, `SoundboardPreferences.PadForKey`, `RegisterHotKey` do Windows | Desligados por padrão, gravados, com aviso de tecla em uso e liberação ao fechar; registro simulado nos testes |
 
 #### 8. Armadilhas conhecidas
 
