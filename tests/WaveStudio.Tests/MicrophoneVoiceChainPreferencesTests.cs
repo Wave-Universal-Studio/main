@@ -324,6 +324,53 @@ public sealed class MicrophoneVoiceChainPreferencesTests
         Assert.True(SettingsJson.IsValidationError(error));
     }
 
+    [Theory]
+    [InlineData(-12)]
+    [InlineData(-.5)]
+    [InlineData(7)]
+    public void VoicePitchIsWrittenOnlyWhenNotZeroAndRoundTrips(double semitones)
+    {
+        var chosen = new MicrophoneVoiceChainPreferences(false, new(), new(), new(), new(), pitchSemitones: semitones);
+        Assert.False(chosen.SameAs(new MicrophoneVoiceChainPreferences(false, new(), new(), new(), new())));
+
+        byte[] bytes = SettingsJson.Encode(new StudioSettings { MicrophoneVoiceChain = chosen });
+        Assert.Equal(semitones, JsonNode.Parse(bytes)!["microphoneVoiceChain"]!["pitchSemitones"]!.GetValue<double>());
+        var restored = SettingsJson.Decode(bytes).MicrophoneVoiceChain;
+        Assert.True(chosen.SameAs(restored));
+        Assert.Equal(semitones, restored.ToDsp().Pitch.Semitones);
+
+        var profile = SettingsJson.DecodePortable(SettingsJson.EncodePortable(
+            PortableProfile.From(new StudioSettings { MicrophoneVoiceChain = chosen })));
+        Assert.True(chosen.SameAs(profile.MicrophoneVoiceChain));
+
+        var none = new MicrophoneVoiceChainPreferences(false, new(), new(), new(), new(), pitchSemitones: 0);
+        Assert.Null(none.PitchSemitones);
+        var chain = JsonNode.Parse(SettingsJson.Encode(new StudioSettings { MicrophoneVoiceChain = none }))!
+            ["microphoneVoiceChain"]!.AsObject();
+        Assert.False(chain.ContainsKey("pitchSemitones"));
+    }
+
+    [Theory]
+    [InlineData("outOfRange")]
+    [InlineData("text")]
+    [InlineData("olderSchema")]
+    public void InvalidVoicePitchIsRejected(string invalid)
+    {
+        var chosen = new MicrophoneVoiceChainPreferences(false, new(), new(), new(), new(), pitchSemitones: 3);
+        var root = JsonNode.Parse(SettingsJson.Encode(new StudioSettings { MicrophoneVoiceChain = chosen }))!.AsObject();
+        var chain = root["microphoneVoiceChain"]!.AsObject();
+        switch (invalid)
+        {
+            case "outOfRange": chain["pitchSemitones"] = 24; break;
+            case "text": chain["pitchSemitones"] = "3"; break;
+            case "olderSchema": root["schemaVersion"] = 7; root.Remove("soundboard"); break;
+        }
+
+        var error = Record.Exception(() => SettingsJson.Decode(Encoding.UTF8.GetBytes(root.ToJsonString())));
+        Assert.NotNull(error);
+        Assert.True(SettingsJson.IsValidationError(error));
+    }
+
     private static MicrophoneVoiceChainPreferences Custom() => new(false,
         new MicrophoneDeEsserPreferences(true, 7_000, 3, -30, 9, 1.5, 80),
         new MicrophoneAutomaticGainPreferences(true, -20, -55, 10, 15, -2, 30, 400),

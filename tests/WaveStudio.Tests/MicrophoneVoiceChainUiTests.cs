@@ -448,6 +448,31 @@ public sealed class MicrophoneVoiceChainUiTests
     });
 
     [Fact]
+    public Task VoicePitchStartsAtZeroAndFollowsThePreferences() => PreferencesUiTests.OnSta(() =>
+    {
+        using var panel = new MicrophoneVoiceChainPanel();
+        using var host = Show(panel);
+        var pitch = ControlByName<NumericUpDown>(panel, "PitchSemitones");
+        Assert.Equal(-12, pitch.Minimum);
+        Assert.Equal(12, pitch.Maximum);
+        Assert.Equal(0, pitch.Value);
+
+        int changes = 0;
+        panel.SettingsChanged += (_, _) => changes++;
+        pitch.Value = -4;
+        Assert.Equal(1, changes);
+        Assert.Equal(-4d, panel.CapturePreferences().PitchSemitones);
+
+        panel.LoadPreferences(new MicrophoneVoiceChainPreferences(false, new(), new(), new(), new(), pitchSemitones: 7));
+        Assert.Equal(7, pitch.Value);
+        panel.LoadPreferences(new MicrophoneVoiceChainPreferences());
+        Assert.Equal(0, pitch.Value);
+        Assert.Null(panel.CapturePreferences().PitchSemitones);
+        Assert.Equal(1, changes);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task VoiceEffectPlaysOnlyOnExplicitClickOutOfBypass() => MicrophoneTestUiTests.OnSta(async (panel, backend) =>
     {
         panel.RecordButton.PerformClick();
@@ -486,10 +511,16 @@ public sealed class MicrophoneVoiceChainUiTests
                 host.ClientSize = new Size(480, 620);
 
                 var area = panel.RectangleToScreen(panel.ClientRectangle);
-                var effect = ControlByName<ComboBox>(panel, "EffectPreset");
-                Assert.True(effect.Visible);
-                var bounds = effect.RectangleToScreen(effect.ClientRectangle);
-                Assert.True(bounds.Width > 0 && bounds.Height > 0 && area.Contains(bounds), language);
+                foreach (Control control in new Control[]
+                         {
+                             ControlByName<NumericUpDown>(panel, "PitchSemitones"),
+                             ControlByName<ComboBox>(panel, "EffectPreset")
+                         })
+                {
+                    Assert.True(control.Visible);
+                    var bounds = control.RectangleToScreen(control.ClientRectangle);
+                    Assert.True(bounds.Width > 0 && bounds.Height > 0 && area.Contains(bounds), language);
+                }
             }
         }
         finally { CultureInfo.CurrentUICulture = previousUiCulture; }

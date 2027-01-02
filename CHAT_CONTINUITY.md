@@ -72,10 +72,10 @@ dotnet run --project src/WaveStudio.Desktop -c Debug
 | Microfone | Gravação curta, cadeia de voz, EQ e efeitos na prévia | Voz ao vivo nas saídas reais, cancelamento de eco |
 | Efeitos de reprodução | EQ 10/31 e paramétrico, dinâmica, delay, reverb, grave virtual, loudness, limitador | Escuta com fones, áudio global |
 | Soundboard | Pads WAV, modos, grupos, arrastar, pausar (F8-I8), F1–F12 e Esc (F8-I9), atalho na mesa de som (F8-I10), corte e fades na tela (F8-I11), tecla por pad (F8-I12), MP3 (F8-I13) | Atalhos globais, gravação rápida, outros destinos |
-| Voz e surround | Presets robô, rádio, telefone e megafone na prévia do microfone (F9-I8); núcleos em PCM sintético | Telas de pitch, chorus, flanger, phaser e surround; voz ao vivo |
+| Voz e surround | Presets robô, rádio, telefone e megafone (F9-I8) e tom de −12 a +12 semitons (F9-I9) na prévia do microfone; núcleos em PCM sintético | Telas de chorus, flanger, phaser e surround; voz ao vivo |
 | Gravação, Hub, Reparos, instalador | Planejados | F11, F12 e redesign |
 
-Estado de 02/01/2027: a [PR #186](https://github.com/Wave-Universal-Studio/main/pull/186) (F9-I8) põe os presets de voz na cadeia de voz; contagem esperada de 2.505 por configuração, com o CI do SHA final na PR. Antes dela: a [PR #185](https://github.com/Wave-Universal-Studio/main/pull/185) (F8-I13) acrescenta sons MP3 pelo decodificador do Windows; contagem esperada de 2.490 por configuração, com o CI do SHA final na PR. Antes dela: a [PR #184](https://github.com/Wave-Universal-Studio/main/pull/184) (F8-I12) acrescenta a tecla configurável por pad, só com o foco na tela; contagem esperada de 2.483 por configuração, com o CI do SHA final na PR. Antes dela: [PR #183](https://github.com/Wave-Universal-Studio/main/pull/183). [CI 53237362259](https://github.com/Wave-Universal-Studio/main/actions/runs/53237362259): Debug e Release **2.475** aprovados, 0 falhas, 10 Explicit excluídos, 0 avisos. Nada do soundboard foi ouvido em dispositivo real.
+Estado de 02/01/2027: a [PR #187](https://github.com/Wave-Universal-Studio/main/pull/187) (F9-I9) põe o tom de voz na cadeia de voz, com 2.517 por configuração no CI do commit de código ([53261284373](https://github.com/Wave-Universal-Studio/main/actions/runs/53261284373)) e o CI do SHA final na PR. Antes dela: a [PR #186](https://github.com/Wave-Universal-Studio/main/pull/186) (F9-I8) põe os presets de voz na cadeia de voz; contagem esperada de 2.505 por configuração, com o CI do SHA final na PR. Antes dela: a [PR #185](https://github.com/Wave-Universal-Studio/main/pull/185) (F8-I13) acrescenta sons MP3 pelo decodificador do Windows; contagem esperada de 2.490 por configuração, com o CI do SHA final na PR. Antes dela: a [PR #184](https://github.com/Wave-Universal-Studio/main/pull/184) (F8-I12) acrescenta a tecla configurável por pad, só com o foco na tela; contagem esperada de 2.483 por configuração, com o CI do SHA final na PR. Antes dela: [PR #183](https://github.com/Wave-Universal-Studio/main/pull/183). [CI 53237362259](https://github.com/Wave-Universal-Studio/main/actions/runs/53237362259): Debug e Release **2.475** aprovados, 0 falhas, 10 Explicit excluídos, 0 avisos. Nada do soundboard foi ouvido em dispositivo real.
 
 Detalhes das duas últimas entregas: um pad pausado mantém a saída aberta (o teste de microfone segue ocupado até **Parar tudo** ou o som terminar); pads "enquanto segura" não pausam nem respondem a F1–F12; as teclas só valem com o foco na tela do soundboard.
 
@@ -83,8 +83,7 @@ Detalhes das duas últimas entregas: um pad pausado mantém a saída aberta (o t
 
 | Ordem | Tarefa | Ponto de partida | Pronto quando |
 | --- | --- | --- | --- |
-| 1 | Pitch na tela de voz | `VoicePitchShifter`, `MicrophoneVoiceChainPanel` | Desligado por padrão, nos três idiomas |
-| 2 | Tela do surround virtual | `SurroundDownmixer`, `SpeakerShifter` | Desligado por padrão, nos três idiomas |
+| 1 | Tela do surround virtual | `SurroundDownmixer`, `SpeakerShifter` | Desligado por padrão, nos três idiomas |
 
 #### 8. Armadilhas conhecidas
 

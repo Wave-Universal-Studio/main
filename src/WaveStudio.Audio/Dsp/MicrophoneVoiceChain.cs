@@ -115,13 +115,15 @@ internal sealed class MicrophoneVoiceChainSettings
     internal MicrophoneNoiseSuppressionSettings NoiseSuppression { get; }
     // Efeito de voz (F9-I8): um dos presets fixos; Off (padrão) deixa a etapa fora da cadeia.
     internal VoiceEffectPreset Effect { get; }
+    // Tom da voz em semitons (F9-I9); zero (padrão) deixa a etapa fora da cadeia.
+    internal PitchShiftSettings Pitch { get; }
     internal bool Bypass { get; }
     internal bool IsActive { get; }
 
     internal MicrophoneVoiceChainSettings(MicrophoneDeEsserSettings? deEsser = null,
         MicrophoneAutomaticGainSettings? automaticGain = null, MicrophoneDynamicsSettings? dynamics = null,
         bool bypass = true, MicrophoneNoiseSuppressionSettings? noiseSuppression = null,
-        VoiceEffectPreset effect = VoiceEffectPreset.Off)
+        VoiceEffectPreset effect = VoiceEffectPreset.Off, double pitchSemitones = 0)
     {
         DeEsser = deEsser ?? MicrophoneDeEsserSettings.Off;
         AutomaticGain = automaticGain ?? MicrophoneAutomaticGainSettings.Off;
@@ -129,20 +131,24 @@ internal sealed class MicrophoneVoiceChainSettings
         NoiseSuppression = noiseSuppression ?? MicrophoneNoiseSuppressionSettings.Off;
         // A receita valida o valor: um preset desconhecido é recusado aqui, e não na reprodução.
         Effect = VoicePresetRecipe.For(effect).Preset;
+        // A mesma faixa do componente (-12 a +12) é validada mesmo quando a cadeia está em bypass.
+        Pitch = new PitchShiftSettings(pitchSemitones != 0, pitchSemitones);
         Bypass = bypass;
         IsActive = !bypass && (NoiseSuppression.IsActive || DeEsser.IsActive || AutomaticGain.IsActive ||
-            Effect != VoiceEffectPreset.Off || Dynamics.IsActive);
+            Pitch.IsActive || Effect != VoiceEffectPreset.Off || Dynamics.IsActive);
     }
 
     // Mesma configuração sem a redução de ruído, para quando não há perfil compatível.
     internal MicrophoneVoiceChainSettings WithoutNoiseSuppression() =>
         NoiseSuppression.Enabled
-            ? new MicrophoneVoiceChainSettings(DeEsser, AutomaticGain, Dynamics, Bypass, effect: Effect) : this;
+            ? new MicrophoneVoiceChainSettings(DeEsser, AutomaticGain, Dynamics, Bypass, effect: Effect,
+                pitchSemitones: Pitch.Semitones) : this;
 }
 
 // Ordem fixa: redução de ruído estacionário (quando há perfil), de-esser sobre a voz captada,
-// AGC para nivelar, efeito de voz (preset, quando escolhido) e, por último, a dinâmica F7 (gate, boost,
-// compressor, saturação e limitador). Com a dinâmica ligada o teto final é o do limitador; sem ela, o
+// AGC para nivelar, tom (quando diferente de zero), efeito de voz (preset, quando escolhido) e, por último, a dinâmica F7 (gate, boost,
+// compressor, saturação e limitador). O tom usa uma janela de 50 ms com atraso variável de até uma janela,
+// então o final do trecho pode perder até esse tanto. Com a dinâmica ligada o teto final é o do limitador; sem ela, o
 // efeito de voz mantém o próprio teto de ±1. O AGC não realça o ruído já reduzido.
 // Ruído, de-esser e AGC são componentes mono: em estéreo cada canal recebe uma instância própria, sem vínculo.
 // Uma instância por reprodução ou fluxo; o mesmo owner chama Process e Reset em série.
@@ -154,6 +160,7 @@ internal sealed class MicrophoneVoiceChain
     private readonly MicrophoneStationaryNoiseSuppressor[]? noiseSuppressors;
     private readonly MicrophoneDeEsser[]? deEssers;
     private readonly MicrophoneAutomaticGain[]? automaticGains;
+    private readonly VoicePitchShifter? pitch;
     private readonly VoicePresetChain? effect;
     private readonly MicrophoneDynamics? dynamics;
     private long sanitized;
@@ -201,6 +208,7 @@ internal sealed class MicrophoneVoiceChain
             for (int channel = 0; channel < channels; channel++)
                 automaticGains[channel] = settings.AutomaticGain.Create(sampleRate);
         }
+        if (settings.Pitch.IsActive) pitch = new VoicePitchShifter(sampleRate, channels, settings.Pitch);
         if (settings.Effect != VoiceEffectPreset.Off) effect = new VoicePresetChain(sampleRate, channels, settings.Effect);
         if (settings.Dynamics.IsActive) dynamics = new MicrophoneDynamics(sampleRate, channels, settings.Dynamics);
     }
@@ -225,6 +233,7 @@ internal sealed class MicrophoneVoiceChain
         if (deEssers is not null) ProcessPerChannel(interleaved, deEssers, static (stage, span) => stage.Process(span));
         if (automaticGains is not null)
             ProcessPerChannel(interleaved, automaticGains, static (stage, span) => stage.Process(span));
+        pitch?.Process(interleaved);
         effect?.Process(interleaved);
         if (dynamics is not null) Interlocked.Add(ref limitedFrames, dynamics.Process(interleaved).LimitedFrames);
     }
@@ -235,6 +244,7 @@ internal sealed class MicrophoneVoiceChain
         if (noiseSuppressors is not null) foreach (var stage in noiseSuppressors) stage.ResetStream();
         if (deEssers is not null) foreach (var stage in deEssers) stage.Reset();
         if (automaticGains is not null) foreach (var stage in automaticGains) stage.Reset();
+        pitch?.Reset();
         effect?.Reset();
         dynamics?.Reset();
     }
