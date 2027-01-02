@@ -2214,7 +2214,7 @@ Salida: {2}{3}</value>
     <value>Micrófono</value>
   </data>
   <data name="Soundboard.Hint" xml:space="preserve">
-    <value>Haz clic en un pad para reproducirlo o arrastra archivos WAV hasta él. El sonido sale solo por la salida elegida en Dispositivos; no se envía nada al chat, al micrófono ni a la transmisión.</value>
+    <value>Haz clic en un pad para reproducirlo o arrastra archivos WAV o MP3 hasta él. El sonido sale solo por la salida elegida en Dispositivos; no se envía nada al chat, al micrófono ni a la transmisión.</value>
   </data>
   <data name="Soundboard.Output" xml:space="preserve">
     <value>Salida: {0}</value>
@@ -2280,7 +2280,7 @@ Salida: {2}{3}</value>
     <value>Editar pad {0}</value>
   </data>
   <data name="Soundboard.ChooseFile" xml:space="preserve">
-    <value>Elegir sonido WAV...</value>
+    <value>Elegir sonido WAV o MP3...</value>
   </data>
   <data name="Soundboard.RemoveFile" xml:space="preserve">
     <value>Quitar sonido</value>
@@ -2334,7 +2334,7 @@ Salida: {2}{3}</value>
     <value>No se pudo leer</value>
   </data>
   <data name="Soundboard.StateInvalid" xml:space="preserve">
-    <value>WAV no válido</value>
+    <value>Archivo no válido</value>
   </data>
   <data name="Soundboard.StateUnsupported" xml:space="preserve">
     <value>Formato no admitido</value>
@@ -2343,7 +2343,7 @@ Salida: {2}{3}</value>
     <value>Banco demasiado grande</value>
   </data>
   <data name="Soundboard.DropNoWav" xml:space="preserve">
-    <value>Ninguno de los archivos soltados es WAV. Por ahora el soundboard solo acepta WAV.</value>
+    <value>Ninguno de los archivos soltados es WAV o MP3.</value>
   </data>
   <data name="Soundboard.DropIgnored" xml:space="preserve">
     <value>Se ocuparon todos los pads libres; {0} archivo(s) quedaron fuera.</value>
@@ -2370,7 +2370,7 @@ Salida: {2}{3}</value>
     <value>Elige un archivo en un disco de este equipo.</value>
   </data>
   <data name="Soundboard.FileFilter" xml:space="preserve">
-    <value>Sonido WAV (*.wav)|*.wav</value>
+    <value>Sonidos WAV y MP3 (*.wav;*.mp3)|*.wav;*.mp3</value>
   </data>
   <data name="Soundboard.SettingsSaved" xml:space="preserve">
     <value>Pads guardados en este equipo.</value>
