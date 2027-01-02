@@ -40,7 +40,9 @@ internal sealed partial class ApplicationMixerPanel : UserControl
         this.service = service;
         this.masterService = masterService;
         Dock = DockStyle.Fill;
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 4, ColumnCount = 1, Padding = new Padding(8) };
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 4, ColumnCount = 2, Padding = new Padding(8) };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -53,13 +55,18 @@ internal sealed partial class ApplicationMixerPanel : UserControl
         grid.Columns.Add(new DataGridViewButtonColumn { Name = "Mute", HeaderText = StudioStrings.Get("ApplicationMixerPanel.Mute"), MinimumWidth = 110, FillWeight = 65 });
         grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Instance", HeaderText = StudioStrings.Get("ApplicationMixerPanel.InstanciaDaSessao"), ReadOnly = true, MinimumWidth = 150 });
         layout.Controls.Add(endpointName, 0, 0);
-        var commands = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = Padding.Empty };
-        commands.Controls.Add(refresh);
-        commands.Controls.Add(openSoundboard);
-        layout.Controls.Add(commands, 0, 1);
+        layout.SetColumnSpan(endpointName, 2);
+        layout.Controls.Add(refresh, 0, 1);
+        // Atualizar continua filho direto do layout; o atalho fica ao lado, no próprio contêiner.
+        var shortcuts = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = Padding.Empty };
+        shortcuts.Controls.Add(openSoundboard);
+        layout.Controls.Add(shortcuts, 1, 1);
         openSoundboard.Click += (_, _) => SoundboardRequested?.Invoke(this, EventArgs.Empty);
-        layout.Controls.Add(CreateViews(), 0, 2);
+        var mixerViews = CreateViews();
+        layout.Controls.Add(mixerViews, 0, 2);
+        layout.SetColumnSpan(mixerViews, 2);
         layout.Controls.Add(message, 0, 3);
+        layout.SetColumnSpan(message, 2);
         Controls.Add(layout);
         grid.AccessibleName = StudioStrings.Get("ApplicationMixerPanel.MixerDeSessoesDoDispositivo");
         grid.CellValidating += (_, args) =>
