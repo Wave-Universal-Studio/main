@@ -291,6 +291,7 @@ internal sealed partial class MainForm
         FlushEqualizerPreferences();
         microphoneTest.BeginEqualizerLoad();
         soundboard.BeginLoad();
+        surround.BeginLoad();
         EnablePreferenceSelections(false);
         ShowStorageStatus(StudioStrings.Get("MainForm.Preferences.AtualizandoPreferenciasLocais"));
         try

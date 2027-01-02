@@ -68,6 +68,11 @@ internal sealed class SurroundPanel : UserControl
 
     private SurroundLayout Layout51Or71 => layout.SelectedIndex == 1 ? SurroundLayout.Surround71 : SurroundLayout.Surround51;
 
+    // Como as demais telas, fica bloqueada enquanto as preferências locais são lidas ou substituídas.
+    internal void BeginLoad() => Enabled = false;
+
+    internal void EndLoad() => Enabled = true;
+
     internal void SelectOutput(DeviceSnapshot? device, bool invalidate = false)
     {
         if (stopped) return;

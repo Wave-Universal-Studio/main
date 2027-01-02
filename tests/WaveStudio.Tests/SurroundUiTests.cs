@@ -112,6 +112,7 @@ public sealed class SurroundUiTests
         var page = (TabPage)panel.Parent!;
         Assert.Equal(StudioStrings.Get("Surround.Tab"), page.Text);
         ((TabControl)page.Parent!).SelectedTab = page;
+        Assert.True(panel.Enabled); // Liberada depois que as preferências carregam.
         form.Close();
         await PreferencesUiTests.PumpUntilAsync(() => form.IsDisposed);
         Assert.Empty(backend.Opened);
