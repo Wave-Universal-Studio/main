@@ -11,6 +11,7 @@ internal sealed partial class MainForm
     {
         microphoneTest.BeginEqualizerLoad();
         soundboard.BeginLoad();
+        surround.BeginLoad();
         microphoneTest.Equalizer.PreferencesChanged += (values, preview, saveNow) =>
         {
             if (stopping || !settingsLoaded || recoveringPreferences) return;
@@ -82,6 +83,7 @@ internal sealed partial class MainForm
         microphoneTest.LoadAdvancedPreferences(settings.AdvancedEffects, store.CanSave);
         microphoneTest.LoadVoiceChainPreferences(settings.MicrophoneVoiceChain, store.CanSave);
         soundboard.LoadPreferences(settings.Soundboard, store.CanSave);
+        surround.EndLoad();
         ApplyPersonalPlaybackSettings();
     }
 

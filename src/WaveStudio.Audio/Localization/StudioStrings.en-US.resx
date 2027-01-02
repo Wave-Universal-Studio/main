@@ -2250,13 +2250,13 @@ Output: {2}{3}</value>
     <value>No output available. Choose playback in Devices.</value>
   </data>
   <data name="Soundboard.OutputBusy" xml:space="preserve">
-    <value>Another audio operation is active. Stop it before playing a pad.</value>
+    <value>Another audio operation is active. Stop it before playing another sound.</value>
   </data>
   <data name="Soundboard.OutputFailed" xml:space="preserve">
     <value>The audio output failed (0x{0:X8}). Check the connection and refresh the devices.</value>
   </data>
   <data name="Soundboard.ReleaseUnconfirmed" xml:space="preserve">
-    <value>The output release was not confirmed. Restart Wave Studio before playing another pad.</value>
+    <value>The output release was not confirmed. Restart Wave Studio before playing another sound.</value>
   </data>
   <data name="Soundboard.Pause" xml:space="preserve">
     <value>Pause</value>
@@ -2404,5 +2404,68 @@ Output: {2}{3}</value>
   </data>
   <data name="Soundboard.SettingsLoaded" xml:space="preserve">
     <value>Pad changes are saved automatically.</value>
+  </data>
+  <data name="Surround.Tab" xml:space="preserve">
+    <value>Surround</value>
+  </data>
+  <data name="Surround.Hint" xml:space="preserve">
+    <value>Test the channels of a virtual 5.1 or 7.1 surround on stereo headphones or speakers. Sound plays only when you click Test. It does not change audio from other apps, does not create physical channels and is not 3D audio (HRTF): front and back sound the same. These settings are not saved.</value>
+  </data>
+  <data name="Surround.Layout" xml:space="preserve">
+    <value>Format</value>
+  </data>
+  <data name="Surround.Rotation" xml:space="preserve">
+    <value>Head rotation (°)</value>
+  </data>
+  <data name="Surround.Stop" xml:space="preserve">
+    <value>Stop test</value>
+  </data>
+  <data name="Surround.Reset" xml:space="preserve">
+    <value>Restore defaults</value>
+  </data>
+  <data name="Surround.Angle" xml:space="preserve">
+    <value>Angle (°)</value>
+  </data>
+  <data name="Surround.Distance" xml:space="preserve">
+    <value>Distance (m)</value>
+  </data>
+  <data name="Surround.Volume" xml:space="preserve">
+    <value>Volume (%)</value>
+  </data>
+  <data name="Surround.Mute" xml:space="preserve">
+    <value>Mute</value>
+  </data>
+  <data name="Surround.Test" xml:space="preserve">
+    <value>Test</value>
+  </data>
+  <data name="Surround.Playing" xml:space="preserve">
+    <value>Playing: {0}</value>
+  </data>
+  <data name="Surround.Silent" xml:space="preserve">
+    <value>{0}: channel is muted or at volume 0; nothing to play.</value>
+  </data>
+  <data name="Surround.ChannelFrontLeft" xml:space="preserve">
+    <value>Front left</value>
+  </data>
+  <data name="Surround.ChannelFrontRight" xml:space="preserve">
+    <value>Front right</value>
+  </data>
+  <data name="Surround.ChannelCenter" xml:space="preserve">
+    <value>Center</value>
+  </data>
+  <data name="Surround.ChannelLowFrequency" xml:space="preserve">
+    <value>Subwoofer (LFE)</value>
+  </data>
+  <data name="Surround.ChannelBackLeft" xml:space="preserve">
+    <value>Back left</value>
+  </data>
+  <data name="Surround.ChannelBackRight" xml:space="preserve">
+    <value>Back right</value>
+  </data>
+  <data name="Surround.ChannelSideLeft" xml:space="preserve">
+    <value>Side left</value>
+  </data>
+  <data name="Surround.ChannelSideRight" xml:space="preserve">
+    <value>Side right</value>
   </data>
 </root>

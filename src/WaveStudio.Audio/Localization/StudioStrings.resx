@@ -2248,13 +2248,13 @@ Saída: {2}{3}</value>
     <value>Nenhuma saída disponível. Escolha a reprodução em Dispositivos.</value>
   </data>
   <data name="Soundboard.OutputBusy" xml:space="preserve">
-    <value>Outra operação de áudio está ativa. Pare-a antes de tocar um pad.</value>
+    <value>Outra operação de áudio está ativa. Pare-a antes de tocar outro som.</value>
   </data>
   <data name="Soundboard.OutputFailed" xml:space="preserve">
     <value>A saída de áudio falhou (0x{0:X8}). Confira a conexão e atualize os dispositivos.</value>
   </data>
   <data name="Soundboard.ReleaseUnconfirmed" xml:space="preserve">
-    <value>A liberação da saída não foi confirmada. Reinicie o Wave Studio antes de tocar outro pad.</value>
+    <value>A liberação da saída não foi confirmada. Reinicie o Wave Studio antes de tocar outro som.</value>
   </data>
   <data name="Soundboard.Pause" xml:space="preserve">
     <value>Pausar</value>
@@ -2402,5 +2402,68 @@ Saída: {2}{3}</value>
   </data>
   <data name="Soundboard.SettingsLoaded" xml:space="preserve">
     <value>As alterações dos pads são salvas automaticamente.</value>
+  </data>
+  <data name="Surround.Tab" xml:space="preserve">
+    <value>Surround</value>
+  </data>
+  <data name="Surround.Hint" xml:space="preserve">
+    <value>Teste os canais de um surround virtual 5.1 ou 7.1 em fones ou caixas estéreo. O som só toca ao clicar em Testar. Não muda o áudio de outros aplicativos, não cria canais físicos e não é áudio 3D (HRTF): frente e trás soam iguais. Estes ajustes não são salvos.</value>
+  </data>
+  <data name="Surround.Layout" xml:space="preserve">
+    <value>Formato</value>
+  </data>
+  <data name="Surround.Rotation" xml:space="preserve">
+    <value>Giro da cabeça (°)</value>
+  </data>
+  <data name="Surround.Stop" xml:space="preserve">
+    <value>Parar teste</value>
+  </data>
+  <data name="Surround.Reset" xml:space="preserve">
+    <value>Restaurar padrões</value>
+  </data>
+  <data name="Surround.Angle" xml:space="preserve">
+    <value>Ângulo (°)</value>
+  </data>
+  <data name="Surround.Distance" xml:space="preserve">
+    <value>Distância (m)</value>
+  </data>
+  <data name="Surround.Volume" xml:space="preserve">
+    <value>Volume (%)</value>
+  </data>
+  <data name="Surround.Mute" xml:space="preserve">
+    <value>Mudo</value>
+  </data>
+  <data name="Surround.Test" xml:space="preserve">
+    <value>Testar</value>
+  </data>
+  <data name="Surround.Playing" xml:space="preserve">
+    <value>Tocando: {0}</value>
+  </data>
+  <data name="Surround.Silent" xml:space="preserve">
+    <value>{0}: canal mudo ou com volume 0; nada a tocar.</value>
+  </data>
+  <data name="Surround.ChannelFrontLeft" xml:space="preserve">
+    <value>Frontal esquerdo</value>
+  </data>
+  <data name="Surround.ChannelFrontRight" xml:space="preserve">
+    <value>Frontal direito</value>
+  </data>
+  <data name="Surround.ChannelCenter" xml:space="preserve">
+    <value>Central</value>
+  </data>
+  <data name="Surround.ChannelLowFrequency" xml:space="preserve">
+    <value>Subwoofer (LFE)</value>
+  </data>
+  <data name="Surround.ChannelBackLeft" xml:space="preserve">
+    <value>Traseiro esquerdo</value>
+  </data>
+  <data name="Surround.ChannelBackRight" xml:space="preserve">
+    <value>Traseiro direito</value>
+  </data>
+  <data name="Surround.ChannelSideLeft" xml:space="preserve">
+    <value>Lateral esquerdo</value>
+  </data>
+  <data name="Surround.ChannelSideRight" xml:space="preserve">
+    <value>Lateral direito</value>
   </data>
 </root>
