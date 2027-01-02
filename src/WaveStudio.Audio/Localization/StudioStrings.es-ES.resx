@@ -2651,4 +2651,49 @@ Salida: {2}{3}</value>
   <data name="Recording.WorkerFailed" xml:space="preserve">
     <value>La grabación falló ({0}). Cierre y vuelva a abrir el programa.</value>
   </data>
+  <data name="Recording.ListTitle" xml:space="preserve">
+    <value>Grabaciones para escuchar</value>
+  </data>
+  <data name="Recording.ListHint" xml:space="preserve">
+    <value>Muestra lo grabado desde que se abrió la aplicación. Usa Añadir archivo para escuchar un WAV anterior. La lista no se guarda.</value>
+  </data>
+  <data name="Recording.Play" xml:space="preserve">
+    <value>Escuchar</value>
+  </data>
+  <data name="Recording.StopPlay" xml:space="preserve">
+    <value>Detener reproducción</value>
+  </data>
+  <data name="Recording.AddFile" xml:space="preserve">
+    <value>Añadir archivo…</value>
+  </data>
+  <data name="Recording.OpenTitle" xml:space="preserve">
+    <value>Elegir grabación</value>
+  </data>
+  <data name="Recording.Playing" xml:space="preserve">
+    <value>Reproduciendo {0}.</value>
+  </data>
+  <data name="Recording.PlayPosition" xml:space="preserve">
+    <value>{0} de {1}</value>
+  </data>
+  <data name="Recording.PlayFinished" xml:space="preserve">
+    <value>Reproducción terminada.</value>
+  </data>
+  <data name="Recording.PlayStopped" xml:space="preserve">
+    <value>Reproducción detenida.</value>
+  </data>
+  <data name="Recording.PlayOutputChanged" xml:space="preserve">
+    <value>La salida cambió; la reproducción se detuvo.</value>
+  </data>
+  <data name="Recording.PlayInterrupted" xml:space="preserve">
+    <value>El dispositivo interrumpió la reproducción.</value>
+  </data>
+  <data name="Recording.PlayFailed" xml:space="preserve">
+    <value>No se pudo reproducir. {0}</value>
+  </data>
+  <data name="Recording.PlayUnsupported" xml:space="preserve">
+    <value>Usa un WAV mono o estéreo, de 16 bits o coma flotante de 32, de 8 a 96 kHz.</value>
+  </data>
+  <data name="Recording.FileMissing" xml:space="preserve">
+    <value>No se encontró el archivo.</value>
+  </data>
 </root>

@@ -266,14 +266,15 @@ internal sealed partial class MainForm : Form
         if (args.Mode == PowerModes.Resume) watch.Recover();
     }
 
-    // Interrompe o teste de microfone, o soundboard e o teste de surround. Também chamado fora da thread da interface.
-    // A gravação em arquivo fica de fora: ela só encerra se o microfone escolhido mudar, se a captura falhar
+    // Interrompe o teste de microfone, o soundboard, o teste de surround e a reprodução de uma gravação.
+    // Também chamado fora da thread da interface. A gravação em arquivo fica de fora: ela só encerra se o microfone escolhido mudar, se a captura falhar
     // ou na suspensão do computador, para que conectar outro aparelho não a interrompa.
     private void InvalidateAudioTests()
     {
         _ = microphoneTest.InvalidateAsync();
         _ = soundboard.InvalidateAsync();
         _ = surround.InvalidateAsync();
+        _ = recording.InvalidatePlaybackAsync();
     }
 
     private void OnCatalogChanged(bool resetControls)
@@ -341,6 +342,7 @@ internal sealed partial class MainForm : Form
         soundboard.SelectOutput(currentPlayback, invalidateTest);
         surround.SelectOutput(currentPlayback, invalidateTest);
         recording.SelectDevice(currentCapture, invalidateTest);
+        recording.SelectOutput(currentPlayback, invalidateTest);
         watchSelection = watch.Select(currentPlayback?.State == EndpointState.Active ? currentPlayback.Id : null,
             currentCapture?.State == EndpointState.Active ? currentCapture.Id : null);
         microphoneTest.BindInputMeter(watchSelection);

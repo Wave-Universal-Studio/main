@@ -46,6 +46,14 @@ public static class SoundboardWavReader
 
     private static SoundboardClip ReadCore(Stream stream)
     {
+        var (format, size) = ReadHeader(stream);
+        return ReadData(stream, format, size);
+    }
+
+    // Lê o cabeçalho e deixa o fluxo no primeiro byte das amostras. Também serve à reprodução de gravações,
+    // que lê o arquivo aos poucos. Um fluxo truncado no cabeçalho gera EndOfStreamException.
+    internal static (WavFormat Format, uint Size) ReadHeader(Stream stream)
+    {
         Span<byte> header = stackalloc byte[12];
         stream.ReadExactly(header);
         if (header[..4].SequenceEqual("RF64"u8))
@@ -73,7 +81,7 @@ public static class SoundboardWavReader
             else if (chunk[..4].SequenceEqual("data"u8))
             {
                 if (format is not { } known) throw new InvalidDataException("O bloco de dados do WAV vem antes do formato.");
-                return ReadData(stream, known, size);
+                return (known, size);
             }
             else
             {
@@ -185,5 +193,5 @@ public static class SoundboardWavReader
         (true, _) => (float)BinaryPrimitives.ReadDoubleLittleEndian(bytes),
     };
 
-    private readonly record struct WavFormat(bool IsFloat, int Channels, int SampleRate, int Bits, int BlockAlign);
+    internal readonly record struct WavFormat(bool IsFloat, int Channels, int SampleRate, int Bits, int BlockAlign);
 }

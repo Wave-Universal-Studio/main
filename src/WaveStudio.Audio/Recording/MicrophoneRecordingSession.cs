@@ -3,8 +3,8 @@ using WaveStudio.Audio.Engine;
 
 namespace WaveStudio.Audio.Recording;
 
-// Thread MTA própria da gravação: abre a captura, escreve no arquivo e fecha tudo. Os comandos são
-// executados na ordem em que chegam.
+// Thread MTA própria da gravação: abre a captura, escreve no arquivo e fecha tudo; também conduz a
+// reprodução das gravações (F11-I3). Os comandos são executados na ordem em que chegam.
 public sealed class MicrophoneRecordingSession : IAsyncDisposable
 {
     private readonly object sync = new();
@@ -12,10 +12,13 @@ public sealed class MicrophoneRecordingSession : IAsyncDisposable
     private readonly AutoResetEvent wake = new(false);
     private readonly TaskCompletionSource completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly MicrophoneRecorder recorder;
+    private readonly RecordingPlayer player;
+    private RecordingPlaybackSnapshot playback;
     private readonly TimeSpan shutdownTimeout;
     private bool stopping;
     private RecordingSnapshot latest;
     public RecordingSnapshot Latest => Volatile.Read(ref latest);
+    public RecordingPlaybackSnapshot Playback => Volatile.Read(ref playback);
 
     public MicrophoneRecordingSession() : this(new CoreAudioMicrophoneTestBackend(), TransportActivityGuard.Shared) { }
     internal MicrophoneRecordingSession(IMicrophoneTestBackend backend, TransportActivityGuard guard,
@@ -24,6 +27,8 @@ public sealed class MicrophoneRecordingSession : IAsyncDisposable
         this.shutdownTimeout = shutdownTimeout ?? TimeSpan.FromSeconds(3);
         recorder = new MicrophoneRecorder(backend, guard);
         latest = recorder.Snapshot;
+        player = new RecordingPlayer(backend, guard);
+        playback = player.Snapshot;
         var thread = new Thread(Run) { IsBackground = true, Name = "Wave Studio - gravação" };
         thread.SetApartmentState(ApartmentState.MTA);
         thread.Start();
@@ -40,6 +45,13 @@ public sealed class MicrophoneRecordingSession : IAsyncDisposable
     public Task PauseAsync() => Submit(target => target.Pause());
     public Task ResumeAsync() => Submit(target => target.Resume());
     public Task StopAsync() => Submit(target => target.Stop());
+    public Task SelectOutputAsync(string? outputId) => Submit(_ => player.Select(outputId));
+    public Task PlayAsync(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        return Submit(_ => player.Play(path));
+    }
+    public Task StopPlaybackAsync() => Submit(_ => player.Stop());
 
     private Task Submit(Action<MicrophoneRecorder> action)
     {
@@ -77,16 +89,17 @@ public sealed class MicrophoneRecordingSession : IAsyncDisposable
                     }
                     catch (Exception error) { Publish(); next.Done.TrySetException(error); }
                 }
-                if (end) recorder.Stop();
+                if (end) { recorder.Stop(); player.Stop(); }
                 recorder.Tick();
+                player.Tick();
                 Publish();
-                if (end && !recorder.Busy)
+                if (end && !recorder.Busy && !player.Busy)
                 {
                     recorder.MarkDisposed();
                     Publish();
                     break;
                 }
-                if (command is null) wake.WaitOne(recorder.Busy ? 20 : Timeout.Infinite);
+                if (command is null) wake.WaitOne(recorder.Busy || player.Busy ? 20 : Timeout.Infinite);
             }
             completion.TrySetResult();
         }
@@ -94,6 +107,7 @@ public sealed class MicrophoneRecordingSession : IAsyncDisposable
         {
             Volatile.Write(ref latest, latest with { State = RecordingState.Error, CanStart = false,
                 Message = StudioStrings.Format("Recording.WorkerFailed", error.GetType().Name) });
+            Volatile.Write(ref playback, playback with { State = RecordingPlaybackState.Error, CanPlay = false });
             completion.TrySetException(error);
         }
         finally
@@ -107,7 +121,11 @@ public sealed class MicrophoneRecordingSession : IAsyncDisposable
         }
     }
 
-    private void Publish() => Volatile.Write(ref latest, recorder.Snapshot);
+    private void Publish()
+    {
+        Volatile.Write(ref latest, recorder.Snapshot);
+        Volatile.Write(ref playback, player.Snapshot);
+    }
 
     public async ValueTask DisposeAsync()
     {

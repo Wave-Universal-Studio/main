@@ -116,6 +116,65 @@ public sealed class RecordingUiTests
         await panel.StopAsync();
     });
 
+    [Fact]
+    public Task SavedAndAddedRecordingsAreListedAndPlayOnlyOnClick() => PreferencesUiTests.OnSta(async () =>
+    {
+        using var directory = new TemporarySettingsDirectory();
+        string saved = Path.Combine(directory.Path, "voz.wav");
+        string? existing = null;
+        var backend = new MicrophoneTestTests.FakeBackend();
+        backend.Capture.Format = new NAudio.Wave.WaveFormat(48000, 16, 1);
+        using var panel = new RecordingPanel(new MicrophoneRecordingSession(backend, new TransportActivityGuard()),
+            new((_, _) => saved, _ => existing));
+        using var host = Host(panel, 700);
+        var start = Find<Button>(panel, "RecordingStart");
+        var stop = Find<Button>(panel, "RecordingStop");
+        var play = Find<Button>(panel, "RecordingPlay");
+        var stopPlay = Find<Button>(panel, "RecordingStopPlay");
+        var add = Find<Button>(panel, "RecordingAddFile");
+        var list = Find<ListBox>(panel, "RecordingList");
+        panel.SelectDevice(Input("mic"));
+        panel.SelectOutput(Output("fones"));
+        await PreferencesUiTests.PumpUntilAsync(() => start.Enabled);
+        Assert.False(play.Enabled);
+        Assert.Empty(list.Items);
+
+        start.PerformClick();
+        await PreferencesUiTests.PumpUntilAsync(() => stop.Enabled);
+        backend.Capture.Emit(400);
+        stop.PerformClick();
+        await PreferencesUiTests.PumpUntilAsync(() => play.Enabled && start.Enabled);
+        Assert.Equal("voz.wav", Assert.Single(list.Items.Cast<object>()).ToString());
+        Assert.Equal(saved, Find<Label>(panel, "RecordingSelected").Text);
+        Assert.Single(backend.Calls); // Gravar não toca nada sozinho.
+
+        play.PerformClick();
+        await PreferencesUiTests.PumpUntilAsync(() => stopPlay.Enabled);
+        Assert.Equal(("playback", "fones"), (backend.Calls.Last().Operation, backend.Calls.Last().Id));
+        Assert.False(start.Enabled); // Não grava enquanto toca.
+        Assert.False(play.Enabled);
+        stopPlay.PerformClick();
+        await PreferencesUiTests.PumpUntilAsync(() => play.Enabled && start.Enabled);
+        Assert.Equal(StudioStrings.Get("Recording.PlayStopped"), Find<Label>(panel, "RecordingPlayStatus").Text);
+
+        // Invalidação (catálogo ou energia) para o som; a mesma saída volta a valer depois.
+        play.PerformClick();
+        await PreferencesUiTests.PumpUntilAsync(() => stopPlay.Enabled);
+        await panel.InvalidatePlaybackAsync();
+        await PreferencesUiTests.PumpUntilAsync(() => !stopPlay.Enabled && start.Enabled);
+        Assert.False(play.Enabled);
+        panel.SelectOutput(Output("fones"));
+        await PreferencesUiTests.PumpUntilAsync(() => play.Enabled);
+
+        existing = Path.Combine(directory.Path, "antigo.wav"); // Não precisa existir para entrar na lista.
+        add.PerformClick();
+        existing = saved.ToUpperInvariant(); // O mesmo arquivo não repete; só volta para o topo.
+        add.PerformClick();
+        Assert.Equal(new[] { "VOZ.WAV", "antigo.wav" }, list.Items.Cast<object>().Select(item => item.ToString()));
+        Assert.Equal(3, backend.Calls.Count); // Adicionar não toca.
+        await panel.StopAsync();
+    });
+
     [Theory]
     [InlineData("pt-BR")]
     [InlineData("en-US")]
@@ -148,6 +207,9 @@ public sealed class RecordingUiTests
 
     private static DeviceSnapshot Input(string id) =>
         new(id, id, EndpointDirection.Capture, EndpointState.Active, false, false, new(48000, 1, 32, "IeeeFloat"), null);
+
+    private static DeviceSnapshot Output(string id) =>
+        new(id, id, EndpointDirection.Playback, EndpointState.Active, false, false, new(48000, 2, 32, "IeeeFloat"), null);
 
     private static T Find<T>(Control root, string name) where T : Control =>
         Assert.Single(PreferencesUiTests.Descendants(root).OfType<T>(), item => item.Name == name);
