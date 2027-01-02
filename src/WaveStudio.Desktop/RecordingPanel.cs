@@ -186,7 +186,7 @@ internal sealed class RecordingPanel : UserControl
         var value = session.Latest;
         bool idle = !stopped && pending == 0 && !choosing;
         start.Enabled = idle && inputId is not null && value.CanStart;
-        applyVoice.Enabled = idle && !value.Active;
+        applyVoice.Enabled = start.Enabled; // Só há o que escolher quando dá para começar a gravar.
         pause.Enabled = idle && value.State is RecordingState.Recording or RecordingState.Paused;
         stop.Enabled = idle && value.State is RecordingState.Recording or RecordingState.Paused;
         pause.Text = StudioStrings.Get(value.State == RecordingState.Paused ? "Recording.Resume" : "Recording.Pause");
