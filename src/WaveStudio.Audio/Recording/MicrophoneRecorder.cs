@@ -1,5 +1,7 @@
+using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using NAudio.Wave;
+using WaveStudio.Audio.Dsp;
 using WaveStudio.Audio.Engine;
 
 namespace WaveStudio.Audio.Recording;
@@ -14,8 +16,10 @@ public sealed record RecordingSnapshot(RecordingState State, TimeSpan Duration, 
 }
 
 // Máquina de estados da gravação do microfone em arquivo (F11-I1), operada só pela thread proprietária.
-// Grava o sinal do microfone como o Windows o entrega, sem efeitos. Toda interrupção (limite, troca de
-// dispositivo, falha de captura ou de disco) salva o que já tinha sido gravado.
+// Grava o sinal do microfone como o Windows o entrega ou, quando pedido no início, com a cadeia de voz
+// (F11-I2), aplicada nesta thread e nunca no callback. A redução de ruído fica de fora: o perfil pertence
+// ao teste de microfone. Toda interrupção (limite, troca de dispositivo, falha de captura ou de disco)
+// salva o que já tinha sido gravado.
 internal sealed class MicrophoneRecorder
 {
     internal const int MaximumMinutes = 60;
@@ -26,6 +30,8 @@ internal sealed class MicrophoneRecorder
     private readonly Func<string, WaveFormat, IRecordingSink> createSink;
     private readonly long maximumBytes;
     private readonly byte[] chunk = new byte[64 * 1024];
+    private readonly float[] voiceBlock = new float[32 * 1024]; // Um bloco inteiro em PCM de 16 bits.
+    private MicrophoneVoiceChain? voice;
     private IDisposable? activity;
     private ITestCapture? capture;
     private RecordingBuffer? buffer;
@@ -64,7 +70,7 @@ internal sealed class MicrophoneRecorder
         if (State is RecordingState.Recording or RecordingState.Paused) Finish("Recording.DeviceChanged");
     }
 
-    internal void Start(string target)
+    internal void Start(string target, MicrophoneVoiceChainSettings? effects = null)
     {
         if (Busy || cleanupFailed || captureId is null || State == RecordingState.Disposed) return;
         activity = guard.TryAcquire(AudioActivity.ShortDiagnostic);
@@ -78,19 +84,29 @@ internal sealed class MicrophoneRecorder
         format = null;
         savedPath = null;
         failed = stopRequested = captureStarted = false;
+        voice = null;
         try
         {
             capture = backend.OpenCapture(captureId);
             format = BoundedTestAudio.ValidateFormat(capture.Format);
             limit = Math.Min(maximumBytes, (long)format.AverageBytesPerSecond * 60 * MaximumMinutes);
             limit -= limit % format.BlockAlign;
+            // Recusa antes de criar o arquivo: com efeitos pedidos, nunca grava o sinal sem eles.
+            var chain = effects?.WithoutNoiseSuppression();
+            if (chain is not null)
+            {
+                if (!chain.IsActive) throw new InvalidOperationException(StudioStrings.Get("Recording.VoiceInactive"));
+                if (!PreviewDsp.SupportsRate(format.SampleRate))
+                    throw new NotSupportedException(StudioStrings.Get("Recording.VoiceUnsupportedRate"));
+                voice = new MicrophoneVoiceChain(format.SampleRate, format.Channels, chain);
+            }
             var ring = new RecordingBuffer(format.AverageBytesPerSecond * BufferSeconds);
             buffer = ring;
             sink = createSink(target, format);
             captureStarted = true; // Uma falha em Start pode ocorrer depois da criação da thread de callback.
             capture.Start(ring.Append);
             State = RecordingState.Recording;
-            message = StudioStrings.Format("Recording.Recording", Path.GetFileName(target));
+            message = RecordingMessage();
         }
         catch (Exception error)
         {
@@ -118,7 +134,7 @@ internal sealed class MicrophoneRecorder
         if (State != RecordingState.Paused) return;
         buffer!.Paused = false;
         State = RecordingState.Recording;
-        message = StudioStrings.Format("Recording.Recording", Path.GetFileName(path));
+        message = RecordingMessage();
     }
 
     internal void Stop()
@@ -207,8 +223,35 @@ internal sealed class MicrophoneRecorder
         {
             int size = buffer!.Read(chunk.AsSpan(0, (int)Math.Min(chunk.Length, limit - written)));
             if (size == 0) return;
+            if (voice is not null) ApplyVoiceChain(chunk.AsSpan(0, size));
             sink!.Append(chunk.AsSpan(0, size));
             written += size;
+        }
+    }
+
+    private string RecordingMessage() => StudioStrings.Format(
+        voice is null ? "Recording.Recording" : "Recording.RecordingWithVoice", Path.GetFileName(path));
+
+    // A captura entrega quadros inteiros, e o bloco e o limite são múltiplos do quadro.
+    private void ApplyVoiceChain(Span<byte> data)
+    {
+        bool floatingPoint = format!.Encoding == WaveFormatEncoding.IeeeFloat;
+        int sampleSize = floatingPoint ? sizeof(float) : sizeof(short);
+        var samples = voiceBlock.AsSpan(0, data.Length / format.BlockAlign * format.Channels);
+        for (int i = 0; i < samples.Length; i++)
+        {
+            var bytes = data[(i * sampleSize)..];
+            samples[i] = floatingPoint ? BinaryPrimitives.ReadSingleLittleEndian(bytes)
+                : BinaryPrimitives.ReadInt16LittleEndian(bytes) / 32768f;
+        }
+        voice!.Process(samples);
+        for (int i = 0; i < samples.Length; i++)
+        {
+            var bytes = data[(i * sampleSize)..];
+            float value = float.IsFinite(samples[i]) ? Math.Clamp(samples[i], -1f, 1f) : 0f;
+            if (floatingPoint) BinaryPrimitives.WriteSingleLittleEndian(bytes, value);
+            else BinaryPrimitives.WriteInt16LittleEndian(bytes,
+                (short)Math.Clamp((int)MathF.Round(value * 32768), short.MinValue, short.MaxValue));
         }
     }
 
@@ -230,6 +273,8 @@ internal sealed class MicrophoneRecorder
         captureStarted = stopRequested = false;
         buffer?.Clear();
         buffer = null;
+        voice = null; // Descarta também as caudas de áudio guardadas pelos efeitos.
+        Array.Clear(voiceBlock);
         try { released?.Dispose(); }
         catch (Exception error)
         {

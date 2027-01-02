@@ -1,5 +1,8 @@
 using System.Buffers.Binary;
+using System.Runtime.InteropServices;
+using NAudio.Wave;
 using WaveStudio.Audio;
+using WaveStudio.Audio.Dsp;
 using WaveStudio.Audio.Engine;
 using WaveStudio.Audio.Localization;
 using WaveStudio.Audio.Recording;
@@ -211,6 +214,77 @@ public sealed class MicrophoneRecorderTests
         Assert.Equal(RecordingState.Error, recorder.State);
         Assert.Equal(StudioStrings.Format("Recording.StartFailed", "sem permissão"), recorder.Snapshot.Message);
         Assert.Equal(1, backend.Capture.Disposals);
+        AssertReleased(guard);
+    }
+
+    [Fact]
+    public void VoiceEffectsAreAppliedContinuouslyToFloatAudio()
+    {
+        using var directory = new TemporarySettingsDirectory();
+        string path = Path.Combine(directory.Path, "voz.wav");
+        var (recorder, backend, _) = Create("mic");
+        var settings = new MicrophoneVoiceChainSettings(bypass: false, effect: VoiceEffectPreset.Robot);
+        var input = Enumerable.Range(0, 2_000).Select(i => .4f * MathF.Sin(i * .05f)).ToArray();
+        var expected = (float[])input.Clone();
+        new MicrophoneVoiceChain(48000, 1, settings).Process(expected);
+
+        recorder.Start(path, settings);
+        Assert.Equal(StudioStrings.Format("Recording.RecordingWithVoice", "voz.wav"), recorder.Snapshot.Message);
+        backend.Capture.Receive!(MemoryMarshal.AsBytes(input.AsSpan(0, 700)).ToArray());
+        recorder.Tick(); // O estado dos efeitos continua de um bloco para o outro.
+        backend.Capture.Receive!(MemoryMarshal.AsBytes(input.AsSpan(700)).ToArray());
+        recorder.Stop();
+        recorder.Tick();
+
+        var written = MemoryMarshal.Cast<byte, float>(File.ReadAllBytes(path).AsSpan(44)).ToArray();
+        Assert.Equal(expected, written);
+        Assert.NotEqual(input, written);
+    }
+
+    [Fact]
+    public void VoiceEffectsKeepThePcm16StereoFormatAndIgnoreNoiseReduction()
+    {
+        using var directory = new TemporarySettingsDirectory();
+        string path = Path.Combine(directory.Path, "voz.wav");
+        var (recorder, backend, _) = Create("mic");
+        backend.Capture.Format = new WaveFormat(44100, 16, 2);
+        var settings = new MicrophoneVoiceChainSettings(bypass: false, effect: VoiceEffectPreset.Robot,
+            noiseSuppression: new MicrophoneNoiseSuppressionSettings(true));
+        var input = Enumerable.Range(0, 1_000).Select(i => (short)(8_000 * Math.Sin(i * .03))).ToArray();
+        var samples = input.Select(value => value / 32768f).ToArray();
+        new MicrophoneVoiceChain(44100, 2, settings.WithoutNoiseSuppression()).Process(samples);
+        var expected = samples.Select(value => (short)Math.Clamp((int)MathF.Round(Math.Clamp(value, -1f, 1f) * 32768),
+            short.MinValue, short.MaxValue)).ToArray();
+
+        recorder.Start(path, settings);
+        backend.Capture.Receive!(MemoryMarshal.AsBytes(input.AsSpan()).ToArray());
+        recorder.Stop();
+        recorder.Tick();
+
+        var wav = File.ReadAllBytes(path);
+        Assert.Equal(16, BinaryPrimitives.ReadInt16LittleEndian(wav.AsSpan(34)));
+        Assert.Equal(expected, MemoryMarshal.Cast<byte, short>(wav.AsSpan(44)).ToArray());
+    }
+
+    [Theory]
+    [InlineData(48000, true)]
+    [InlineData(16000, false)]
+    public void RequestedEffectsThatCannotBeAppliedRecordNothing(int sampleRate, bool bypass)
+    {
+        using var directory = new TemporarySettingsDirectory();
+        var (recorder, backend, guard) = Create("mic");
+        backend.Capture.Format = WaveFormat.CreateIeeeFloatWaveFormat(sampleRate, 1);
+
+        recorder.Start(Path.Combine(directory.Path, "voz.wav"),
+            new MicrophoneVoiceChainSettings(bypass: bypass, effect: VoiceEffectPreset.Robot));
+        recorder.Tick();
+
+        Assert.Empty(Directory.GetFiles(directory.Path));
+        Assert.Equal(0, backend.Capture.Starts);
+        Assert.Equal(1, backend.Capture.Disposals);
+        Assert.Equal(StudioStrings.Format("Recording.StartFailed",
+            StudioStrings.Get(bypass ? "Recording.VoiceInactive" : "Recording.VoiceUnsupportedRate")),
+            recorder.Snapshot.Message);
         AssertReleased(guard);
     }
 

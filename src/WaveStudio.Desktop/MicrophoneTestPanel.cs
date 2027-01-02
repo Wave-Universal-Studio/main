@@ -179,6 +179,9 @@ internal sealed class MicrophoneTestPanel : UserControl
         advanced?.SetSaveStatus(message);
     }
 
+    // Cadeia de voz como está na tela, usada também pela gravação em arquivo (F11-I2).
+    internal WaveStudio.Audio.Dsp.MicrophoneVoiceChainSettings VoiceChainSettings => voiceChainPreferences.ToDsp();
+
     internal MicrophoneVoiceChainPreferences? CaptureVoiceChainPreferences() =>
         equalizer.PreferencesLoaded ? voiceChain?.CapturePreferences() ?? voiceChainPreferences : null;
 

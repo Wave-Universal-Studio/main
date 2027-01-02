@@ -1,3 +1,4 @@
+using WaveStudio.Audio.Dsp;
 using WaveStudio.Audio.Engine;
 
 namespace WaveStudio.Audio.Recording;
@@ -29,10 +30,12 @@ public sealed class MicrophoneRecordingSession : IAsyncDisposable
     }
 
     public Task SelectAsync(string? captureId) => Submit(target => target.Select(captureId));
-    public Task StartAsync(string path)
+    public Task StartAsync(string path) => StartAsync(path, null);
+    // Com effects, grava o sinal já passado pela cadeia de voz (F11-I2).
+    internal Task StartAsync(string path, MicrophoneVoiceChainSettings? effects)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        return Submit(target => target.Start(path));
+        return Submit(target => target.Start(path, effects));
     }
     public Task PauseAsync() => Submit(target => target.Pause());
     public Task ResumeAsync() => Submit(target => target.Resume());

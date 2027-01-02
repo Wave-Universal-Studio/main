@@ -2559,7 +2559,7 @@ Salida: {2}{3}</value>
     <value>Grabación</value>
   </data>
   <data name="Recording.Hint" xml:space="preserve">
-    <value>Graba el micrófono elegido en Dispositivos directamente en un archivo WAV, sin efectos. En pausa, el micrófono sigue abierto, pero no se graba nada. Cambiar de micrófono, suspender el equipo o cerrar el programa termina y guarda la grabación. Límite: 60 minutos o 1 GB.</value>
+    <value>Graba el micrófono elegido en Dispositivos directamente en un archivo WAV, sin efectos si la opción de abajo está desmarcada. En pausa, el micrófono sigue abierto, pero no se graba nada. Cambiar de micrófono, suspender el equipo o cerrar el programa termina y guarda la grabación. Límite: 60 minutos o 1 GB.</value>
   </data>
   <data name="Recording.Microphone" xml:space="preserve">
     <value>Micrófono: {0}</value>
@@ -2587,6 +2587,21 @@ Salida: {2}{3}</value>
   </data>
   <data name="Recording.WindowTitle" xml:space="preserve">
     <value>● Grabando — {0}</value>
+  </data>
+  <data name="Recording.ApplyVoice" xml:space="preserve">
+    <value>Aplicar los efectos de voz</value>
+  </data>
+  <data name="Recording.VoiceHint" xml:space="preserve">
+    <value>Usa la cadena de voz de la prueba de micrófono tal como está al hacer clic en Grabar. La reducción de ruido no se aplica a la grabación.</value>
+  </data>
+  <data name="Recording.VoiceInactive" xml:space="preserve">
+    <value>No hay ningún efecto de voz activo. En la prueba de micrófono, configure la cadena de voz, desmarque el bypass y active una etapa (además de la reducción de ruido).</value>
+  </data>
+  <data name="Recording.VoiceUnsupportedRate" xml:space="preserve">
+    <value>Los efectos de voz requieren un micrófono a 44,1 o 48 kHz.</value>
+  </data>
+  <data name="Recording.RecordingWithVoice" xml:space="preserve">
+    <value>● GRABANDO con efectos de voz en {0}</value>
   </data>
   <data name="Recording.Ready" xml:space="preserve">
     <value>No se graba nada hasta que haga clic en Grabar en archivo.</value>
