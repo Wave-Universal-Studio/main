@@ -368,6 +368,50 @@ public sealed class SoundboardPreferencesTests
         Assert.Equal(cut, restored.Pads[0].Cut);
     }
 
+    [Fact]
+    public void ShortcutRoundTripsAndIsWrittenOnlyWhenChosen()
+    {
+        var bank = new SoundboardPreferences([
+            new("A", "#102030", SoundboardPlaybackMode.OneShot, 0, null, null, shortcut: "NumPad7"),
+            new("B", "#102030", SoundboardPlaybackMode.OneShot, 0, null, null),
+            new("C", "#102030", SoundboardPlaybackMode.OneShot, 0, null, null, shortcut: SoundboardPadPreferences.NoKey)]);
+
+        var root = JsonNode.Parse(SettingsJson.Encode(new StudioSettings { Soundboard = bank }))!.AsObject();
+        var pads = root["soundboard"]!["pads"]!.AsArray();
+        Assert.Equal("NumPad7", (string?)pads[0]!["shortcut"]);
+        Assert.False(pads[1]!.AsObject().ContainsKey("shortcut"));
+
+        var restored = SettingsJson.Decode(Encoding.UTF8.GetBytes(root.ToJsonString())).Soundboard;
+        Assert.True(bank.SameAs(restored));
+        Assert.False(bank.Pads[0].SameAs(new("A", "#102030", SoundboardPlaybackMode.OneShot, 0, null, null)));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("f1")]
+    [InlineData("F13")]
+    [InlineData("Escape")]
+    [InlineData("Space")]
+    public void ShortcutRejectsKeysOutsideTheList(string key) => Assert.Throws<InvalidDataException>(() =>
+        new SoundboardPadPreferences("", "#102030", SoundboardPlaybackMode.OneShot, 0, null, null, shortcut: key));
+
+    [Fact]
+    public void ChosenKeyWinsOverTheDefaultAndTheFirstPadWinsARepeat()
+    {
+        static SoundboardPadPreferences Pad(string? key) =>
+            new("", "#102030", SoundboardPlaybackMode.OneShot, 0, null, null, shortcut: key);
+        SoundboardPadPreferences[] pads = [Pad(null), Pad("F1"), Pad("F1"), Pad(SoundboardPadPreferences.NoKey), .. Enumerable.Repeat(Pad(null), 9)];
+
+        Assert.Equal(1, SoundboardPreferences.PadForKey(pads, "F1"));
+        Assert.Equal(-1, SoundboardPreferences.PadForKey(pads, "F2")); // O pad 2 trocou a sua.
+        Assert.Equal(-1, SoundboardPreferences.PadForKey(pads, "F4")); // O pad 4 ficou sem tecla.
+        Assert.Equal(4, SoundboardPreferences.PadForKey(pads, "F5"));
+        // "Nenhuma" nunca aparece como tecla.
+        Assert.Equal(new string?[] { null, "F1", null, null, "F5" },
+            Enumerable.Range(0, 5).Select(index => SoundboardPreferences.KeyOf(pads, index)));
+        Assert.Null(SoundboardPreferences.KeyOf(pads, 12)); // Pad 13 não tem padrão.
+    }
+
     [Theory]
     [InlineData(-1, 0, 0, 0)]
     [InlineData(0, SoundboardPadCut.MaximumTrimMs + 1, 0, 0)]

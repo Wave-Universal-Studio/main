@@ -28,6 +28,30 @@ internal sealed class SoundboardPreferences
 
     internal bool SameAs(SoundboardPreferences other) =>
         pads.Length == other.pads.Length && pads.Zip(other.pads).All(pair => pair.First.SameAs(pair.Second));
+
+    // Pad que responde à tecla (F8-I12), ou -1. A escolha explícita vence o padrão F1–F12; se dois pads
+    // escolherem a mesma tecla, vale o de menor número. Nenhuma escolha apaga a de outro pad.
+    internal static int PadForKey(IReadOnlyList<SoundboardPadPreferences> pads, string key)
+    {
+        for (int index = 0; index < pads.Count; index++)
+            if (pads[index].Shortcut == key) return index;
+        for (int index = 0; index < SoundboardPadPreferences.DefaultKeys; index++)
+            if (DefaultKey(index) == key && (index >= pads.Count || pads[index].Shortcut is null)) return index;
+        return -1;
+    }
+
+    // Tecla que o pad deveria ter: a escolhida ou o padrão; nulo quando nenhuma.
+    internal static string? WantedKey(IReadOnlyList<SoundboardPadPreferences> pads, int index)
+    {
+        string? key = pads[index].Shortcut ?? DefaultKey(index);
+        return key == SoundboardPadPreferences.NoKey ? null : key;
+    }
+
+    // Tecla que de fato toca o pad, ou nulo quando nenhuma o toca.
+    internal static string? KeyOf(IReadOnlyList<SoundboardPadPreferences> pads, int index) =>
+        WantedKey(pads, index) is { } key && PadForKey(pads, key) == index ? key : null;
+
+    private static string? DefaultKey(int index) => index < SoundboardPadPreferences.DefaultKeys ? $"F{index + 1}" : null;
 }
 
 // Um pad do banco. Todos os campos são gravados e nenhum pode faltar na leitura (nulo é gravado
@@ -37,6 +61,16 @@ internal sealed class SoundboardPadPreferences
 {
     public const int MaximumNameLength = 64;
     public const int MaximumPathLength = 1024;
+    // Sem escolha, F1 a F12 tocam os pads 1 a 12.
+    public const int DefaultKeys = 12;
+    // Valor gravado quando o usuário tira a tecla de um pad.
+    public const string NoKey = "None";
+    // Teclas aceitas, sem modificadores, na ordem da lista da tela. Os nomes são os de System.Windows.Forms.Keys.
+    public static IReadOnlyList<string> Keys { get; } = Array.AsReadOnly<string>([
+        .. Enumerable.Range(1, DefaultKeys).Select(number => $"F{number}"),
+        .. Enumerable.Range(0, 10).Select(number => $"D{number}"),
+        .. Enumerable.Range(0, 10).Select(number => $"NumPad{number}"),
+        .. Enumerable.Range('A', 26).Select(letter => ((char)letter).ToString())]);
 
     public string Name { get; }
     // Cor no formato canônico #RRGGBB, com dígitos hexadecimais maiúsculos.
@@ -50,15 +84,20 @@ internal sealed class SoundboardPadPreferences
     // anteriores continuam abrindo e um pad sem corte é gravado exatamente como antes.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public SoundboardPadCut? Cut { get; }
+    // Tecla escolhida para o pad (F8-I12). Nulo é o padrão (F1–F12 nos pads 1–12) e, como o corte, não é
+    // gravado; NoKey deixa o pad sem tecla. Vale só com o foco na tela do soundboard.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Shortcut { get; }
 
     [JsonConstructor]
     public SoundboardPadPreferences(string name, string color, SoundboardPlaybackMode mode, double volumeDb,
-        int? exclusiveGroup, string? filePath, SoundboardPadCut? cut = null)
+        int? exclusiveGroup, string? filePath, SoundboardPadCut? cut = null, string? shortcut = null)
     {
         if (!IsValidName(name) || !IsValidColor(color) || !Enum.IsDefined(mode) ||
             !double.IsFinite(volumeDb) || volumeDb < SoundboardPad.MinimumVolumeDb || volumeDb > 0 ||
             exclusiveGroup is < 1 or > SoundboardPad.MaximumExclusiveGroup ||
-            filePath is not null && !IsValidFilePath(filePath))
+            filePath is not null && !IsValidFilePath(filePath) ||
+            shortcut is not null && shortcut != NoKey && !Keys.Contains(shortcut))
             throw Invalid();
 
         Name = name;
@@ -68,6 +107,7 @@ internal sealed class SoundboardPadPreferences
         ExclusiveGroup = exclusiveGroup;
         FilePath = filePath;
         Cut = cut is { IsNeutral: true } ? null : cut;
+        Shortcut = shortcut;
     }
 
     // Monta o pad do motor a partir de um som já decodificado por quem leu o arquivo.
@@ -78,7 +118,8 @@ internal sealed class SoundboardPadPreferences
         string.Equals(Name, other.Name, StringComparison.Ordinal) &&
         string.Equals(Color, other.Color, StringComparison.Ordinal) && Mode == other.Mode &&
         VolumeDb == other.VolumeDb && ExclusiveGroup == other.ExclusiveGroup &&
-        string.Equals(FilePath, other.FilePath, StringComparison.Ordinal) && Equals(Cut, other.Cut);
+        string.Equals(FilePath, other.FilePath, StringComparison.Ordinal) && Equals(Cut, other.Cut) &&
+        string.Equals(Shortcut, other.Shortcut, StringComparison.Ordinal);
 
     internal static InvalidDataException Invalid() => new(StudioStrings.Get("StudioSettings.InvalidSoundboard"));
 

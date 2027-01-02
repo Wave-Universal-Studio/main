@@ -2239,7 +2239,22 @@ Saída: {2}{3}</value>
     <value>Pausado</value>
   </data>
   <data name="Soundboard.KeysHint" xml:space="preserve">
-    <value>Nesta tela: F1 a F12 tocam os pads 1 a 12 e Esc para tudo. Pads "enquanto segura" só pelo botão.</value>
+    <value>Nesta tela: a tecla mostrada em cada pad o toca e Esc para tudo. Pads "enquanto segura" só pelo botão.</value>
+  </data>
+  <data name="Soundboard.Key" xml:space="preserve">
+    <value>Tecla do pad</value>
+  </data>
+  <data name="Soundboard.KeyDefault" xml:space="preserve">
+    <value>Padrão (F1–F12)</value>
+  </data>
+  <data name="Soundboard.KeyNone" xml:space="preserve">
+    <value>Nenhuma</value>
+  </data>
+  <data name="Soundboard.KeyHint" xml:space="preserve">
+    <value>Sem escolha, F1 a F12 tocam os pads 1 a 12. Uma tecla escolhida vale mais que esse padrão; se dois pads escolherem a mesma, fica com o de menor número. Letras e números não tocam enquanto você digita em um campo.</value>
+  </data>
+  <data name="Soundboard.KeyTaken" xml:space="preserve">
+    <value>A tecla {0} está com o pad {1}.</value>
   </data>
   <data name="Soundboard.StopAll" xml:space="preserve">
     <value>Parar tudo</value>

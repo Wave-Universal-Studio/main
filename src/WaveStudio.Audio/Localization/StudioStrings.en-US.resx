@@ -2241,7 +2241,22 @@ Output: {2}{3}</value>
     <value>Paused</value>
   </data>
   <data name="Soundboard.KeysHint" xml:space="preserve">
-    <value>On this screen: F1 to F12 play pads 1 to 12 and Esc stops all. "While held" pads work only with their button.</value>
+    <value>On this screen: the key shown on each pad plays it and Esc stops all. "While held" pads work only with their button.</value>
+  </data>
+  <data name="Soundboard.Key" xml:space="preserve">
+    <value>Pad key</value>
+  </data>
+  <data name="Soundboard.KeyDefault" xml:space="preserve">
+    <value>Default (F1–F12)</value>
+  </data>
+  <data name="Soundboard.KeyNone" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="Soundboard.KeyHint" xml:space="preserve">
+    <value>Without a choice, F1 to F12 play pads 1 to 12. A chosen key overrides that default; if two pads choose the same one, the lower number keeps it. Letters and numbers do not play while you type in a field.</value>
+  </data>
+  <data name="Soundboard.KeyTaken" xml:space="preserve">
+    <value>Key {0} belongs to pad {1}.</value>
   </data>
   <data name="Soundboard.StopAll" xml:space="preserve">
     <value>Stop all</value>

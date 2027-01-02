@@ -2241,7 +2241,22 @@ Salida: {2}{3}</value>
     <value>En pausa</value>
   </data>
   <data name="Soundboard.KeysHint" xml:space="preserve">
-    <value>En esta pantalla: F1 a F12 reproducen los pads 1 a 12 y Esc detiene todo. Los pads "mientras se mantiene" solo con su botón.</value>
+    <value>En esta pantalla: la tecla que muestra cada pad lo reproduce y Esc detiene todo. Los pads "mientras se mantiene" solo con su botón.</value>
+  </data>
+  <data name="Soundboard.Key" xml:space="preserve">
+    <value>Tecla del pad</value>
+  </data>
+  <data name="Soundboard.KeyDefault" xml:space="preserve">
+    <value>Predeterminada (F1–F12)</value>
+  </data>
+  <data name="Soundboard.KeyNone" xml:space="preserve">
+    <value>Ninguna</value>
+  </data>
+  <data name="Soundboard.KeyHint" xml:space="preserve">
+    <value>Sin elección, F1 a F12 reproducen los pads 1 a 12. Una tecla elegida tiene prioridad sobre ese valor; si dos pads eligen la misma, la conserva el de número menor. Las letras y los números no suenan mientras escribes en un campo.</value>
+  </data>
+  <data name="Soundboard.KeyTaken" xml:space="preserve">
+    <value>La tecla {0} la tiene el pad {1}.</value>
   </data>
   <data name="Soundboard.StopAll" xml:space="preserve">
     <value>Detener todo</value>
