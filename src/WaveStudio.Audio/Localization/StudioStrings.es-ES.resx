@@ -2396,6 +2396,12 @@ Salida: {2}{3}</value>
   <data name="Soundboard.FadeOut" xml:space="preserve">
     <value>Fundido de salida (s)</value>
   </data>
+  <data name="Soundboard.Normalize" xml:space="preserve">
+    <value>Normalizar el volumen del sonido</value>
+  </data>
+  <data name="Soundboard.NormalizeHint" xml:space="preserve">
+    <value>Lleva el punto más alto del tramo a -1 dBFS, solo en la reproducción; el archivo no cambia. Los sonidos bajos pueden quedar mucho más fuertes: empiece con el volumen bajo. El volumen del pad y el general siguen aplicándose.</value>
+  </data>
   <data name="Soundboard.CutHint" xml:space="preserve">
     <value>El recorte y los fundidos solo afectan la reproducción; el archivo no cambia. Los fundidos usan el tramo restante, también en cada repetición. Cambiar el sonido restablece estos campos.</value>
   </data>

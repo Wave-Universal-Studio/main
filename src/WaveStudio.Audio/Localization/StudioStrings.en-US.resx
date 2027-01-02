@@ -2396,6 +2396,12 @@ Output: {2}{3}</value>
   <data name="Soundboard.FadeOut" xml:space="preserve">
     <value>Fade out (s)</value>
   </data>
+  <data name="Soundboard.Normalize" xml:space="preserve">
+    <value>Normalize the sound level</value>
+  </data>
+  <data name="Soundboard.NormalizeHint" xml:space="preserve">
+    <value>Brings the highest point of the played part to -1 dBFS, for playback only; the file is not changed. Quiet sounds can get much louder: start at a low volume. Pad and master volume still apply.</value>
+  </data>
   <data name="Soundboard.CutHint" xml:space="preserve">
     <value>Trim and fades affect playback only; the file is not changed. Fades use the remaining part, on every repeat too. Changing the sound resets these fields.</value>
   </data>

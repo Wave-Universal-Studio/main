@@ -56,6 +56,8 @@ internal sealed class SoundboardPanel : UserControl
     private readonly NumericUpDown trimEnd = Seconds("PadTrimEnd", "Soundboard.TrimEnd", SoundboardPadCut.MaximumTrimMs);
     private readonly NumericUpDown fadeIn = Seconds("PadFadeIn", "Soundboard.FadeIn", SoundboardPadCut.MaximumFadeMs);
     private readonly NumericUpDown fadeOut = Seconds("PadFadeOut", "Soundboard.FadeOut", SoundboardPadCut.MaximumFadeMs);
+    private readonly CheckBox normalize = new() { Name = "PadNormalize", AutoSize = true,
+        Text = StudioStrings.Get("Soundboard.Normalize") };
     private int selected;
     private bool binding;
     private bool opened;
@@ -108,6 +110,8 @@ internal sealed class SoundboardPanel : UserControl
         Add(Row(Caption("Soundboard.FadeIn"), fadeIn));
         Add(Row(Caption("Soundboard.FadeOut"), fadeOut));
         Add(Hint("Soundboard.CutHint"));
+        Add(normalize);
+        Add(Hint("Soundboard.NormalizeHint"));
         Add(saveStatus);
         Controls.Add(layout);
         ShowPads(MinimumVisiblePads);
@@ -131,6 +135,7 @@ internal sealed class SoundboardPanel : UserControl
         shortcut.SelectedIndexChanged += (_, _) => Edit();
         volume.ValueChanged += (_, _) => Edit();
         group.ValueChanged += (_, _) => Edit();
+        normalize.CheckedChanged += (_, _) => Edit();
         foreach (var field in new[] { trimStart, trimEnd, fadeIn, fadeOut }) field.ValueChanged += (_, _) => Edit();
         timer.Tick += (_, _) => ShowState();
         VisibleChanged += (_, _) =>
@@ -349,10 +354,11 @@ internal sealed class SoundboardPanel : UserControl
             trimEnd.Value = (pad.Cut?.TrimEndMs ?? 0) / 1000m;
             fadeIn.Value = (pad.Cut?.FadeInMs ?? 0) / 1000m;
             fadeOut.Value = (pad.Cut?.FadeOutMs ?? 0) / 1000m;
+            normalize.Checked = pad.Normalize;
         }
         finally { binding = false; }
         removeFile.Enabled = pad.FilePath is not null;
-        trimStart.Enabled = trimEnd.Enabled = fadeIn.Enabled = fadeOut.Enabled = pad.FilePath is not null;
+        trimStart.Enabled = trimEnd.Enabled = fadeIn.Enabled = fadeOut.Enabled = normalize.Enabled = pad.FilePath is not null;
         ShowPause(session.Snapshot().Pads[index]);
         if (moved) ShowState(); // O aviso de tecla vale para o pad escolhido.
     }
@@ -378,12 +384,13 @@ internal sealed class SoundboardPanel : UserControl
             int item => SoundboardPadPreferences.Keys[item - FixedKeyItems]
         };
         var next = new SoundboardPadPreferences(text, current.Color, (SoundboardPlaybackMode)mode.SelectedIndex,
-            (double)volume.Value, group.Value == 0 ? null : (int)group.Value, current.FilePath, cut, chosenKey);
+            (double)volume.Value, group.Value == 0 ? null : (int)group.Value, current.FilePath, cut, chosenKey,
+            normalize.Checked);
         // Não reescreve os campos: o texto que o usuário está digitando fica como está.
         if (next.SameAs(current)) return;
         Change(selected, next, rebind: false);
-        // Outro corte exige ler o som de novo: só o trecho editado fica na memória.
-        if (!Equals(next.Cut, current.Cut)) _ = LoadSoundAsync(selected);
+        // Outro corte ou normalização exige ler o som de novo: só o som já editado fica na memória.
+        if (!Equals(next.Cut, current.Cut) || next.Normalize != current.Normalize) _ = LoadSoundAsync(selected);
 
         static int Milliseconds(NumericUpDown field) => (int)Math.Round(field.Value * 1000);
     }
@@ -414,7 +421,8 @@ internal sealed class SoundboardPanel : UserControl
 
     private void Change(int index, SoundboardPadPreferences next, bool rebind = true)
     {
-        if (next.FilePath != pads[index].FilePath || !Equals(next.Cut, pads[index].Cut))
+        if (next.FilePath != pads[index].FilePath || !Equals(next.Cut, pads[index].Cut) ||
+            next.Normalize != pads[index].Normalize)
         {
             clips[index] = null;
             loads[index]++;
@@ -515,7 +523,8 @@ internal sealed class SoundboardPanel : UserControl
         string? path = null, bool keepPath = true) =>
         new(name ?? pad.Name, color ?? pad.Color, pad.Mode, pad.VolumeDb, pad.ExclusiveGroup, keepPath ? pad.FilePath : path,
             // O corte pertence ao arquivo: trocar ou remover o som volta ao som inteiro.
-            keepPath || string.Equals(path, pad.FilePath, StringComparison.Ordinal) ? pad.Cut : null, pad.Shortcut);
+            keepPath || string.Equals(path, pad.FilePath, StringComparison.Ordinal) ? pad.Cut : null, pad.Shortcut,
+            pad.Normalize);
 
     // Os nomes das teclas não mudam com o idioma: "D5" aparece como 5 e "NumPad5" como Num 5.
     private static string KeyLabel(string key) =>

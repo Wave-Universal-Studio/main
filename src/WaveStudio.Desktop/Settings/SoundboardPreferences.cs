@@ -88,10 +88,14 @@ internal sealed class SoundboardPadPreferences
     // gravado; NoKey deixa o pad sem tecla. Vale só com o foco na tela do soundboard.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Shortcut { get; }
+    // Normalizar o pico do som do pad a -1 dBFS, só na memória. Falso é o padrão e, como o corte e a
+    // tecla, não é gravado. É uma escolha do pad: continua ligada ao trocar o som.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Normalize { get; }
 
     [JsonConstructor]
     public SoundboardPadPreferences(string name, string color, SoundboardPlaybackMode mode, double volumeDb,
-        int? exclusiveGroup, string? filePath, SoundboardPadCut? cut = null, string? shortcut = null)
+        int? exclusiveGroup, string? filePath, SoundboardPadCut? cut = null, string? shortcut = null, bool normalize = false)
     {
         if (!IsValidName(name) || !IsValidColor(color) || !Enum.IsDefined(mode) ||
             !double.IsFinite(volumeDb) || volumeDb < SoundboardPad.MinimumVolumeDb || volumeDb > 0 ||
@@ -108,6 +112,7 @@ internal sealed class SoundboardPadPreferences
         FilePath = filePath;
         Cut = cut is { IsNeutral: true } ? null : cut;
         Shortcut = shortcut;
+        Normalize = normalize;
     }
 
     // Monta o pad do motor a partir de um som já decodificado por quem leu o arquivo.
@@ -119,7 +124,7 @@ internal sealed class SoundboardPadPreferences
         string.Equals(Color, other.Color, StringComparison.Ordinal) && Mode == other.Mode &&
         VolumeDb == other.VolumeDb && ExclusiveGroup == other.ExclusiveGroup &&
         string.Equals(FilePath, other.FilePath, StringComparison.Ordinal) && Equals(Cut, other.Cut) &&
-        string.Equals(Shortcut, other.Shortcut, StringComparison.Ordinal);
+        string.Equals(Shortcut, other.Shortcut, StringComparison.Ordinal) && Normalize == other.Normalize;
 
     internal static InvalidDataException Invalid() => new(StudioStrings.Get("StudioSettings.InvalidSoundboard"));
 

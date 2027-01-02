@@ -386,6 +386,29 @@ public sealed class SoundboardPreferencesTests
         Assert.False(bank.Pads[0].SameAs(new("A", "#102030", SoundboardPlaybackMode.OneShot, 0, null, null)));
     }
 
+    [Fact]
+    public void NormalizeRoundTripsAndIsWrittenOnlyWhenChosen()
+    {
+        var bank = new SoundboardPreferences([
+            new("A", "#102030", SoundboardPlaybackMode.OneShot, 0, null, Applause, normalize: true),
+            new("B", "#102030", SoundboardPlaybackMode.OneShot, 0, null, Applause)]);
+
+        var root = JsonNode.Parse(SettingsJson.Encode(new StudioSettings { Soundboard = bank }))!.AsObject();
+        var pads = root["soundboard"]!["pads"]!.AsArray();
+        Assert.True((bool?)pads[0]!["normalize"]);
+        Assert.False(pads[1]!.AsObject().ContainsKey("normalize"));
+
+        var restored = SettingsJson.Decode(Encoding.UTF8.GetBytes(root.ToJsonString())).Soundboard;
+        Assert.True(bank.SameAs(restored));
+        Assert.True(restored.Pads[0].Normalize);
+        Assert.False(bank.Pads[0].SameAs(new("A", "#102030", SoundboardPlaybackMode.OneShot, 0, null, Applause)));
+
+        pads[0]!["normalize"] = "sim";
+        var error = Record.Exception(() => SettingsJson.Decode(Encoding.UTF8.GetBytes(root.ToJsonString())));
+        Assert.NotNull(error);
+        Assert.True(SettingsJson.IsValidationError(error), error.ToString());
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("f1")]
