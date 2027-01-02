@@ -13,6 +13,7 @@ internal sealed partial class MainForm : Form
     private readonly MicrophoneTestPanel microphoneTest;
     private readonly SoundboardPanel soundboard;
     private readonly SurroundPanel surround;
+    private readonly RecordingPanel recording;
     private readonly ExternalRouteReadinessPanel routeReadiness;
     private readonly CancellationTokenSource lifetime = new();
     private readonly DevicePanel playback = new(StudioStrings.Get("MainForm.DispositivoDeReproducaoHeadset"));
@@ -43,7 +44,8 @@ internal sealed partial class MainForm : Form
         SettingsLoadResult? initialSettings = null, System.Globalization.CultureInfo? windowsUiCulture = null,
         PreferencesBackupDialogs? backupDialogs = null, PortableProfileDialogs? portableDialogs = null,
         WaveStudio.Audio.Soundboard.SoundboardSession? soundboardSession = null, SoundboardDialogs? soundboardDialogs = null,
-        WaveStudio.Audio.Soundboard.SoundboardSession? surroundSession = null)
+        WaveStudio.Audio.Soundboard.SoundboardSession? surroundSession = null,
+        WaveStudio.Audio.Recording.MicrophoneRecordingSession? recordingSession = null, RecordingDialogs? recordingDialogs = null)
     {
         this.initialSettings = initialSettings;
         this.backupDialogs = backupDialogs ?? DefaultBackupDialogs();
@@ -56,6 +58,7 @@ internal sealed partial class MainForm : Form
         soundboard = new SoundboardPanel(soundboardSession, soundboardDialogs,
             recording: new(() => microphoneTest.Snapshot.CanExport, microphoneTest.ExportRecordingAsync));
         surround = new SurroundPanel(surroundSession);
+        recording = new RecordingPanel(recordingSession, recordingDialogs);
         routeReadiness = new ExternalRouteReadinessPanel(new ExternalRouteReadinessService());
         store = settingsStore ?? new SettingsStore(SettingsStore.DefaultPath);
         InitializeEqualizerProfiles();
@@ -118,8 +121,10 @@ internal sealed partial class MainForm : Form
         // Soundboard fica em Microfone, como no mapa de navegação definido pelo proprietário.
         var soundboardPage = new TabPage(StudioStrings.Get("Soundboard.Tab"));
         soundboardPage.Controls.Add(soundboard);
+        var recordingPage = new TabPage(StudioStrings.Get("Recording.Tab"));
+        recordingPage.Controls.Add(recording);
         var microphoneTabs = new TabControl { Dock = DockStyle.Fill };
-        microphoneTabs.TabPages.AddRange([microphoneTestPage, soundboardPage]);
+        microphoneTabs.TabPages.AddRange([microphoneTestPage, soundboardPage, recordingPage]);
         var microphonePage = new TabPage(StudioStrings.Get("MainForm.MicrophoneTab"));
         microphonePage.Controls.Add(microphoneTabs);
         tabs.TabPages.Add(microphonePage);
@@ -138,6 +143,9 @@ internal sealed partial class MainForm : Form
         layout.SetColumnSpan(storageStatus, 2);
         Controls.Add(layout);
         EnablePreferenceSelections(false);
+        // A gravação fica visível no título da janela e na barra de tarefas, em qualquer aba.
+        string title = Text;
+        recording.ActiveChanged += active => Text = active ? StudioStrings.Format("Recording.WindowTitle", title) : title;
         playback.DeviceSelected += device => SelectExplicit(device);
         capture.DeviceSelected += device => SelectExplicit(device);
         followPlayback.CheckedChanged += (_, _) => ChangeFollowMode(EndpointDirection.Playback, followPlayback);
@@ -160,6 +168,7 @@ internal sealed partial class MainForm : Form
             long now = Stopwatch.GetTimestamp();
             var snapshot = watch.Latest?.ForDisplay(now);
             microphoneTest.ShowInputPeak(snapshot, now);
+            recording.ShowInputPeak(snapshot, now);
             if (snapshot is null) return;
             watchStatus.Text = snapshot.NotificationStatus;
             if (snapshot.Selection != watchSelection) return;
@@ -171,9 +180,12 @@ internal sealed partial class MainForm : Form
         {
             bool visible = !stopping && WindowState != FormWindowState.Minimized;
             bool testingMicrophone = tabs.SelectedTab == microphonePage && microphoneTabs.SelectedTab == microphoneTestPage;
-            watch.EnableMetering(visible && (tabs.SelectedTab == devicesPage || testingMicrophone || tabs.SelectedTab == mixerPage),
+            bool recordingMicrophone = tabs.SelectedTab == microphonePage && microphoneTabs.SelectedTab == recordingPage;
+            watch.EnableMetering(visible && (tabs.SelectedTab == devicesPage || testingMicrophone || recordingMicrophone ||
+                    tabs.SelectedTab == mixerPage),
                 includeCapture: tabs.SelectedTab != mixerPage);
             microphoneTest.EnableInputMeter(visible && testingMicrophone);
+            recording.EnableInputMeter(visible && recordingMicrophone);
             if (!stopping && (!visible || tabs.SelectedTab != mixerPage)) mixer.RequestBalanceExit();
         }
         tabs.SelectedIndexChanged += (_, _) =>
@@ -197,6 +209,7 @@ internal sealed partial class MainForm : Form
             new(StudioStrings.Get("MainForm.Microfone"), async () => await microphoneTest.StopAsync()),
             new(StudioStrings.Get("Soundboard.Tab"), soundboard.StopAsync),
             new(StudioStrings.Get("Surround.Tab"), surround.StopAsync),
+            new(StudioStrings.Get("Recording.Tab"), recording.StopAsync),
             new(StudioStrings.Get("MainForm.Inicializacao"), () => startupTask),
             new(StudioStrings.Get("MainForm.Preferencias"), async () => { await startupTask; await SaveWindowOnCloseAsync(); }),
             new(StudioStrings.Get("MainForm.Catalogo"), () => refreshTask),
@@ -248,11 +261,14 @@ internal sealed partial class MainForm : Form
         {
             routeReadiness.RevokePersonalPlaybackOnDeviceChange();
             InvalidateAudioTests();
+            _ = recording.InvalidateAsync(); // Salva a gravação em andamento.
         }
         if (args.Mode == PowerModes.Resume) watch.Recover();
     }
 
     // Interrompe o teste de microfone, o soundboard e o teste de surround. Também chamado fora da thread da interface.
+    // A gravação em arquivo fica de fora: ela só encerra se o microfone escolhido mudar, se a captura falhar
+    // ou na suspensão do computador, para que conectar outro aparelho não a interrompa.
     private void InvalidateAudioTests()
     {
         _ = microphoneTest.InvalidateAsync();
@@ -324,9 +340,11 @@ internal sealed partial class MainForm : Form
         microphoneTest.SelectDevices(currentCapture, currentPlayback, invalidateTest);
         soundboard.SelectOutput(currentPlayback, invalidateTest);
         surround.SelectOutput(currentPlayback, invalidateTest);
+        recording.SelectDevice(currentCapture, invalidateTest);
         watchSelection = watch.Select(currentPlayback?.State == EndpointState.Active ? currentPlayback.Id : null,
             currentCapture?.State == EndpointState.Active ? currentCapture.Id : null);
         microphoneTest.BindInputMeter(watchSelection);
+        recording.BindInputMeter(watchSelection);
         playback.ShowPeak(PeakReading.Unavailable);
         capture.ShowPeak(PeakReading.Unavailable);
     }
