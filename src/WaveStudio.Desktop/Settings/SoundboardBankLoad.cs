@@ -21,6 +21,8 @@ internal enum SoundboardPadLoadStatus
     NoSlot,
     // O corte do pad não deixa nenhum quadro do som.
     TrimTooLong,
+    // A velocidade escolhida deixaria o som mais longo que o máximo de um pad.
+    TooLong,
 }
 
 // Carga do banco de pads salvo no motor do soundboard (F8-I5), em duas etapas:
@@ -122,8 +124,17 @@ internal sealed class SoundboardBankLoad
 
         try
         {
+            // O tom só é processado em 44,1 e 48 kHz: antes da conversão quando o arquivo já está nessas
+            // taxas, depois quando só o motor está. Ele não muda a duração, então o corte não é afetado.
+            int pitch = preferences.Pitch;
+            if (pitch != 0 && clip.SampleRate is 44_100 or 48_000)
+            {
+                clip = SoundboardClipEditing.ShiftPitch(clip, pitch);
+                pitch = 0;
+            }
             // Mesma taxa devolve o próprio som; pares não medidos ou mais de dois canais são recusados.
             clip = SoundboardClipResampling.ConvertRate(clip, engine.SampleRate);
+            clip = SoundboardClipEditing.ShiftPitch(clip, pitch);
         }
         catch (NotSupportedException)
         {
@@ -136,7 +147,13 @@ internal sealed class SoundboardBankLoad
             if (cut.Apply(clip) is not { } edited) return (null, SoundboardPadLoadStatus.TrimTooLong);
             clip = edited;
         }
-        // Depois do corte e dos fades, para o pico medido ser o do trecho que vai tocar.
+        // Depois do corte e dos fades, que são medidos no tempo do som original.
+        if (preferences.SpeedPercent is { } speed)
+        {
+            if (SoundboardClipEditing.ChangeSpeed(clip, speed) is not { } changed) return (null, SoundboardPadLoadStatus.TooLong);
+            clip = changed;
+        }
+        // Por último, para o pico medido ser o do trecho que vai tocar.
         if (preferences.Normalize) clip = SoundboardClipEditing.NormalizePeak(clip);
         return (preferences.ToPad(clip), SoundboardPadLoadStatus.Loaded);
     }

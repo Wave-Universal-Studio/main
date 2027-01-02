@@ -420,6 +420,34 @@ public sealed class SoundboardPreferencesTests
         Assert.True(SettingsJson.IsValidationError(error), error.ToString());
     }
 
+    [Fact]
+    public void PitchAndSpeedRoundTripAndAreWrittenOnlyWhenChosen()
+    {
+        var bank = new SoundboardPreferences([
+            new("A", "#102030", SoundboardPlaybackMode.OneShot, 0, null, Applause, pitch: -12, speedPercent: 200),
+            new("B", "#102030", SoundboardPlaybackMode.OneShot, 0, null, Applause, speedPercent: 100)]);
+
+        var root = JsonNode.Parse(SettingsJson.Encode(new StudioSettings { Soundboard = bank }))!.AsObject();
+        var pads = root["soundboard"]!["pads"]!.AsArray();
+        Assert.Equal(-12, (int?)pads[0]!["pitch"]);
+        Assert.Equal(200, (int?)pads[0]!["speedPercent"]);
+        Assert.False(pads[1]!.AsObject().ContainsKey("pitch"));
+        Assert.False(pads[1]!.AsObject().ContainsKey("speedPercent"));
+
+        var restored = SettingsJson.Decode(Encoding.UTF8.GetBytes(root.ToJsonString())).Soundboard;
+        Assert.True(bank.SameAs(restored));
+        Assert.False(bank.Pads[0].SameAs(new("A", "#102030", SoundboardPlaybackMode.OneShot, 0, null, Applause)));
+
+        pads[0]!["speedPercent"] = 201;
+        var error = Record.Exception(() => SettingsJson.Decode(Encoding.UTF8.GetBytes(root.ToJsonString())));
+        Assert.NotNull(error);
+        Assert.True(SettingsJson.IsValidationError(error), error.ToString());
+        Assert.Throws<InvalidDataException>(() => new SoundboardPadPreferences("", "#102030",
+            SoundboardPlaybackMode.OneShot, 0, null, null, pitch: 13));
+        Assert.Throws<InvalidDataException>(() => new SoundboardPadPreferences("", "#102030",
+            SoundboardPlaybackMode.OneShot, 0, null, null, speedPercent: 49));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("f1")]

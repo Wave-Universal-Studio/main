@@ -2424,6 +2424,18 @@ Saída: {2}{3}</value>
   <data name="Soundboard.NormalizeHint" xml:space="preserve">
     <value>Leva o ponto mais alto do trecho a -1 dBFS, só na reprodução; o arquivo não muda. Sons baixos podem ficar bem mais altos: comece com o volume baixo. O volume do pad e o geral continuam valendo.</value>
   </data>
+  <data name="Soundboard.Pitch" xml:space="preserve">
+    <value>Tom (semitons)</value>
+  </data>
+  <data name="Soundboard.Speed" xml:space="preserve">
+    <value>Velocidade (%)</value>
+  </data>
+  <data name="Soundboard.PitchSpeedHint" xml:space="preserve">
+    <value>O tom muda a altura sem mudar a duração e pode soar um pouco tremido. A velocidade muda a duração e o tom juntos, como numa fita. Valem só na reprodução; o arquivo não muda. O corte e os fades são medidos antes da velocidade.</value>
+  </data>
+  <data name="Soundboard.StateTooLong" xml:space="preserve">
+    <value>Longo demais</value>
+  </data>
   <data name="Soundboard.CutHint" xml:space="preserve">
     <value>O corte e os fades valem só na reprodução; o arquivo não muda. Os fades usam o trecho que sobra, também a cada repetição. Trocar o som zera estes campos.</value>
   </data>

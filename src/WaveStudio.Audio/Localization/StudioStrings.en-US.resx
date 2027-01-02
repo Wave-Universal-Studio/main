@@ -2426,6 +2426,18 @@ Output: {2}{3}</value>
   <data name="Soundboard.NormalizeHint" xml:space="preserve">
     <value>Brings the highest point of the played part to -1 dBFS, for playback only; the file is not changed. Quiet sounds can get much louder: start at a low volume. Pad and master volume still apply.</value>
   </data>
+  <data name="Soundboard.Pitch" xml:space="preserve">
+    <value>Pitch (semitones)</value>
+  </data>
+  <data name="Soundboard.Speed" xml:space="preserve">
+    <value>Speed (%)</value>
+  </data>
+  <data name="Soundboard.PitchSpeedHint" xml:space="preserve">
+    <value>Pitch changes how high the sound is without changing its length, and may sound slightly wavy. Speed changes length and pitch together, like a tape. Both affect playback only; the file is not changed. Trim and fades are measured before speed.</value>
+  </data>
+  <data name="Soundboard.StateTooLong" xml:space="preserve">
+    <value>Too long</value>
+  </data>
   <data name="Soundboard.CutHint" xml:space="preserve">
     <value>Trim and fades affect playback only; the file is not changed. Fades use the remaining part, on every repeat too. Changing the sound resets these fields.</value>
   </data>
